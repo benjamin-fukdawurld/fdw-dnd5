@@ -8,6 +8,7 @@ import {
 import { PipelineContext } from './PipelineContext.js';
 import { MiddlewareContext } from './MiddlewareContext.js';
 import { PipelineValidator } from './PipelineValidator.js';
+import { MiddlewareError, PipelineError } from './errors.js';
 
 enablePatches();
 
@@ -81,6 +82,7 @@ export class Pipeline<C> {
         });
 
         await mw.middleware(mwCtx);
+        await mwCtx.completed;
         if (ctx.failure) {
           throw ctx.failure;
         }
@@ -90,7 +92,17 @@ export class Pipeline<C> {
         }
       } catch (e) {
         if (e != ctx.failure) {
-          ctx.fail(e instanceof Error ? e : new Error(String(e)));
+          if (e instanceof PipelineError || e instanceof MiddlewareError) {
+            ctx.fail(e);
+          } else {
+            ctx.fail(
+              new PipelineError(`Middleware failed`, {
+                source: middlewares[index],
+                cause: e instanceof Error ? e : new Error(String(e)),
+                journal: ctx.journal,
+              }),
+            );
+          }
         } else {
           throw e;
         }

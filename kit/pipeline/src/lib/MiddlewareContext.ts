@@ -66,14 +66,11 @@ export class MiddlewareContext<C> implements IMiddlewareContext<C> {
       this.ctx.fail(e);
     }
     this._nextPromise = this._dispatch(this._index + 1);
-    this._nextPromise.catch(() =>
-      this.ctx.fail(
-        new PipelineError(`Middleware next failed`, {
-          source: this._mw,
-          journal: this.ctx.journal,
-        }),
-      ),
-    );
+    this._nextPromise.catch(() => undefined);
     return this._nextPromise;
+  }
+
+  get completed(): Promise<void> {
+    return this._nextPromise ?? Promise.resolve();
   }
 }

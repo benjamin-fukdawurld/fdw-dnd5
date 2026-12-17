@@ -1,3 +1,4 @@
+import { produce } from 'immer';
 import { deepFreeze } from './deep-freeze.js';
 import { PipelineError } from './errors.js';
 import { IPipelineContext, JournalEntry, DeepReadonly } from './types.js';
@@ -10,7 +11,7 @@ export class PipelineContext<C> implements IPipelineContext<C> {
   private _journal: JournalEntry<C>[];
 
   constructor(value: C) {
-    this._value = deepFreeze(value);
+    this._value = deepFreeze(produce(value, (draft) => draft));
     this._journal = [];
   }
 

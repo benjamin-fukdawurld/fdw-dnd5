@@ -1,7 +1,7 @@
 import { DeepReadonly } from './types.js';
 
 export function deepFreeze<T>(obj: T): DeepReadonly<T> {
-  if (obj === null || typeof obj !== 'object') {
+  if (obj === null || typeof obj !== 'object' || Object.isFrozen(obj)) {
     return obj as DeepReadonly<T>;
   }
 
