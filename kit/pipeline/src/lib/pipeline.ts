@@ -1,10 +1,10 @@
-import { enablePatches } from 'immer';
+import { enablePatches, produce } from 'immer';
 import {
-  PipelineError,
-  MiddlewareError,
-  InvariantViolationError,
-} from './errors.js';
-import { Invariant, JournalEntry, MiddlewareConfig } from './types.js';
+  Invariant,
+  JournalEntry,
+  MiddlewareConfig,
+  DeepReadonly,
+} from './types.js';
 import { PipelineContext } from './PipelineContext.js';
 import { MiddlewareContext } from './MiddlewareContext.js';
 import { PipelineValidator } from './PipelineValidator.js';
@@ -12,54 +12,62 @@ import { PipelineValidator } from './PipelineValidator.js';
 enablePatches();
 
 export class Pipeline<C> {
-  middlewares: MiddlewareConfig<C>[] = [];
+  private _middlewares: MiddlewareConfig<C>[] = [];
+
+  get middlewares(): Readonly<MiddlewareConfig<C>[]> {
+    return this._middlewares;
+  }
 
   use(params: MiddlewareConfig<C>): () => void {
     let index = 0;
     while (
-      index < this.middlewares.length &&
-      this.middlewares[index].order <= params.order
+      index < this._middlewares.length &&
+      this._middlewares[index].order <= params.order
     ) {
       index++;
     }
-    this.middlewares.splice(index, 0, params);
+    this._middlewares.splice(index, 0, params);
     return () => {
-      this.middlewares = this.middlewares.filter((m) => m !== params);
+      const index = this._middlewares.findIndex((m) => m === params);
+      if (index !== -1) {
+        this._middlewares.splice(index, 1);
+      }
     };
   }
 
   remove(params: MiddlewareConfig<C>): number {
-    const initialLength = this.middlewares.length;
-    this.middlewares = this.middlewares.filter((m) => m !== params);
-    return initialLength - this.middlewares.length;
+    const initialLength = this._middlewares.length;
+    this._middlewares = this._middlewares.filter((m) => m !== params);
+    return initialLength - this._middlewares.length;
   }
 
   removeBySource(source: unknown): number {
-    const initialLength = this.middlewares.length;
-    this.middlewares = this.middlewares.filter((m) => m.source !== source);
-    return initialLength - this.middlewares.length;
+    const initialLength = this._middlewares.length;
+    this._middlewares = this._middlewares.filter((m) => m.source !== source);
+    return initialLength - this._middlewares.length;
   }
 
   async run(
     context: C,
     options?: { invariants?: Invariant<C>[] },
-  ): Promise<{ value: C; journal: JournalEntry<C>[] }> {
-    const validator = new PipelineValidator<C>(options?.invariants ?? []);
-    if (this.middlewares.length === 0) {
-      const journal: JournalEntry<C>[] = [];
-      if (!options?.invariants) {
-        return { value: context, journal: journal as JournalEntry<C>[] };
-      }
+  ): Promise<{ value: C; journal: DeepReadonly<JournalEntry<C>[]> }> {
+    const ctx = new PipelineContext<C>(context);
+    const validator = new PipelineValidator<C>(options?.invariants ?? [], ctx);
 
-      validator.validate(context, journal);
-      return { value: context, journal };
+    if (this._middlewares.length === 0) {
+      const value = produce(context, () => undefined);
+
+      validator.validate(context, ctx.journal);
+      return { value, journal: ctx.journal };
     }
 
-    const middlewares = [...this.middlewares];
-
-    const ctx = new PipelineContext<C>(context);
+    const middlewares = [...this._middlewares];
     const dispatch = async (index: number) => {
-      if (index >= middlewares.length) {
+      if (ctx.failure) {
+        throw ctx.failure;
+      }
+
+      if (ctx.closed || index >= middlewares.length) {
         return;
       }
 
@@ -73,25 +81,29 @@ export class Pipeline<C> {
         });
 
         await mw.middleware(mwCtx);
+        if (ctx.failure) {
+          throw ctx.failure;
+        }
+
+        if (ctx.closed) {
+          return;
+        }
       } catch (e) {
-        if (
-          e instanceof InvariantViolationError ||
-          e instanceof MiddlewareError ||
-          e instanceof PipelineError
-        ) {
+        if (e != ctx.failure) {
+          ctx.fail(e instanceof Error ? e : new Error(String(e)));
+        } else {
           throw e;
         }
-        throw new MiddlewareError(`Middleware failed`, {
-          source: middlewares[index],
-          cause: e instanceof Error ? e : new Error(String(e)),
-        });
       }
     };
 
     await dispatch(0);
+    if (ctx.failure) {
+      throw ctx.failure;
+    }
 
-    if (!options?.invariants) {
-      return { value: ctx.value, journal: ctx.journal as JournalEntry<C>[] };
+    if (ctx.closed) {
+      return { value: ctx.value, journal: ctx.journal };
     }
 
     validator.validate(ctx.value, ctx.journal);

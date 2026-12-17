@@ -1,19 +1,57 @@
-import { IPipelineContext, JournalEntry } from './types.js';
+import { deepFreeze } from './deep-freeze.js';
+import { PipelineError } from './errors.js';
+import { IPipelineContext, JournalEntry, DeepReadonly } from './types.js';
 
 export class PipelineContext<C> implements IPipelineContext<C> {
-  private _value: C;
-  journal: JournalEntry<C>[];
+  private _value: DeepReadonly<C>;
+  private _failure?: Error;
+  private _closed = false;
+
+  private _journal: JournalEntry<C>[];
 
   constructor(value: C) {
-    this._value = value;
-    this.journal = [];
+    this._value = deepFreeze(value);
+    this._journal = [];
   }
 
-  get value() {
-    return this._value;
+  get value(): Readonly<C> {
+    return this._value as Readonly<C>;
   }
 
   set value(value: C) {
-    this._value = value;
+    this._value = deepFreeze(value);
+  }
+
+  get failure(): Error | undefined {
+    return this._failure;
+  }
+
+  get journal(): DeepReadonly<JournalEntry<C>[]> {
+    return deepFreeze<JournalEntry<C>[]>([...this._journal]);
+  }
+
+  get closed(): boolean {
+    return this._closed;
+  }
+
+  log(entry: JournalEntry<C>): void {
+    if (this._closed) {
+      throw new PipelineError('Cannot log to a closed context', {
+        source: entry,
+        journal: this._journal,
+      });
+    }
+
+    this._journal.push(entry);
+  }
+
+  fail(e: Error): void {
+    this._failure = e;
+    this._closed = true;
+    throw e;
+  }
+
+  close(): void {
+    this._closed = true;
   }
 }

@@ -3,9 +3,10 @@ import {
   IMiddlewareContext,
   IPipelineContext,
   MiddlewareConfig,
+  JournalEntry,
+  DeepReadonly,
 } from './types.js';
-import { PipelineError } from './errors.js';
-
+import { PipelineError, MiddlewareError } from './errors.js';
 export class MiddlewareContext<C> implements IMiddlewareContext<C> {
   public ctx: IPipelineContext<C>;
   private _mw: MiddlewareConfig<C>;
@@ -37,20 +38,42 @@ export class MiddlewareContext<C> implements IMiddlewareContext<C> {
     return this.ctx.value;
   }
 
+  get journal(): DeepReadonly<JournalEntry<C>[]> {
+    return this.ctx.journal;
+  }
+
   update(fn: (draft: Draft<C>) => void) {
-    this.ctx.value = produce(this.value, fn, (patches) =>
-      this.ctx.journal.push({ ...this._mw, patches }),
-    );
+    try {
+      this.ctx.value = produce(this.value, fn, (patches) =>
+        this.ctx.log({ ...this._mw, patches }),
+      );
+    } catch (error) {
+      const e = new MiddlewareError(`Middleware update failed`, {
+        source: this._mw,
+        cause: error,
+        journal: this.ctx.journal,
+      });
+      this.ctx.fail(e);
+    }
   }
 
   async next() {
     if (this._nextPromise) {
-      throw new PipelineError(`Middleware called next multiple times`, {
+      const e = new PipelineError(`Middleware called next multiple times`, {
         source: this._mw,
+        journal: this.ctx.journal,
       });
+      this.ctx.fail(e);
     }
     this._nextPromise = this._dispatch(this._index + 1);
-    this._nextPromise.catch(() => undefined);
+    this._nextPromise.catch(() =>
+      this.ctx.fail(
+        new PipelineError(`Middleware next failed`, {
+          source: this._mw,
+          journal: this.ctx.journal,
+        }),
+      ),
+    );
     return this._nextPromise;
   }
 }

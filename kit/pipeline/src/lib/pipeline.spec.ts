@@ -105,7 +105,7 @@ describe('pipeline', () => {
         ctx.update((draft: Draft<{ value: number }>) => {
           draft.value += 1;
         });
-        ctx.next();
+        await ctx.next();
       },
       source: 'a',
       order: order.first,
@@ -260,10 +260,11 @@ describe('pipeline', () => {
   it('should provide the failing middleware in exception', async () => {
     const pipeline = new Pipeline<{ value: number }>();
     const context = { value: 0 };
-    const failingMiddleware = {
-      middleware: async () => {
+    const failingMiddleware: MiddlewareConfig<{ value: number }> = {
+      middleware: async (ctx) => {
         throw new MiddlewareError('Middleware failed', {
           source: failingMiddleware,
+          journal: ctx.journal,
         });
       },
       source: 'a',
@@ -350,7 +351,7 @@ describe('pipeline', () => {
       order: order.first,
     });
     const invariant = (ctx: { value: number }) =>
-      ctx.value !== 1 ? 'Value must be 1' : undefined;
+      ctx.value !== 1 ? 'Value must be 1' : null;
 
     try {
       await pipeline.run(context, { invariants: [invariant] });
