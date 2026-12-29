@@ -4,6 +4,7 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 29 décembre 2026
 
+- **La règle ESLint `local/linked-dependencies`** suit celle de `fdw-tgk` (son lot 2), pour `@fdw-kit/*` et `@fdw-tgk/*` : elle signale aussi une dépendance déclarée mais plus importée, et une version déclarée qui n'est pas celle du package lié. Nx relance ses tâches quand une de ces versions change (`tools/repo/linked-versions.mjs`).
 - La publication sur npm est déscopée pour l'instant. Seule la documentation sera publiée, sur GitHub Pages, une fois tout le reste terminé.
 - **Lot 2, `@fdw-dnd5/combat`** : le dernier domaine, selon le [design](design/combat.md). Le lot 2 est terminé.
   - Les points de vie, les dégâts (critique, résistances), le soin et les jets de sauvegarde contre la mort.
