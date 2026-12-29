@@ -6,6 +6,7 @@
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",
     "@fdw-dnd5/character": "0.0.1",
+    "@fdw-dnd5/combat": "0.0.1",
     "@fdw-dnd5/core": "0.0.1",
     "@fdw-dnd5/equipment": "0.0.1",
     "@fdw-kit/pipeline": "0.0.1",

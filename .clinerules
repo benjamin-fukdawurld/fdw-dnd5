@@ -1,8 +1,18 @@
 # Règles de recherche sur les Royaumes Oubliés
 
 1. **Priorité locale (Miyo) :** Pour toute question concernant l'univers des Royaumes Oubliés (personnages, lieux, histoire, magie, lore), interroge TOUJOURS en premier l'index local via le serveur MCP `miyo`.
-2. **Repli sur le web (Wikis Fandom) :** Si l'information est absente ou incomplète dans `miyo`, utilise ton outil MCP `fetch` pour rechercher et lire la page correspondante sur l'un de ces deux sites officiels (dans cet ordre de préférence) :
-   - Wiki francophone : https://le-monde-des-royaumes-oublies.fandom.com/fr/wiki/
-   - Wiki anglophone (plus complet, 62 000+ pages) : https://forgottenrealms.fandom.com/wiki/
-3. **Format des URLs Fandom :** Construis l'URL en remplaçant les espaces du sujet recherché par des tirets bas (`_`), par exemple : `https://fandom.com` ou `https://fandom.com`.
-4. **Langue :** Réponds toujours en français, même si la source trouvée provient du wiki anglophone.
+
+2. **Repli sur l'API Fandom (via MCP `fetch`) :** Si l'information est absente ou incomplète dans `miyo`, n'accède JAMAIS aux pages `/wiki/` (bloquées par anti-bot). Utilise uniquement l'outil MCP `fetch` pour interroger le point d'accès `api.php` des wikis officiels dans cet ordre :
+   - **Wiki francophone (prioritaire) :** `https://fandom.com`
+   - **Wiki anglophone (repli complet, 62 000+ pages) :** `https://fandom.com`
+
+3. **Procédure d'interrogation de l'API :**
+   - **Étape A — Trouver le titre exact (recherche) :** Appelle `fetch` avec :
+     `[BASE_API]?action=opensearch&search=[TERME_RECHERCHE]&limit=5&format=json`
+   - **Étape B — Lire le contenu brut de l'article :** Une fois le titre exact identifié, appelle `fetch` avec :
+     `[BASE_API]?action=query&prop=revisions&rvprop=content&format=json&titles=[TITRE_EXACT_ENCODE]`
+   - _(Exemple pour lire Elminster en anglais : `https://fandom.com`)_
+
+4. **Gestion des redirections :** Si le contenu JSON renvoyé commence par `#REDIRECT [[Autre_Page]]` ou `#REDIRECTION [[Autre_Page]]`, relance l'étape B en remplaçant `titles=` par le nom de la page cible.
+
+5. **Langue :** Réponds toujours en français en synthétisant les informations trouvées, même si la source provient du wiki anglophone.

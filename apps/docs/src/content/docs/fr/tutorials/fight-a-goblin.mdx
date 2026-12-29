@@ -1,0 +1,20 @@
+---
+title: Combattre un gobelin
+description: Un combat entier, de l'initiative au dernier coup.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Doran a une épée longue, le gobelin un arc court, et 30 pieds les séparent. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="fight" />
+
+1. **L'initiative.** `begin` la lance pour les deux. Le gobelin obtient 17, Doran 10 : le gobelin joue en premier.
+2. **Le gobelin tire.** Il touche, et Doran perd 6 points de vie. Une flèche est partie.
+3. **Doran frappe de trop loin.** L'attaque est refusée. Il a toujours son action.
+4. **Il avance, puis frappe.** Cette fois, l'épée atteint sa cible : 9 points de dégâts, et le gobelin en avait 7.
+5. **Le gobelin meurt.** Il n'a pas de jets de sauvegarde contre la mort, contrairement à Doran. Il quitte les tours.
+
+`fight.ts` tient lui-même la distance : le package ne connaît pas de carte. Après chaque tour, il lit les événements, puis vide la liste.
+
+Ensuite : les conditions, les réactions et les effets, dans le [guide du combat](/fdw-dnd5/fr/guides/combat/).

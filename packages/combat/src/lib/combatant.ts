@@ -1,0 +1,126 @@
+import { createGear, type Weapon } from '@fdw-dnd5/equipment';
+import { currentSpeed, isIncapacitated } from './conditions.js';
+import type { Budget, Combatant, CombatantInput, Status } from './types.js';
+
+const HANDS = 2;
+
+export function checkCount(name: string, value: number, min = 0): void {
+  if (!Number.isInteger(value) || value < min) {
+    throw new Error(`Invalid ${name}: ${value}`);
+  }
+}
+
+/** What a creature may do at the start of its turn. */
+export function freshBudget(): Budget {
+  return {
+    action: true,
+    bonusAction: true,
+    reaction: true,
+    attacks: 0,
+    moved: 0,
+    dashes: 0,
+  };
+}
+
+/** A creature ready to fight, checked. */
+export function createCombatant({
+  creature,
+  gear = createGear(),
+  hitPoints,
+  deathSaves = false,
+  defenses,
+  exhaustion = 0,
+  speed = 30,
+  attacksPerAction = 1,
+  wielded = [],
+  ammunition = {},
+}: CombatantInput): Combatant {
+  const { id } = creature;
+  checkCount(`hit points of "${id}"`, hitPoints, 1);
+  checkCount(`speed of "${id}"`, speed);
+  checkCount(`attacks of "${id}"`, attacksPerAction, 1);
+  checkCount(`exhaustion of "${id}"`, exhaustion);
+  if (exhaustion > 5) throw new Error(`"${id}" is dead of exhaustion`);
+  for (const [weapon, count] of Object.entries(ammunition)) {
+    checkCount(`ammunition of ${weapon}`, count);
+  }
+
+  const combatant: Combatant = {
+    creature,
+    gear,
+    hitPoints: { current: hitPoints, max: hitPoints, temporary: 0 },
+    deathSaves: deathSaves
+      ? { successes: 0, failures: 0, stable: false }
+      : null,
+    dead: false,
+    defenses: {
+      resistances: [],
+      vulnerabilities: [],
+      immunities: [],
+      conditions: [],
+      ...defenses,
+    },
+    conditions: [],
+    exhaustion,
+    speed,
+    attacksPerAction,
+    wielded: [],
+    ammunition: { ...ammunition },
+    dodging: false,
+    budget: freshBudget(),
+  };
+  return wield(combatant, wielded);
+}
+
+/** One of the weapons of a combatant; throws if it has no such weapon. */
+export function findWeapon({ creature, gear }: Combatant, id: string): Weapon {
+  const weapon = gear.weapons.find((other) => other.id === id);
+  if (!weapon) throw new Error(`"${creature.id}" has no weapon "${id}"`);
+  return weapon;
+}
+
+/** The hands that hold neither a weapon nor a shield. */
+export function freeHands({
+  gear,
+  wielded,
+}: Pick<Combatant, 'gear' | 'wielded'>): number {
+  return HANDS - wielded.length - (gear.shield ? 1 : 0);
+}
+
+/**
+ * Takes these weapons in hand, in place of the others; throws without enough
+ * hands. Whether it takes time is up to the game.
+ */
+export function wield(
+  combatant: Combatant,
+  weapons: readonly string[],
+): Combatant {
+  for (const id of weapons) {
+    if (findWeapon(combatant, id).properties.includes('natural')) {
+      throw new Error(`"${id}" is not held in hand`);
+    }
+  }
+  const wielding = { ...combatant, wielded: [...weapons] };
+  if (freeHands(wielding) < 0) {
+    throw new Error(`"${combatant.creature.id}" has only ${HANDS} hands`);
+  }
+  return wielding;
+}
+
+/** The movement left this turn, in feet. */
+export function movementLeft(combatant: Combatant): number {
+  const { moved, dashes } = combatant.budget;
+  return Math.max(0, currentSpeed(combatant) * (1 + dashes) - moved);
+}
+
+/** What the tests read of a combatant. */
+export function statusOf(combatant: Combatant): Status {
+  const { creature, conditions, exhaustion, dodging } = combatant;
+  return {
+    id: creature.id,
+    conditions,
+    exhaustion,
+    dodging:
+      dodging && !isIncapacitated(combatant) && currentSpeed(combatant) > 0,
+  };
+}

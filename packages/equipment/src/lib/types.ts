@@ -25,6 +25,8 @@ export type WeaponProperty =
   | 'heavy'
   | 'light'
   | 'loading'
+  /** Part of the body, as a bite: it takes no hand. */
+  | 'natural'
   | 'reach'
   | 'thrown'
   | 'two-handed';

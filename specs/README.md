@@ -12,6 +12,7 @@ Les designs, le plan et le suivi du projet, en français. La documentation publi
 - [La base des règles](design/core.md)
 - [Les personnages](design/character.md)
 - [L'équipement](design/equipment.md)
+- [Le combat](design/combat.md)
 
 ## Les règles
 

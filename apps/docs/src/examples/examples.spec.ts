@@ -1,5 +1,6 @@
 import attack from './attack.js';
 import character from './character.js';
+import fight from './fight.js';
 import gear from './gear.js';
 import initiative from './initiative.js';
 
@@ -55,6 +56,19 @@ describe('the live examples', () => {
       '[15, 6] gives 8',
       'Without the mail: AC 14',
       '[15] gives 17',
+    ]);
+  });
+
+  it('fight: shoots, moves closer, then strikes', async () => {
+    expect(await output(fight)).toEqual([
+      'First: goblin',
+      'combat.damaged {"id":"doran","amount":6}',
+      'turn.ended {"id":"goblin","round":1,"next":{"id":"doran","round":1}}',
+      'Refused: combat.out-of-range',
+      'combat.damaged {"id":"goblin","amount":9}',
+      'combat.died {"id":"goblin"}',
+      'turn.ended {"id":"doran","round":1,"next":{"id":"doran","round":2}}',
+      'Doran: 6 hit points',
     ]);
   });
 });

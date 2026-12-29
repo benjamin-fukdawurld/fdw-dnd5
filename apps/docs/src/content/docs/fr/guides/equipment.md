@@ -58,7 +58,7 @@ const damage = weaponDamage(doran, longsword, { twoHands: true });
 
 `weaponDamage` rend `{ dice, type, bonuses }`, sans rien lancer : un critique ou un effet peut encore les changer.
 
-Une arme faite pour être lancée, comme la hachette, n'est pas `ranged`.
+Une arme faite pour être lancée, comme la hachette, n'est pas `ranged`. Une morsure ou des griffes ont la propriété `natural` : elles n'occupent pas de main.
 
 ## Ce qu'une armure coûte
 

@@ -1,0 +1,227 @@
+import {
+  abilityCheck,
+  type SheetTest,
+  type Situation,
+} from '@fdw-dnd5/character';
+import { createD20Test, d20Order } from '@fdw-dnd5/core';
+import { armorClass, weaponAttack, type Weapon } from '@fdw-dnd5/equipment';
+import { before, type MiddlewareConfig } from '@fdw-kit/pipeline';
+import { statusOf } from './combatant.js';
+import { hasCondition, isIncapacitated } from './conditions.js';
+import type {
+  AttackRequest,
+  CombatRefusal,
+  CombatTest,
+  Combatant,
+} from './types.js';
+
+/** The source of the middlewares this package registers. */
+export const COMBAT_RULES = '@fdw-dnd5/combat';
+
+/** In feet: next to each other. */
+export const ADJACENT = 5;
+
+/** How far a melee weapon hits, in feet. */
+export function weaponReach({ properties }: Weapon): number {
+  return properties.includes('reach') ? 2 * ADJACENT : ADJACENT;
+}
+
+/** Puts a test of the sheet in the fight, with the state of who rolls. */
+export function combatTest(
+  combatant: Combatant,
+  test: SheetTest,
+  purpose: CombatTest['purpose'] = null,
+): CombatTest {
+  return {
+    ...test,
+    roller: statusOf(combatant),
+    target: null,
+    weapon: null,
+    purpose,
+  };
+}
+
+/** A dexterity check with nothing to beat. */
+export function initiativeTest(
+  combatant: Combatant,
+  situation: Situation = {},
+): CombatTest {
+  const test = abilityCheck(combatant.creature, 'dexterity', situation);
+  return combatTest(combatant, test, 'initiative');
+}
+
+/**
+ * Tied to no ability in the rules: it is given constitution, without its
+ * modifier.
+ */
+export function deathSaveTest(combatant: Combatant): CombatTest {
+  const test = createD20Test({
+    kind: 'save',
+    creature: combatant.creature.id,
+    ability: 'constitution',
+    difficulty: 10,
+  });
+  return combatTest(combatant, { ...test, skill: null }, 'death-save');
+}
+
+/** The attack roll against the armor class of a target, at a distance. */
+export function attackTest(
+  attacker: Combatant,
+  target: Combatant,
+  weapon: Weapon,
+  {
+    distance,
+    ability,
+    situation = {},
+  }: Pick<AttackRequest, 'distance' | 'ability' | 'situation'>,
+): CombatTest {
+  const disadvantage = [...(situation.disadvantage ?? [])];
+  const far = weapon.ranged || distance > weaponReach(weapon);
+  if (far) {
+    if (weapon.range && distance > weapon.range.normal) {
+      disadvantage.push('long range');
+    }
+    if (
+      distance <= ADJACENT &&
+      !isIncapacitated(target) &&
+      !hasCondition(target, 'blinded')
+    ) {
+      disadvantage.push('enemy too close');
+    }
+  }
+  const { creature, gear } = attacker;
+  return {
+    ...weaponAttack(creature, gear, weapon, {
+      ...situation,
+      difficulty:
+        situation.difficulty ?? armorClass(target.creature, target.gear).total,
+      disadvantage,
+      ...(ability && { ability }),
+    }),
+    roller: statusOf(attacker),
+    target: { ...statusOf(target), distance },
+    purpose: null,
+  };
+}
+
+interface Changes {
+  advantage: string[];
+  disadvantage: string[];
+}
+
+/** Returns whether any hit is critical. */
+function attackChanges(
+  { roller, target }: Readonly<CombatTest>,
+  { advantage, disadvantage }: Changes,
+): boolean {
+  for (const { condition, source } of roller.conditions) {
+    if (
+      ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'].includes(
+        condition,
+      ) ||
+      (condition === 'grappled' && source !== target?.id)
+    ) {
+      disadvantage.push(condition);
+    }
+    if (condition === 'invisible') advantage.push(condition);
+  }
+  if (!target) return false;
+
+  const close = target.distance <= ADJACENT;
+  for (const { condition } of target.conditions) {
+    const label = `target ${condition}`;
+    if (
+      [
+        'blinded',
+        'paralyzed',
+        'petrified',
+        'restrained',
+        'stunned',
+        'unconscious',
+      ].includes(condition) ||
+      (condition === 'prone' && close)
+    ) {
+      advantage.push(label);
+    } else if (condition === 'invisible' || condition === 'prone') {
+      disadvantage.push(label);
+    }
+  }
+  if (target.dodging) disadvantage.push('target dodging');
+  return close && hasCondition(target, 'paralyzed', 'unconscious');
+}
+
+function checkChanges(
+  { roller, purpose }: Readonly<CombatTest>,
+  { advantage, disadvantage }: Changes,
+): void {
+  for (const { condition } of roller.conditions) {
+    if (condition === 'frightened' || condition === 'poisoned') {
+      disadvantage.push(condition);
+    }
+  }
+  if (purpose !== 'initiative') return;
+  if (isIncapacitated(roller)) disadvantage.push('incapacitated');
+  if (hasCondition(roller, 'invisible')) advantage.push('invisible');
+}
+
+/** Returns whether the save fails without a roll. */
+function saveChanges(
+  { roller, ability }: Readonly<CombatTest>,
+  { advantage, disadvantage }: Changes,
+): boolean {
+  if (ability !== 'strength' && ability !== 'dexterity') return false;
+  if (ability === 'dexterity') {
+    if (hasCondition(roller, 'restrained')) disadvantage.push('restrained');
+    if (roller.dodging) advantage.push('dodging');
+  }
+  return hasCondition(
+    roller,
+    'paralyzed',
+    'petrified',
+    'stunned',
+    'unconscious',
+  );
+}
+
+/**
+ * What the conditions, exhaustion and the Dodge action do to a test, as a
+ * middleware of the d20 pipeline. They are read in the test itself.
+ */
+export function conditionsEffect(): MiddlewareConfig<
+  CombatTest,
+  CombatRefusal
+> {
+  return {
+    label: 'Conditions',
+    source: COMBAT_RULES,
+    order: before(d20Order.roll),
+    middleware: async (ctx) => {
+      const test = ctx.value;
+      const changes: Changes = { advantage: [], disadvantage: [] };
+      let alwaysCritical = false;
+      let fails = false;
+      if (test.kind === 'attack') {
+        alwaysCritical = attackChanges(test, changes);
+      } else if (test.kind === 'check') {
+        checkChanges(test, changes);
+      } else {
+        fails = saveChanges(test, changes);
+      }
+
+      ctx.update((draft) => {
+        draft.advantage.push(...changes.advantage);
+        draft.disadvantage.push(...changes.disadvantage);
+        if (test.roller.exhaustion > 0) {
+          draft.bonuses.push({
+            label: 'exhaustion',
+            value: -2 * test.roller.exhaustion,
+          });
+        }
+        // Any hit is then critical; it still has to hit.
+        if (alwaysCritical) draft.criticalFrom = 1;
+        if (fails) draft.automatic ??= 'failure';
+      });
+      await ctx.next();
+    },
+  };
+}

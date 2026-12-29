@@ -4,7 +4,13 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 29 décembre 2026
 
-- **Lot 2, `@fdw-dnd5/character` et `@fdw-dnd5/equipment`** : ce qu'une créature est et ce qu'elle porte. `combat` reste à faire.
+- **Lot 2, `@fdw-dnd5/combat`** : le dernier domaine, selon le [design](design/combat.md). Le lot 2 est terminé.
+  - Les points de vie, les dégâts (critique, résistances), le soin et les jets de sauvegarde contre la mort.
+  - Les conditions et l'épuisement, avec leur durée, traduits en un seul effet sur le pipeline de `core`.
+  - L'attaque en trois étapes, avec la portée, les munitions et les mains ; l'initiative, le budget d'un tour et ses actions.
+  - `equipment` gagne la propriété d'arme `natural`, pour ce qui n'occupe pas de main.
+  - Un guide, un tutoriel avec un combat entier en exemple vivant, testé, et la référence d'API.
+- **Lot 2, `@fdw-dnd5/character` et `@fdw-dnd5/equipment`** : ce qu'une créature est et ce qu'elle porte.
   - `character` ([design](design/character.md)) : la fiche, les niveaux, les points de vie maximum, les compétences, les sauvegardes et les scores passifs.
   - `equipment` ([design](design/equipment.md)) : la classe d'armure, l'attaque et les dégâts d'une arme, et le désavantage d'une armure bruyante ou non maîtrisée, posé comme effet sur le pipeline de `core`.
   - Chacun a son guide, son tutoriel avec un exemple vivant, testé, et sa référence d'API.

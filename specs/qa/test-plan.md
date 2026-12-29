@@ -19,6 +19,11 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 - **Vérifié** : la classe d'armure de chaque catégorie, sans armure et avec un bouclier maîtrisé ou non, la caractéristique d'une arme, les bonus d'attaque et la maîtrise par catégorie ou par arme, les dégâts à une et deux mains, l'effet d'une armure sur chaque forme de test, son retrait, l'équipement invalide.
 - **Manques** : l'exécution dans un navigateur.
 
+### `packages/combat`
+
+- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, une attaque au milieu d'une autre, le journal rejoué.
+- **Manques** : des tests de propriété sur des combats entiers tirés au hasard ; l'exécution dans un navigateur.
+
 ### `apps/docs`
 
 - **Vérifié** : ce qu'affiche chaque exemple vivant des tutoriels (`src/examples/examples.spec.ts`), dont le lien avec `@fdw-tgk/turn`.
@@ -32,8 +37,9 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 | Package            |   Lines | Branches | Functions | Statements |
 | ------------------ | ------: | -------: | --------: | ---------: |
-| apps/docs          | 100.0 % |   71.4 % |   100.0 % |    100.0 % |
+| apps/docs          | 100.0 % |   72.7 % |   100.0 % |    100.0 % |
 | packages/character | 100.0 % |   97.1 % |   100.0 % |    100.0 % |
+| packages/combat    | 100.0 % |   99.1 % |   100.0 % |    100.0 % |
 | packages/core      | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/equipment | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 

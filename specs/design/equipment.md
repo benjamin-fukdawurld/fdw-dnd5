@@ -46,4 +46,5 @@ function gearSource(creature: string): string;
 - **L'armure gêne par un middleware** posé sur le pipeline de `core`. `gearEffect` retient l'armure donnée : au changement d'armure, retirer l'effet par `gearSource`, puis poser le nouveau.
 - **Un bouclier non maîtrisé ne compte pas** dans la classe d'armure. C'est la règle de 2024 ; celle de 2014 le compte, mais donne un désavantage comme une armure non maîtrisée.
 - **Une arme lancée reste une arme de corps à corps** (`ranged: false`) : la hachette se lance avec la force. La fléchette, elle, est `ranged` et `finesse`.
+- **`natural` est une propriété à nous** : une morsure ou des griffes n'occupent pas de main ([`combat`](combat.md)).
 - **Une arme sans dé** (la sarbacane, 1 dégât) n'est pas représentable.

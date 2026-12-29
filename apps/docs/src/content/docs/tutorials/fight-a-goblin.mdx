@@ -1,0 +1,20 @@
+---
+title: Fight a goblin
+description: A whole fight, from the initiative to the last blow.
+---
+
+import Example from '../../../components/Example.astro';
+
+Doran has a longsword, the goblin a shortbow, and 30 feet lie between them. The dice are loaded, so that the fight is always the same.
+
+<Example name="fight" />
+
+1. **The initiative.** `begin` rolls it for both. The goblin gets 17, Doran 10: the goblin plays first.
+2. **The goblin shoots.** It hits, and Doran loses 6 hit points. An arrow is gone.
+3. **Doran strikes from too far.** The attack is refused. He still has his action.
+4. **He moves, then strikes.** This time the sword reaches: 9 points of damage, and the goblin had 7.
+5. **The goblin dies.** It makes no death saving throws, unlike Doran. It leaves the turns.
+
+`fight.ts` keeps the distance itself: the package knows no map. After each turn, it reads the events, then empties the list.
+
+Next: conditions, reactions and effects, in the [guide to combat](/fdw-dnd5/guides/combat/).

@@ -1,0 +1,130 @@
+import { checkCount } from './combatant.js';
+import { addCondition, removeCondition } from './conditions.js';
+import type { Combatant, DeathSaves } from './types.js';
+
+/** The source of the unconsciousness of a creature at 0 hit points. */
+export const DOWNED = '@fdw-dnd5/combat:downed';
+
+const FATAL = 3;
+
+function die(combatant: Combatant): Combatant {
+  return {
+    ...combatant,
+    dead: true,
+    hitPoints: { ...combatant.hitPoints, current: 0, temporary: 0 },
+  };
+}
+
+function noSaves(): DeathSaves {
+  return { successes: 0, failures: 0, stable: false };
+}
+
+/** Whether it must make a death saving throw at the start of its turn. */
+export function isDying({ dead, deathSaves, hitPoints }: Combatant): boolean {
+  return (
+    !dead &&
+    hitPoints.current === 0 &&
+    deathSaves !== null &&
+    !deathSaves.stable
+  );
+}
+
+/** Failed death saving throws; the third one kills. */
+export function failDeathSave(combatant: Combatant, count = 1): Combatant {
+  const { successes, failures } = combatant.deathSaves ?? noSaves();
+  const deathSaves = {
+    successes,
+    failures: Math.min(FATAL, failures + count),
+    stable: false,
+  };
+  const failed = { ...combatant, deathSaves };
+  return deathSaves.failures === FATAL ? die(failed) : failed;
+}
+
+/** A successful death saving throw; the third one stabilizes. */
+export function passDeathSave(combatant: Combatant): Combatant {
+  const { successes, failures } = combatant.deathSaves ?? noSaves();
+  return successes + 1 >= FATAL
+    ? stabilize(combatant)
+    : {
+        ...combatant,
+        deathSaves: { successes: successes + 1, failures, stable: false },
+      };
+}
+
+/** No longer dying, but still at 0 hit points. */
+export function stabilize(combatant: Combatant): Combatant {
+  if (!isDying(combatant)) return combatant;
+  return { ...combatant, deathSaves: { ...noSaves(), stable: true } };
+}
+
+/**
+ * Takes damage, the temporary hit points first. At 0, the creature dies, or
+ * falls unconscious if it makes death saving throws; it still dies at once if
+ * what is left of the damage reaches its maximum.
+ */
+export function takeDamage(
+  combatant: Combatant,
+  amount: number,
+  { critical = false }: { critical?: boolean } = {},
+): Combatant {
+  checkCount('damage', amount);
+  if (combatant.dead || amount === 0) return combatant;
+
+  const { current, max, temporary } = combatant.hitPoints;
+  const absorbed = Math.min(temporary, amount);
+  const left = amount - absorbed;
+  const hurt: Combatant = {
+    ...combatant,
+    hitPoints: {
+      max,
+      current: Math.max(0, current - left),
+      temporary: temporary - absorbed,
+    },
+  };
+  if (left < current) return hurt;
+  if (!hurt.deathSaves || left - current >= max) return die(hurt);
+  if (current > 0) {
+    return addCondition(
+      { ...hurt, deathSaves: noSaves() },
+      { condition: 'unconscious', source: DOWNED },
+    );
+  }
+  return left === 0 ? hurt : failDeathSave(hurt, critical ? 2 : 1);
+}
+
+/** Regains hit points, up to the maximum, and wakes up. Not for the dead. */
+export function regainHitPoints(
+  combatant: Combatant,
+  amount: number,
+): Combatant {
+  checkCount('healing', amount);
+  if (combatant.dead || amount === 0) return combatant;
+  const { current, max, temporary } = combatant.hitPoints;
+  const healed: Combatant = {
+    ...combatant,
+    hitPoints: { max, current: Math.min(max, current + amount), temporary },
+  };
+  if (current > 0) return healed;
+  return removeCondition(
+    { ...healed, deathSaves: healed.deathSaves && noSaves() },
+    'unconscious',
+    DOWNED,
+  );
+}
+
+/** Temporary hit points do not add up: the higher number is kept. */
+export function grantTemporary(
+  combatant: Combatant,
+  amount: number,
+): Combatant {
+  checkCount('temporary hit points', amount);
+  const { hitPoints } = combatant;
+  return {
+    ...combatant,
+    hitPoints: {
+      ...hitPoints,
+      temporary: Math.max(hitPoints.temporary, amount),
+    },
+  };
+}

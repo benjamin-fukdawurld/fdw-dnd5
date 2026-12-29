@@ -58,7 +58,7 @@ const damage = weaponDamage(doran, longsword, { twoHands: true });
 
 `weaponDamage` returns `{ dice, type, bonuses }`, not rolled: a critical hit or an effect may still change it.
 
-A weapon made to be thrown, such as a handaxe, is not `ranged`.
+A weapon made to be thrown, such as a handaxe, is not `ranged`. A bite or claws have the `natural` property: they take no hand.
 
 ## What an armor costs
 

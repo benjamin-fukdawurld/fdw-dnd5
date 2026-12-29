@@ -11,6 +11,9 @@
     },
     {
       "path": "./packages/equipment"
+    },
+    {
+      "path": "./packages/combat"
     }
   ]
 }
