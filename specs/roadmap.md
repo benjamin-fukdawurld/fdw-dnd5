@@ -6,7 +6,10 @@ Les règles s'appuient sur `fdw-kit` et `fdw-tgk`, qui avancent d'abord (leurs p
 
 ## Lot 3 : publier la documentation
 
-La documentation sur GitHub Pages, en dernier : une fois tout le reste terminé.
+La CI publie la documentation à chaque push sur `main`. Il reste à :
+
+- choisir « GitHub Actions » comme source dans les réglages du dépôt (Settings > Pages) ;
+- vérifier le site en ligne : `https://benjamin-fukdawurld.github.io/fdw-dnd5/`.
 
 ## Déscopé pour l'instant
 

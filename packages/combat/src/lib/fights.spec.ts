@@ -1,0 +1,353 @@
+import type { Creature } from '@fdw-dnd5/character';
+import { createGear, type Weapon } from '@fdw-dnd5/equipment';
+import {
+  defineOrders,
+  replay,
+  type IMiddlewareContext,
+} from '@fdw-kit/pipeline';
+import { randomRoller } from '@fdw-tgk/dice';
+import * as fc from 'fast-check';
+import {
+  CONDITIONS,
+  Combat,
+  addCondition,
+  createCombatant,
+  exhaust,
+  freeHands,
+  grantTemporary,
+  hasCondition,
+  type CombatRefusal,
+  type CombatState,
+  type Combatant,
+} from '../index.js';
+
+/** Whole fights, at random: what must hold whatever the players do. */
+
+const IDS = ['ana', 'bo', 'cy', 'dee'];
+const ROUNDS = 12;
+
+const weapon = (id: string, more: Partial<Weapon> = {}): Weapon => ({
+  id,
+  category: 'martial',
+  ranged: false,
+  damage: '1d8',
+  damageType: 'slashing',
+  properties: [],
+  ...more,
+});
+const weapons = [
+  weapon('sword', { versatile: '1d10' }),
+  weapon('bite', { properties: ['natural'] }),
+  weapon('axe', {
+    properties: ['thrown'],
+    range: { normal: 20, long: 60 },
+  }),
+  weapon('bow', {
+    ranged: true,
+    damageType: 'piercing',
+    properties: ['ammunition', 'two-handed'],
+    range: { normal: 80, long: 320 },
+  }),
+];
+
+const creature = (id: string, score: number): Creature => ({
+  id,
+  abilities: {
+    strength: score,
+    dexterity: score,
+    constitution: score,
+    intelligence: 10,
+    wisdom: 10,
+    charisma: 10,
+  },
+  proficiencyBonus: 2,
+  saves: [],
+  skills: {},
+});
+
+const fighters = fc
+  .array(
+    fc.record({
+      score: fc.integer({ min: 6, max: 20 }),
+      hitPoints: fc.integer({ min: 1, max: 40 }),
+      deathSaves: fc.boolean(),
+      attacksPerAction: fc.integer({ min: 1, max: 3 }),
+      wielded: fc.constantFrom<string[]>(
+        [],
+        ['sword'],
+        ['bow'],
+        ['sword', 'axe'],
+      ),
+      arrows: fc.integer({ min: 0, max: 3 }),
+      resistances: fc.subarray(['slashing', 'piercing', 'fire'] as const),
+      immunities: fc.subarray(['poison', 'piercing'] as const),
+    }),
+    { minLength: 2, maxLength: IDS.length },
+  )
+  .map((all) =>
+    all.map(({ score, arrows, resistances, immunities, ...input }, index) =>
+      createCombatant({
+        ...input,
+        creature: creature(IDS[index], score),
+        gear: createGear({
+          weapons,
+          training: { armor: [], weapons: ['martial'] },
+        }),
+        ammunition: { bow: arrows },
+        defenses: { resistances, immunities },
+      }),
+    ),
+  );
+
+// A number stands for a combatant: the one of that rank, modulo their count.
+const who = fc.nat({ max: IDS.length - 1 });
+const cost = fc.constantFrom('action', 'bonusAction', 'reaction');
+const amount = fc.integer({ min: 0, max: 30 });
+
+const action = fc.oneof(
+  {
+    weight: 5,
+    arbitrary: fc.record({
+      kind: fc.constant('attack' as const),
+      attacker: who,
+      target: who,
+      weapon: fc.constantFrom('sword', 'bite', 'axe', 'bow'),
+      distance: fc.constantFrom(5, 10, 30, 100, 400),
+      cost: fc.option(cost),
+      twoHands: fc.boolean(),
+    }),
+  },
+  fc.record({
+    kind: fc.constant('move' as const),
+    id: who,
+    feet: amount,
+    difficult: fc.boolean(),
+  }),
+  fc.record({
+    kind: fc.constantFrom('dash' as const, 'dodge' as const, 'spend' as const),
+    id: who,
+    cost,
+  }),
+  fc.record({ kind: fc.constant('standUp' as const), id: who }),
+  fc.record({
+    kind: fc.constantFrom('hurt' as const, 'heal' as const),
+    id: who,
+    amount,
+    critical: fc.boolean(),
+  }),
+  fc.record({ kind: fc.constant('temporary' as const), id: who, amount }),
+  fc.record({
+    kind: fc.constant('exhaust' as const),
+    id: who,
+    levels: fc.integer({ min: -1, max: 2 }),
+  }),
+  fc.record({
+    kind: fc.constant('condition' as const),
+    id: who,
+    source: who,
+    condition: fc.constantFrom(...CONDITIONS),
+    rounds: fc.integer({ min: 0, max: 2 }),
+    phase: fc.constantFrom('start' as const, 'end' as const),
+  }),
+);
+type Action = typeof action extends fc.Arbitrary<infer T> ? T : never;
+
+const fight = fc.record({
+  combatants: fighters,
+  turns: fc.array(fc.array(action, { maxLength: 5 }), {
+    minLength: 1,
+    maxLength: ROUNDS,
+  }),
+  // Dice from a list of draws, for a failure to be replayed and shrunk.
+  draws: fc.array(fc.integer({ min: 0, max: 999 }), {
+    minLength: 1,
+    maxLength: 60,
+  }),
+});
+
+function rollerOf(draws: readonly number[]) {
+  let index = 0;
+  return randomRoller(() => draws[index++ % draws.length] / 1000);
+}
+
+type Context = IMiddlewareContext<CombatState, CombatRefusal>;
+
+/** Does an action; its status, or `null` for a change that always works. */
+async function act(combat: Combat, ctx: Context, made: Action) {
+  const ids = Object.keys(ctx.value.combatants);
+  const id = (rank: number) => ids[rank % ids.length];
+  const change = (rank: number, fn: (combatant: Combatant) => Combatant) => {
+    // The dead are out of reach of what the game does by itself.
+    if (!ctx.value.combatants[id(rank)].dead) combat.change(ctx, id(rank), fn);
+    return null;
+  };
+
+  switch (made.kind) {
+    case 'attack': {
+      const { kind: _kind, attacker, target, ...request } = made;
+      return combat.attack(ctx, {
+        ...request,
+        attacker: id(attacker),
+        target: id(target),
+      });
+    }
+    case 'move':
+      return combat.move(ctx, id(made.id), made.feet, made);
+    case 'dash':
+    case 'dodge':
+    case 'spend':
+      return combat[made.kind](ctx, id(made.id), made.cost);
+    case 'standUp':
+      return combat.standUp(ctx, id(made.id));
+    case 'hurt':
+      return combat.damage(ctx, {
+        target: id(made.id),
+        critical: made.critical,
+        parts: [
+          {
+            dice: '1d6',
+            type: 'fire',
+            bonuses: [{ label: 'Trap', value: made.amount }],
+          },
+        ],
+      });
+    case 'heal':
+      return combat.heal(ctx, {
+        target: id(made.id),
+        bonuses: [{ label: 'Potion', value: made.amount }],
+      });
+    case 'temporary':
+      return change(made.id, (value) => grantTemporary(value, made.amount));
+    case 'exhaust':
+      return change(made.id, (value) => exhaust(value, made.levels));
+    case 'condition': {
+      const { condition, phase, rounds } = made;
+      const source = id(made.source);
+      const until = { id: source, round: ctx.value.turn.round + rounds, phase };
+      return change(made.id, (value) =>
+        addCondition(value, { condition, source, until }),
+      );
+    }
+  }
+}
+
+/** What holds between two actions, whatever happened. */
+function checkState(state: CombatState): void {
+  expect(Object.values(state.pending)).toEqual([null, null, null, null]);
+  for (const [id, combatant] of Object.entries(state.combatants)) {
+    const { hitPoints, deathSaves, dead, budget } = combatant;
+    expect(hitPoints.current).toBeGreaterThanOrEqual(0);
+    expect(hitPoints.current).toBeLessThanOrEqual(hitPoints.max);
+    expect(hitPoints.temporary).toBeGreaterThanOrEqual(0);
+    expect(freeHands(combatant)).toBeGreaterThanOrEqual(0);
+    expect(budget.attacks).toBeGreaterThanOrEqual(0);
+    expect(budget.attacks).toBeLessThan(combatant.attacksPerAction);
+    expect(combatant.ammunition['bow']).toBeGreaterThanOrEqual(0);
+
+    // The dead, and only them, have left the turns.
+    const place = state.turn.order.find((other) => other.id === id);
+    expect(place?.left).toBe(dead);
+    if (dead) expect(hitPoints.current).toBe(0);
+    else {
+      expect(combatant.exhaustion).toBeLessThan(6);
+      expect(deathSaves?.failures ?? 0).toBeLessThan(3);
+      if (hitPoints.current === 0) {
+        expect(deathSaves).not.toBeNull();
+        expect(hasCondition(combatant, 'unconscious')).toBe(true);
+      }
+    }
+  }
+}
+
+const { play } = defineOrders(['play']);
+
+/** Plays a fight to its end, checking every step; what happened in it. */
+async function playFight({
+  combatants,
+  turns,
+  draws,
+}: typeof fight extends fc.Arbitrary<infer T> ? T : never) {
+  const combat = new Combat(rollerOf(draws));
+  const seen = {
+    refused: 0,
+    died: [] as string[],
+    states: [] as CombatState[],
+  };
+  let actions: Action[] = [];
+  combat.turn.actions.use({
+    source: 'game',
+    order: play,
+    middleware: async (ctx) => {
+      for (const made of actions) {
+        const before = ctx.value;
+        const result = await act(combat, ctx, made);
+        checkState(ctx.value);
+        if (result?.status === 'failure') {
+          seen.refused += 1;
+          expect(ctx.value).toEqual(before);
+        }
+      }
+      await ctx.next();
+    },
+  });
+
+  let { state } = await combat.begin(combatants);
+  seen.states.push(state);
+  for (actions of turns) {
+    if (state.turn.current === null) break;
+    const text = JSON.stringify(state);
+    const result = await combat.turn.run(state);
+    if (result.status === 'failure') throw new Error(result.reason.code);
+    expect(JSON.stringify(state)).toBe(text);
+    expect(replay(state, result.journal)).toEqual(result.value);
+    checkState(result.value);
+
+    const { events } = result.value;
+    expect(events.at(-1)?.name).toBe('turn.ended');
+    for (const event of events) {
+      if (event.name === 'combat.died') seen.died.push(event.data.id);
+    }
+    // Saved, then loaded again: the fight goes on from plain data.
+    state = JSON.parse(JSON.stringify({ ...result.value, events: [] }));
+    expect(state).toEqual({ ...result.value, events: [] });
+    seen.states.push(state);
+  }
+  return { ...seen, state };
+}
+
+describe('a whole fight, at random', () => {
+  it('keeps the rules after every action, and undoes what it refuses', async () => {
+    const total = { refused: 0, died: 0, dying: 0 };
+    await fc.assert(
+      fc.asyncProperty(fight, async (input) => {
+        const { state, died, refused, states } = await playFight(input);
+        // Each death is told once.
+        const dead = Object.values(state.combatants)
+          .filter((combatant) => combatant.dead)
+          .map((combatant) => combatant.creature.id);
+        expect([...died].sort()).toEqual(dead.sort());
+
+        total.refused += refused;
+        total.died += died.length;
+        total.dying += states.filter(({ combatants }) =>
+          Object.values(combatants).some(
+            ({ dead: gone, hitPoints }) => !gone && hitPoints.current === 0,
+          ),
+        ).length;
+      }),
+      { numRuns: 200 },
+    );
+    // The fights did reach what they are meant to check.
+    expect(Math.min(...Object.values(total))).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('gives the same fight from the same dice', async () => {
+    await fc.assert(
+      fc.asyncProperty(fight, async (input) => {
+        const { states } = await playFight(input);
+        expect((await playFight(input)).states).toEqual(states);
+      }),
+      { numRuns: 50 },
+    );
+  }, 60_000);
+});
