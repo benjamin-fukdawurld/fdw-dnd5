@@ -10,6 +10,8 @@ Le package `@fdw-dnd5/core`, la base commune des domaines. Son design est à éc
 
 Avec lui : la référence d'API (`starlight-typedoc`) et le composant `Example` des tutoriels, comme dans `fdw-kit`.
 
+Dès que le code de `core` importe un package lié : reprendre de `fdw-tgk` la règle ESLint `local/linked-dependencies` (`tools/eslint`), étendue à `@fdw-tgk/*`. Sans elle, un package `@fdw-kit/*` ou `@fdw-tgk/*` importé mais absent du `package.json` n'est pas signalé, car Nx ne voit pas les packages liés hors du dépôt.
+
 ## Lot 2 : les domaines
 
 `character`, `equipment`, `combat` : un design, un package et un tutoriel chacun.
