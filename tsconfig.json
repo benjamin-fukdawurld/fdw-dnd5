@@ -5,6 +5,12 @@
   "references": [
     {
       "path": "./packages/core"
+    },
+    {
+      "path": "./packages/character"
+    },
+    {
+      "path": "./packages/equipment"
     }
   ]
 }

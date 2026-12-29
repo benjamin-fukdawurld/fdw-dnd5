@@ -1,0 +1,20 @@
+---
+title: Create a character
+description: The sheet of a rogue, two rolls made from it, and a level gained.
+---
+
+import Example from '../../../components/Example.astro';
+
+Mira is a level 4 rogue. We write her sheet, roll two tests from it, then take her to level 5.
+
+The sheet knows what adds up: `skillCheck` and `savingThrow` fill in the bonuses, each with its name. The pipeline of `core` rolls. The d20 always gives 8.
+
+<Example name="character" />
+
+- **Stealth.** She is an expert: her proficiency bonus of 2 counts twice.
+- **The wisdom save.** She is not proficient in it: the ability alone.
+- **Level 5.** The proficiency bonus becomes 3, so stealth gains 2. The hit points gain 5 for the die and 2 for the constitution.
+
+`levelUp` returns a new character: `mira` is still level 4.
+
+Next: [equip a character](/fdw-dnd5/tutorials/equip-a-character/), or everything about the sheet in the [guide to characters](/fdw-dnd5/guides/character/).

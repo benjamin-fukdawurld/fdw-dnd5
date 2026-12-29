@@ -4,7 +4,7 @@ Statut : implémenté le 29 décembre 2026 (lot 1).
 
 Ce que tous les domaines partagent : les six caractéristiques, le bonus de maîtrise et le **test de d20**, dont l'attaque, le jet de sauvegarde et le test de caractéristique sont trois formes.
 
-**Hors périmètre** : les compétences et la fiche (`character`), les armes et la CA (`equipment`), les dégâts, les points de vie, les conditions et la portée (`combat`). Ces domaines calculent les bonus et posent les effets ; `core` lance et tranche.
+**Hors périmètre** : les compétences et la fiche (`character`), les armes et la CA (`equipment`), les dégâts, les points de vie courants, les conditions et la portée (`combat`). Ces domaines calculent les bonus et posent les effets ; `core` lance et tranche.
 
 Les règles communes à 2014 et 2024 suffisent ici. Ce qui diffère (la surprise, l'épuisement) est un effet, donc hors de `core`.
 

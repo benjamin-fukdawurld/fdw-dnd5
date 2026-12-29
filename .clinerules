@@ -1,0 +1,8 @@
+# Règles de recherche sur les Royaumes Oubliés
+
+1. **Priorité locale (Miyo) :** Pour toute question concernant l'univers des Royaumes Oubliés (personnages, lieux, histoire, magie, lore), interroge TOUJOURS en premier l'index local via le serveur MCP `miyo`.
+2. **Repli sur le web (Wikis Fandom) :** Si l'information est absente ou incomplète dans `miyo`, utilise ton outil MCP `fetch` pour rechercher et lire la page correspondante sur l'un de ces deux sites officiels (dans cet ordre de préférence) :
+   - Wiki francophone : https://le-monde-des-royaumes-oublies.fandom.com/fr/wiki/
+   - Wiki anglophone (plus complet, 62 000+ pages) : https://forgottenrealms.fandom.com/wiki/
+3. **Format des URLs Fandom :** Construis l'URL en remplaçant les espaces du sujet recherché par des tirets bas (`_`), par exemple : `https://fandom.com` ou `https://fandom.com`.
+4. **Langue :** Réponds toujours en français, même si la source trouvée provient du wiki anglophone.

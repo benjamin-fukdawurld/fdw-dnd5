@@ -1,0 +1,76 @@
+---
+title: Equipment
+description: Armor class, weapon attacks and damage, with @fdw-dnd5/equipment.
+sidebar:
+  order: 5
+---
+
+`@fdw-dnd5/equipment` takes a [creature](/fdw-dnd5/guides/character/) and its gear, and gives its armor class, its attack rolls and the damage to roll. Weapons and armors are plain objects that your game provides.
+
+## The gear
+
+```ts
+const gear = createGear({
+  armor: { id: 'chain-mail', category: 'heavy', base: 16, noisy: true },
+  shield: { id: 'shield', bonus: 2 },
+  weapons: [longsword],
+  training: { armor: ['heavy', 'shield'], weapons: ['simple', 'longsword'] },
+});
+```
+
+Everything is optional. `training.weapons` holds categories (`simple`, `martial`) or ids of weapons. `createGear` throws on dice it cannot read.
+
+A magic item has a `bonus`; for a shield, it is the whole bonus (3 for a +1 shield).
+
+## The armor class
+
+`armorClass(creature, gear)` returns the `total` and its `parts`:
+
+| Armor  | Armor class                   |
+| ------ | ----------------------------- |
+| None   | 10 + dexterity                |
+| Light  | The base + dexterity          |
+| Medium | The base + dexterity, up to 2 |
+| Heavy  | The base                      |
+
+A shield counts only with the training, as in the 2024 rules.
+
+`unarmored` changes the first line: `{ base: 10, abilities: ['dexterity', 'constitution'] }` for a barbarian, `{ base: 13, abilities: ['dexterity'] }` for Mage Armor.
+
+## Attack
+
+```ts
+const longsword: Weapon = {
+  id: 'longsword',
+  category: 'martial',
+  ranged: false,
+  damage: '1d8',
+  damageType: 'slashing',
+  properties: [],
+  versatile: '1d10',
+};
+
+const attack = weaponAttack(doran, gear, longsword, { difficulty: 13 });
+const damage = weaponDamage(doran, longsword, { twoHands: true });
+```
+
+`weaponAttack` returns a d20 test, to run in the pipeline of `core`. It uses strength, dexterity for a ranged weapon, and the better of the two for a finesse weapon. `ability` replaces it: give the same one to `weaponDamage`.
+
+`weaponDamage` returns `{ dice, type, bonuses }`, not rolled: a critical hit or an effect may still change it.
+
+A weapon made to be thrown, such as a handaxe, is not `ranged`.
+
+## What an armor costs
+
+`gearEffect` is an effect for the d20 pipeline. It gives disadvantage:
+
+- on strength and dexterity, in an armor without the training;
+- on stealth, in a `noisy` armor.
+
+```ts
+pipeline.use(gearEffect('doran', gear));
+
+// The armor changes: remove, then register again.
+pipeline.removeBySource(gearSource('doran'));
+pipeline.use(gearEffect('doran', newGear));
+```

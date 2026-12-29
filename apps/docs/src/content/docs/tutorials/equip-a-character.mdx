@@ -1,0 +1,19 @@
+---
+title: Equip a character
+description: A fighter in chain mail attacks, then tries to hide.
+---
+
+import Example from '../../../components/Example.astro';
+
+Doran is a fighter with a longsword, a shield and a chain mail. We work out his armor class, attack, then see what the mail costs him.
+
+<Example name="gear" />
+
+1. **The armor class.** The mail is heavy: his dexterity does not count.
+2. **The attack.** 12, plus 3 for strength and 2 for proficiency. The damage is ready to roll.
+3. **Hiding in the mail.** `gearEffect` sits on the pipeline and gives disadvantage: two d20s, and the lower one counts.
+4. **Without the mail.** We remove the effect by its source. The armor class falls to 14, and a single d20 is thrown.
+
+Neither the attack nor the stealth check knows about the mail: its effect does it all.
+
+Next: every kind of armor and weapon, in the [guide to equipment](/fdw-dnd5/guides/equipment/).

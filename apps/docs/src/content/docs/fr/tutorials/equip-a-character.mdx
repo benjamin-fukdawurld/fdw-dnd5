@@ -1,0 +1,19 @@
+---
+title: Équiper un personnage
+description: Un guerrier en cotte de mailles attaque, puis essaie de se cacher.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Doran est un guerrier avec une épée longue, un bouclier et une cotte de mailles. On calcule sa classe d'armure, on attaque, puis on voit ce que la cotte lui coûte.
+
+<Example name="gear" />
+
+1. **La classe d'armure.** La cotte est lourde : sa dextérité ne compte pas.
+2. **L'attaque.** 12, plus 3 de force et 2 de maîtrise. Les dégâts sont prêts à être lancés.
+3. **Se cacher en cotte.** `gearEffect`, posé sur le pipeline, donne un désavantage : deux d20, et le plus bas compte.
+4. **Sans la cotte.** On retire l'effet par sa source. La classe d'armure tombe à 14, et un seul d20 est lancé.
+
+Ni l'attaque ni le test de discrétion ne connaissent la cotte : son effet fait tout.
+
+Ensuite : toutes les armures et les armes, dans le [guide de l'équipement](/fdw-dnd5/fr/guides/equipment/).

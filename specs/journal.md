@@ -4,6 +4,10 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 29 décembre 2026
 
+- **Lot 2, `@fdw-dnd5/character` et `@fdw-dnd5/equipment`** : ce qu'une créature est et ce qu'elle porte. `combat` reste à faire.
+  - `character` ([design](design/character.md)) : la fiche, les niveaux, les points de vie maximum, les compétences, les sauvegardes et les scores passifs.
+  - `equipment` ([design](design/equipment.md)) : la classe d'armure, l'attaque et les dégâts d'une arme, et le désavantage d'une armure bruyante ou non maîtrisée, posé comme effet sur le pipeline de `core`.
+  - Chacun a son guide, son tutoriel avec un exemple vivant, testé, et sa référence d'API.
 - **Lot 1, `@fdw-dnd5/core`** : les caractéristiques, le bonus de maîtrise et le test de d20 en pipeline (test de caractéristique, sauvegarde, attaque), selon le [design](design/core.md).
   - Les dés vont dans un nouveau package, `@fdw-tgk/dice`, car ils servent à tout jeu de règles. Le dépôt `dice` d'origine n'est pas repris : `pipeline` refuse ses instances de classe, et son hasard ne s'injecte pas.
   - La règle ESLint `local/linked-dependencies` vient de `fdw-tgk`, étendue à `@fdw-tgk/*`.

@@ -1,0 +1,20 @@
+---
+title: Créer un personnage
+description: La fiche d'une roublarde, deux jets faits avec elle, et un niveau gagné.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Mira est une roublarde de niveau 4. On écrit sa fiche, on lance deux tests avec, puis on la passe au niveau 5.
+
+La fiche sait ce qui s'additionne : `skillCheck` et `savingThrow` remplissent les bonus, chacun avec son nom. Le pipeline de `core` lance. Le d20 donne toujours 8.
+
+<Example name="character" />
+
+- **La discrétion.** Mira est experte : son bonus de maîtrise de 2 compte deux fois.
+- **La sauvegarde de sagesse.** Elle ne la maîtrise pas : la caractéristique seule.
+- **Le niveau 5.** Le bonus de maîtrise passe à 3, donc la discrétion gagne 2. Les points de vie gagnent 5 pour le dé et 2 pour la constitution.
+
+`levelUp` rend un nouveau personnage : `mira` est toujours au niveau 4.
+
+Ensuite : [équiper un personnage](/fdw-dnd5/fr/tutorials/equip-a-character/), ou toute la fiche dans le [guide des personnages](/fdw-dnd5/fr/guides/character/).
