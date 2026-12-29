@@ -9,6 +9,7 @@ Les designs, le plan et le suivi du projet, en français. La documentation publi
 ## Les designs
 
 - [Les intentions et les décisions](../objective.md) du projet
+- [La base des règles](design/core.md)
 
 ## Les règles
 

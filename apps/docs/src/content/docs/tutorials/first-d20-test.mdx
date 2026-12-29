@@ -1,0 +1,30 @@
+---
+title: Roll a first d20 test
+description: An attack changed by Bless, then by Shield, and the initiative of a fight.
+---
+
+import Example from '../../../components/Example.astro';
+
+A knight attacks a goblin. We roll the attack, add two spells to it, then use the same pipeline to decide who plays first.
+
+## An attack and two spells
+
+The knight adds a strength of 16 and the proficiency of level 1: +5. The goblin has an armor class of 17, and the d20 always gives 11.
+
+1. **No effect.** 11 + 5 = 16: a miss.
+2. **Bless.** Placed before the roll, it adds a d4, which gives 2. 18: a hit.
+3. **Shield.** Placed between the roll and the result, it asks `resolveD20` whether the attack hits, then adds 5 to the armor class. A miss again.
+
+<Example name="attack" />
+
+The last lines are the journal of the third attack: what changed it, in order. Neither spell knows the other, nor the attack.
+
+## The initiative
+
+Initiative is a dexterity check without a difficulty: we keep its total. The goblin is surprised, which gives it disadvantage under the 2024 rules: it throws two d20s and keeps the lower.
+
+<Example name="initiative" />
+
+The totals go to `createCursor`, from `@fdw-tgk/turn`, which sorts the turns.
+
+Next: every field an effect may change, in the [guide to d20 tests](/fdw-dnd5/guides/core/).

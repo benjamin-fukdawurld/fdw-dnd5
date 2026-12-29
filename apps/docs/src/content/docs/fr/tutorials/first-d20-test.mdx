@@ -1,0 +1,30 @@
+---
+title: Lancer un premier test de d20
+description: Une attaque changée par Bénédiction, puis par Bouclier, et l'initiative d'un combat.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Un chevalier attaque un gobelin. On lance l'attaque, on y ajoute deux sorts, puis le même pipeline décide qui joue en premier.
+
+## Une attaque et deux sorts
+
+Le chevalier ajoute sa force de 16 et la maîtrise du niveau 1 : +5. Le gobelin a une classe d'armure de 17, et le d20 donne toujours 11.
+
+1. **Aucun effet.** 11 + 5 = 16 : raté.
+2. **Bénédiction.** Placée avant le jet, elle ajoute un d4, qui donne 2. 18 : touché.
+3. **Bouclier.** Placé entre le jet et le résultat, il demande à `resolveD20` si l'attaque touche, puis ajoute 5 à la classe d'armure. Raté de nouveau.
+
+<Example name="attack" />
+
+Les dernières lignes sont le journal de la troisième attaque : ce qui l'a changée, dans l'ordre. Aucun des deux sorts ne connaît l'autre, ni l'attaque.
+
+## L'initiative
+
+L'initiative est un test de dextérité sans difficulté : on garde son total. Le gobelin est surpris, ce qui lui donne un désavantage selon les règles de 2024 : il lance deux d20 et garde le plus bas.
+
+<Example name="initiative" />
+
+Les totaux vont à `createCursor`, de `@fdw-tgk/turn`, qui trie les tours.
+
+Ensuite : tous les champs qu'un effet peut changer, dans le [guide des tests de d20](/fdw-dnd5/fr/guides/core/).

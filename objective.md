@@ -98,7 +98,7 @@ Les événements servent à chaîner des pipelines **indépendants** (chacun ave
 
 ## Dés
 
-La gestion des dés existe déjà et reste hors du pipeline. Le générateur aléatoire est injectable pour les tests ; le jeu réel n'a pas à être déterministe.
+Les dés sont dans `@fdw-tgk/dice`, hors du pipeline. Le générateur aléatoire est injectable pour les tests ; le jeu réel n'a pas à être déterministe.
 
 ## Points ouverts
 

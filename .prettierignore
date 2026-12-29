@@ -19,3 +19,4 @@ package-lock.json
 # Moved to fdw-kit, to be removed
 /kit
 /concat.ts
+apps/docs/src/content/docs/api

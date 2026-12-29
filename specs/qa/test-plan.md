@@ -6,8 +6,13 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 ### `packages/core`
 
-- **Vérifié** : les liens avec `@fdw-kit/pipeline` et `@fdw-tgk/turn`, construits dans les dépôts voisins.
-- **Manques** : tout le reste, le package est vide.
+- **Vérifié** : les modificateurs et le bonus de maîtrise à leurs paliers et hors bornes, les trois formes de test, avec et sans difficulté, l'avantage et le désavantage qui s'annulent, le 1 et le 20 naturels, la plage critique élargie, les résultats automatiques avant et après le jet, les effets placés avant, entre et après les deux étapes, les champs et les refus ajoutés par le jeu, le journal rejoué, les bonus et difficultés invalides.
+- **Manques** : l'exécution dans un navigateur.
+
+### `apps/docs`
+
+- **Vérifié** : ce qu'affiche chaque exemple vivant des tutoriels (`src/examples/examples.spec.ts`), dont le lien avec `@fdw-tgk/turn`.
+- **Manques** : le bouton « Exécuter » dans un navigateur.
 
 ## La couverture relevée
 
@@ -15,8 +20,9 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 <!-- coverage:start -->
 
-| Package       | Lines | Branches | Functions | Statements |
-| ------------- | ----: | -------: | --------: | ---------: |
-| packages/core |     – |        – |         – |          – |
+| Package       |   Lines | Branches | Functions | Statements |
+| ------------- | ------: | -------: | --------: | ---------: |
+| apps/docs     | 100.0 % |   66.7 % |   100.0 % |    100.0 % |
+| packages/core | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 
 <!-- coverage:end -->

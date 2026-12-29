@@ -5,8 +5,15 @@
   "type": "module",
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",
+    "@fdw-dnd5/core": "0.0.1",
+    "@fdw-kit/pipeline": "0.0.1",
+    "@fdw-tgk/dice": "0.0.1",
+    "@fdw-tgk/turn": "0.0.1",
     "astro": "^7.5.4",
-    "cookie": "^2.0.2"
+    "cookie": "^2.0.2",
+    "starlight-typedoc": "^0.23.3",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.2"
   },
   "nx": {
     "name": "docs",

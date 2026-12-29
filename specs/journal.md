@@ -4,6 +4,10 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 29 décembre 2026
 
+- **Lot 1, `@fdw-dnd5/core`** : les caractéristiques, le bonus de maîtrise et le test de d20 en pipeline (test de caractéristique, sauvegarde, attaque), selon le [design](design/core.md).
+  - Les dés vont dans un nouveau package, `@fdw-tgk/dice`, car ils servent à tout jeu de règles. Le dépôt `dice` d'origine n'est pas repris : `pipeline` refuse ses instances de classe, et son hasard ne s'injecte pas.
+  - La règle ESLint `local/linked-dependencies` vient de `fdw-tgk`, étendue à `@fdw-tgk/*`.
+  - La documentation a son guide, un tutoriel avec deux exemples vivants, testés, et la référence d'API générée (`starlight-typedoc`).
 - Le projet est réparti en trois dépôts : `pipeline` part dans [fdw-kit](https://github.com/benjamin-fukdawurld/fdw-kit), le tour par tour dans [fdw-tgk](https://github.com/benjamin-fukdawurld/fdw-tgk). `kit/` et `concat.ts`, devenus inutiles ici, sont supprimés.
 - Nx est retenu comme outil de monorepo, un point ouvert d'`objective.md`.
 - L'espace de travail est renommé `@fdw-dnd5/source` ; la couverture, le CI (sans Nx Cloud) et la documentation Starlight sont en place.
