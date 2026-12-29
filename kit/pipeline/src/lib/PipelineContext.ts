@@ -3,10 +3,12 @@ import { deepFreeze } from './deep-freeze.js';
 import { PipelineError } from './errors.js';
 import { IPipelineContext, JournalEntry, DeepReadonly } from './types.js';
 
+type PipelineStatus = 'open' | 'closed' | 'aborted';
+
 export class PipelineContext<C> implements IPipelineContext<C> {
   private _value: DeepReadonly<C>;
   private _failure?: Error;
-  private _closed = false;
+  private _status: PipelineStatus = 'open';
 
   private _journal: JournalEntry<C>[];
 
@@ -31,12 +33,20 @@ export class PipelineContext<C> implements IPipelineContext<C> {
     return deepFreeze<JournalEntry<C>[]>([...this._journal]);
   }
 
+  get open(): boolean {
+    return this._status === 'open';
+  }
+
   get closed(): boolean {
-    return this._closed;
+    return this._status === 'closed';
+  }
+
+  get aborted(): boolean {
+    return this._status === 'aborted';
   }
 
   log(entry: JournalEntry<C>): void {
-    if (this._closed) {
+    if (this._status !== 'open') {
       throw new PipelineError('Cannot log to a closed context', {
         source: entry,
         journal: this._journal,
@@ -48,11 +58,15 @@ export class PipelineContext<C> implements IPipelineContext<C> {
 
   fail(e: Error): void {
     this._failure = e;
-    this._closed = true;
+    this._status = 'closed';
     throw e;
   }
 
   close(): void {
-    this._closed = true;
+    this._status = 'closed';
+  }
+
+  abort(): void {
+    this._status = 'aborted';
   }
 }

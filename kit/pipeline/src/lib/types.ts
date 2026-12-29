@@ -36,7 +36,13 @@ export type Invariant<C> = (context: C) => string | null;
 export interface IPipelineContext<C> {
   value: C;
   journal: DeepReadonly<JournalEntry<C>[]>;
+  readonly failure: Error | undefined;
+  readonly open: boolean;
+  readonly closed: boolean;
+  readonly aborted: boolean;
+
   fail(e: Error): void;
   log(entry: JournalEntry<C>): void;
   close(): void;
+  abort(): void;
 }

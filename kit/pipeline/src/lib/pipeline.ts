@@ -14,6 +14,7 @@ enablePatches();
 
 export class Pipeline<C> {
   private _middlewares: MiddlewareConfig<C>[] = [];
+  private _context?: PipelineContext<C>;
 
   get middlewares(): Readonly<MiddlewareConfig<C>[]> {
     return this._middlewares;
@@ -36,6 +37,17 @@ export class Pipeline<C> {
     };
   }
 
+  abort(): PipelineContext<C> | undefined {
+    if (!this._context) {
+      return this._context;
+    }
+
+    this._context.abort();
+    const context = this._context;
+    this._context = undefined;
+    return context;
+  }
+
   remove(params: MiddlewareConfig<C>): number {
     const initialLength = this._middlewares.length;
     this._middlewares = this._middlewares.filter((m) => m !== params);
@@ -52,23 +64,40 @@ export class Pipeline<C> {
     context: C,
     options?: { invariants?: Invariant<C>[] },
   ): Promise<{ value: C; journal: DeepReadonly<JournalEntry<C>[]> }> {
-    const ctx = new PipelineContext<C>(context);
-    const validator = new PipelineValidator<C>(options?.invariants ?? [], ctx);
+    if (this._context) {
+      throw new PipelineError('Pipeline is already running', {
+        source: undefined,
+        journal: this._context.journal,
+      });
+    }
+
+    this._context = new PipelineContext<C>(context);
+    const validator = new PipelineValidator<C>(
+      options?.invariants ?? [],
+      this._context,
+    );
 
     if (this._middlewares.length === 0) {
       const value = produce(context, () => undefined);
 
-      validator.validate(context, ctx.journal);
-      return { value, journal: ctx.journal };
+      validator.validate(context, this._context.journal);
+      return { value, journal: this._context.journal };
     }
 
     const middlewares = [...this._middlewares];
     const dispatch = async (index: number) => {
-      if (ctx.failure) {
-        throw ctx.failure;
+      if (!this._context) {
+        throw new PipelineError('Pipeline context is not initialized', {
+          source: this.middlewares[index],
+          journal: [],
+        });
       }
 
-      if (ctx.closed || index >= middlewares.length) {
+      if (this._context.failure) {
+        throw this._context.failure;
+      }
+
+      if (!this._context.open || index >= middlewares.length) {
         return;
       }
 
@@ -77,29 +106,29 @@ export class Pipeline<C> {
         const mwCtx = new MiddlewareContext<C>({
           index,
           mw,
-          ctx,
+          ctx: this._context,
           dispatch,
         });
 
         await mw.middleware(mwCtx);
         await mwCtx.completed;
-        if (ctx.failure) {
-          throw ctx.failure;
+        if (this._context.failure) {
+          throw this._context.failure;
         }
 
-        if (ctx.closed) {
+        if (!this._context.open) {
           return;
         }
       } catch (e) {
-        if (e != ctx.failure) {
+        if (e != this._context.failure) {
           if (e instanceof PipelineError || e instanceof MiddlewareError) {
-            ctx.fail(e);
+            this._context.fail(e);
           } else {
-            ctx.fail(
+            this._context.fail(
               new PipelineError(`Middleware failed`, {
                 source: middlewares[index],
                 cause: e instanceof Error ? e : new Error(String(e)),
-                journal: ctx.journal,
+                journal: this._context.journal,
               }),
             );
           }
@@ -110,16 +139,22 @@ export class Pipeline<C> {
     };
 
     await dispatch(0);
-    if (ctx.failure) {
-      throw ctx.failure;
+    if (this._context.failure) {
+      throw this._context.failure;
     }
 
-    if (ctx.closed) {
-      return { value: ctx.value, journal: ctx.journal };
+    if (!this._context.open) {
+      return { value: this._context.value, journal: this._context.journal };
     }
 
-    validator.validate(ctx.value, ctx.journal);
+    validator.validate(this._context.value, this._context.journal);
 
-    return { value: ctx.value, journal: ctx.journal };
+    const result = {
+      value: this._context.value,
+      journal: this._context.journal,
+    };
+    this._context = undefined;
+
+    return result;
   }
 }

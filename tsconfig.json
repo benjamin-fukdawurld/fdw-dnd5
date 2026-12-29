@@ -4,8 +4,7 @@
   "files": [],
   "references": [
     {
-      "path": "./kit/pipeline"
+      "path": "./packages/core"
     }
-  ],
-  "compilerOptions": {}
+  ]
 }

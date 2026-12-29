@@ -162,7 +162,6 @@ describe('pipeline', () => {
     const result = await pipeline.run(context);
     expect(context.value).toBe(0);
     expect(result.value.value).toBeCloseTo(0.5);
-    console.log(result.journal);
   });
 
   it('should end if middleware does not call next', async () => {
@@ -250,7 +249,6 @@ describe('pipeline', () => {
       await pipeline.run(context);
     } catch (e) {
       expect(e).toBeInstanceOf(PipelineError<{ value: number }>);
-      console.log(e);
       expect((e as PipelineError<{ value: number }>).source).toBe(
         failingMiddleware,
       );

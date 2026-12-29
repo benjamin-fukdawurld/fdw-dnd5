@@ -1,14 +1,32 @@
 {
-  "name": "@org/source",
+  "name": "@fdw-dnd5/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
   "private": true,
-  "dependencies": {
-    "immer": "^11.2.14"
+  "siblings": [
+    "fdw-kit",
+    "fdw-tgk"
+  ],
+  "scripts": {
+    "siblings": "node tools/repo/siblings.mjs",
+    "build": "nx run-many -t build",
+    "build:packages": "nx run-many -t build --projects=packages/*",
+    "test": "nx run-many -t test",
+    "docs": "nx run docs:dev",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "coverage": "nx run-many -t test && node tools/ci/coverage.mjs",
+    "coverage:update": "node tools/ci/coverage.mjs --update specs/qa/test-plan.md && prettier --write specs/qa/test-plan.md",
+    "ci:test": "node --test \"tools/**/*.test.mjs\"",
+    "docs:check": "node tools/docs/pages.mjs",
+    "docs:links": "node tools/docs/links.mjs apps/docs/dist /fdw-dnd5/",
+    "ci": "npm run format:check && nx run-many -t typecheck lint test build && npm run ci:test && npm run docs:check && npm run docs:links"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@eslint/js": "^10.0.0",
+    "@fdw-kit/pipeline": "file:../fdw-kit/packages/pipeline",
+    "@fdw-tgk/turn": "file:../fdw-tgk/packages/turn",
     "@nx/eslint": "24.1.0",
     "@nx/eslint-plugin": "24.1.0",
     "@nx/js": "24.1.0",
@@ -32,20 +50,7 @@
   },
   "workspaces": [
     "packages/*",
-    "kit/*"
+    "apps/*"
   ],
-  "packageManager": "npm@11.9.0",
-  "nx": {
-    "includedScripts": [],
-    "targets": {
-      "local-registry": {
-        "executor": "@nx/js:verdaccio",
-        "options": {
-          "port": 4873,
-          "config": ".verdaccio/config.yml",
-          "storage": "tmp/local-registry/storage"
-        }
-      }
-    }
-  }
+  "packageManager": "npm@11.9.0"
 }

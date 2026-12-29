@@ -24,7 +24,7 @@ export class MiddlewareError<C> extends Error {
 }
 
 export class PipelineError<C> extends Error {
-  readonly source: MiddlewareConfig<C>;
+  readonly source?: MiddlewareConfig<C>;
   readonly journal: DeepReadonly<JournalEntry<C>[]>;
 
   constructor(
@@ -34,7 +34,7 @@ export class PipelineError<C> extends Error {
       journal,
       cause,
     }: {
-      source: MiddlewareConfig<C>;
+      source?: MiddlewareConfig<C>;
       journal: DeepReadonly<JournalEntry<C>[]>;
       cause?: unknown;
     },
