@@ -4,6 +4,7 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 29 décembre 2026
 
+- La publication sur npm est déscopée pour l'instant. Seule la documentation sera publiée, sur GitHub Pages, une fois tout le reste terminé.
 - **Lot 2, `@fdw-dnd5/combat`** : le dernier domaine, selon le [design](design/combat.md). Le lot 2 est terminé.
   - Les points de vie, les dégâts (critique, résistances), le soin et les jets de sauvegarde contre la mort.
   - Les conditions et l'épuisement, avec leur durée, traduits en un seul effet sur le pipeline de `core`.
