@@ -3,6 +3,8 @@ import {
   Combat,
   createCombatant,
   exhaust,
+  longRest,
+  passTime,
   takeDamage,
   type CombatState,
   type Combatant,
@@ -205,6 +207,27 @@ describe('the sewer plague', () => {
     });
     expect(levels).toEqual([1, 2, 1, 0]);
     expect(cured.dead).toBe(false);
+  });
+
+  it('spoils the rests once it shows, until it ends', async () => {
+    const hurt = takeDamage(person('ana'), 20);
+    await outside(
+      [1, 13],
+      async (combat, ctx) => {
+        const rest = async () => {
+          await longRest(combat, ctx, 'ana');
+          passTime(combat, ctx, 'ana', { amount: 16, unit: 'hour' });
+          const { hitPoints, exhaustion } = ana(ctx);
+          return [hitPoints.current, exhaustion];
+        };
+        await infect(combat, ctx, 'ana', 'sewer-plague');
+        await combat.happen(ctx, 'ana', 'dawn');
+        expect(await rest()).toEqual([10, 1]);
+        await combat.happen(ctx, 'ana', 'dawn');
+        expect(await rest()).toEqual([30, 0]);
+      },
+      [hurt],
+    );
   });
 });
 

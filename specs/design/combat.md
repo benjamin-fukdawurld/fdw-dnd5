@@ -1,6 +1,6 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif.
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos.
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -109,6 +109,12 @@ function swapInitiative(state, id, ally): state; // avant le premier tour
 (ignite, extinguish, stopBreathing, breatheAgain, breathRounds);
 (endDay, dailyNeed); // une fois par jour
 
+// Les repos, hors d'un combat :
+(shortRest, longRest); // (combat, ctx, id) → { hours, finished, dice }
+passTime(combat, ctx, id, duration): void;
+(hitDice, hitDiceOf, hitDiceLeft); // des ressources, 'hit-dice:d10'
+(fallAsleep, stopSleeping); // pour change
+
 // Les poisons, dont le catalogue est donné par le jeu :
 (poisonTraits, expose, coat, shakeAwake, curePoison, harvestPoison);
 
@@ -183,7 +189,15 @@ function swapInitiative(state, id, ally): state; // avant le premier tour
 - **Le feu et le manque d'air sont enregistrés d'office** : aucun jeu n'a à les demander, et ils n'ont pas de catalogue.
 - **Les règles des poisons sont ici, leur liste dans `srd`.** Un poison est une donnée ; `poisonTraits` en tire les définitions, pour ceux du SRD comme pour ceux d'un jeu.
 - **`outside` rejoue les mêmes actions hors d'un combat** : un état sans tour, où rien ne se paie. Une potion bue au calme n'a pas besoin d'une seconde fonction.
-- **`happen` annonce un événement par son nom** : l'aube, minuit, un repos. Les effets agissent d'abord, puis ceux que l'événement termine finissent. L'étape des repos s'en servira.
+- **`happen` annonce un événement par son nom** : l'aube, minuit, un repos. Les effets agissent d'abord, puis ceux que l'événement termine finissent. Les repos s'en servent.
 - **La première blessure délivre le poison d'une lame**, et l'enduit part avec elle. Une munition enduite part la première, et se perd qu'elle touche ou non.
 - **`whole`** marque des dégâts qu'une sauvegarde ne réduit pas : l'huile en flammes en ajoute 5 à un feu qui, lui, peut l'être.
 - **L'épuisement de la faim et celui de la soif sont deux effets** : boire ne rend pas ce que la faim a pris.
+- **Les repos sont ici, pas dans un package à part** : ils ne font que changer des combattants, comme `endDay`, et n'ont besoin de rien d'autre.
+- **Les dés de vie sont des ressources**, une par nombre de faces : le repos long les rend comme les autres, et un monstre en a aussi.
+- **Chaque dé de vie est un `choice`**, demandé après le résultat du précédent, comme le veut la règle. Le soin passe par `heal` : un effet peut l'empêcher.
+- **Un repos fait passer ses heures** pour la créature. Sinon le jeu devrait compter 8 heures à côté, et un effet d'une heure leur survivrait.
+- **L'attente de 16 heures et le repos interrompu sont des effets** (`rested`, `broken-rest`) : ils finissent avec le temps, sans horloge.
+- **L'interruption est dite par le jeu** (`interruptedAfter`), après coup : lui seul sait quand vient l'ennemi. Un second appel reprend le repos.
+- **`happen` passe avant les soins du repos long** : un effet que le repos termine ne garde plus ni blessures ni épuisement.
+- **Le sommeil est à part** (`fallAsleep`) : il ne sert que si l'on est surpris. Les 6 heures de sommeil et les tours de garde sont laissés au jeu.

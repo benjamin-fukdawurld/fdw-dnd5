@@ -11,6 +11,7 @@ import { loadedRoller, rollDice } from '@fdw-tgk/dice';
 import {
   Combat,
   combatantOf,
+  hitDiceOf,
   createCombatant,
   createDamage,
   currentArmorClass,
@@ -146,7 +147,10 @@ describe('the traits of a sheet', () => {
     expect(effects).toMatchObject([
       { id: 'lucky', source: 'ana', until: null, data: { die: '1d4' } },
     ]);
-    expect(resources).toEqual({ rage: { current: 2, max: 2, recovers: [] } });
+    expect(resources).toEqual({
+      rage: { current: 2, max: 2, recovers: [] },
+      ...hitDiceOf(sheet.classes),
+    });
   });
 
   it('act in the fight that knows them, until they are forgotten', async () => {

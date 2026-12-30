@@ -4,6 +4,12 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 8, étape 3 : les repos**, selon le [design](design/combat.md) de `combat`. Le lot 8 est terminé. Les règles viennent du PDF officiel du SRD.
+  - `combat` gagne `shortRest` et `longRest`, avec l'interruption, la reprise et les 16 heures d'attente ; les dés de vie (`hitDice`), dépensés un par un ; le sommeil (`fallAsleep`) ; et `passTime`, qui fait passer les heures.
+  - Pas de package `rest` : les repos sont des fonctions à part, à côté de la faim et de la soif.
+  - `effects` gagne `sleepless` et `restless`.
+  - `srd` gagne la transe de l'elfe et l'inspiration de l'humain. La peste des égouts gâche les repos.
+  - Un guide, un tutoriel, « Une nuit au camp », avec un exemple vivant, testé. Les combats tirés au hasard avec le matériel finissent par des repos, interrompus ou non.
 - **Lot 8, étape 2 : le matériel et la santé**, selon les designs de [`combat`](design/combat.md) et de [`srd`](design/srd.md). Restent les repos, l'étape 3.
   - `srd` gagne `gear` : les potions, l'antitoxine, la trousse de soins, les fioles et le filet lancés, les liens, le piège de chasse, les chausse-trapes, les billes et l'huile au sol, les lumières et la torche comme arme.
   - `srd` gagne `poisons` (les 14 du SRD et le poison simple, aussi en vente dans `items`) et `contagions` (les trois maladies magiques).

@@ -10,7 +10,8 @@ species and the feats do in a fight, `/gear` for the adventuring gear, and
 
 - Guides, in `apps/docs/src/content/docs/guides`: `srd.md`, `traits.md`, `inventory.md`, `gear.md`
 - Tutorials, with live examples, in `apps/docs/src/content/docs/tutorials`:
-  `bridge-charge.mdx`, `dragon-breath.mdx`, `market-day.mdx`, `sewers.mdx`
+  `bridge-charge.mdx`, `dragon-breath.mdx`, `market-day.mdx`, `sewers.mdx`,
+  `night-camp.mdx`
 - Design (French): `specs/design/srd.md`
 
 ```sh

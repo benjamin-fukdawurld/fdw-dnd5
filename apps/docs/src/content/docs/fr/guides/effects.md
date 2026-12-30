@@ -48,6 +48,7 @@ Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a auss
 | `halvesSpeed`, `stops`  | La moitié de la vitesse une fois le reste compté, ou plus aucune                                              |
 | `exhaustion`            | Les niveaux d'épuisement que rien ne retire tant qu'il dure                                                   |
 | `wounds`                | Les points de vie perdus qu'aucun soin ne rend tant qu'il dure                                                |
+| `sleepless`, `restless` | Des [repos](/fdw-dnd5/fr/guides/rests/#ce-qui-change-un-repos) plus courts, ou gâchés                         |
 | `suppresses`            | Les noms des effets qui ne font rien tant qu'il dure                                                          |
 
 ## Deux effets du même nom

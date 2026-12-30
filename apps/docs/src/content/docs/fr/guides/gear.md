@@ -116,13 +116,13 @@ if (run.status === 'success') party = run.value.combatants;
 
 `combat.happen(ctx, id, event)` annonce un événement à une créature. Ses effets agissent, certains finissent, et ses ressources reviennent. Les poisons et les maladies en écoutent trois :
 
-| Événement   | Quand votre jeu l'appelle | Qui écoute                                            |
-| ----------- | ------------------------- | ----------------------------------------------------- |
-| `dawn`      | Chaque jour               | Teinture pâle, fièvre du ricanement, peste des égouts |
-| `midnight`  | Chaque nuit               | Larmes de minuit                                      |
-| `long-rest` | À la fin du repos         | Fièvre du ricanement                                  |
+| Événement   | Quand votre jeu l'appelle                          | Qui écoute                                            |
+| ----------- | -------------------------------------------------- | ----------------------------------------------------- |
+| `dawn`      | Chaque jour                                        | Teinture pâle, fièvre du ricanement, peste des égouts |
+| `midnight`  | Chaque nuit                                        | Larmes de minuit                                      |
+| `long-rest` | [`longRest`](/fdw-dnd5/fr/guides/rests/) l'annonce | Fièvre du ricanement                                  |
 
-Le temps lui-même passe avec [`elapseEffects`](/fdw-dnd5/fr/guides/effects/#la-durée). Un feu ou un manque d'air se compte en tours : jouez-les avec `begin`, même sans ennemi.
+Le temps lui-même passe avec [`passTime`](/fdw-dnd5/fr/guides/rests/), ou tout seul pendant un repos. Un feu ou un manque d'air se compte en tours : jouez-les avec `begin`, même sans ennemi.
 
 ## Les maladies magiques
 
@@ -136,8 +136,9 @@ Dans `@fdw-dnd5/srd/contagions` : `cackle-fever` (la fièvre du ricanement), `se
 | `applyOintment(combat, ctx, id)`                    | Suspend la pourriture oculaire un jour, et la guérit après le troisième                    |
 | `cureContagion(combatant, contagion)`               | Pour `combat.change` : la fin, par magie                                                   |
 
+La peste des égouts gâche aussi les [repos](/fdw-dnd5/fr/guides/rests/#ce-qui-change-un-repos).
+
 ## Pas encore là
 
 - Attaquer un objet, comme un filet à couper : voir `escapeBond`, ou mettez fin à l'effet vous-même.
-- Les repos courts et longs. La peste des égouts les gênera aussi.
 - Les zones qui restent d'elles-mêmes sur la carte.

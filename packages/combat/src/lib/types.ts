@@ -518,5 +518,10 @@ export type CombatRefusal =
   | { code: 'combat.unseen'; detail: { id: string } }
   /** It would do nothing to this creature. */
   | { code: 'combat.no-effect'; detail: { id: string } }
+  /** In a fight, at 0 hit points, or too soon after the last long rest. */
+  | {
+      code: 'combat.no-rest';
+      detail: { id: string; reason: 'downed' | 'fight' | 'rested' };
+    }
   /** For the effects of the game. */
   | { code: 'combat.prevented'; detail: { by: string } };

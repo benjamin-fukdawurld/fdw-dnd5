@@ -48,6 +48,7 @@ Many effects need nothing more. One that changes rolls also has a [definition](/
 | `halvesSpeed`, `stops`  | Half of the speed once the rest is counted, or none                                                |
 | `exhaustion`            | The levels of exhaustion that nothing removes as long as it lasts                                  |
 | `wounds`                | The lost hit points that no healing gives back as long as it lasts                                 |
+| `sleepless`, `restless` | Shorter [rests](/fdw-dnd5/guides/rests/#what-changes-a-rest), or spoiled ones                      |
 | `suppresses`            | The names of the effects that do nothing as long as it lasts                                       |
 
 ## Two effects of one name

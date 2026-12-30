@@ -1,4 +1,5 @@
 import attack from './attack.js';
+import camp from './camp.js';
 import character from './character.js';
 import crypt from './crypt.js';
 import dragon from './dragon.js';
@@ -144,7 +145,7 @@ describe('the live examples', () => {
 
   it('dragon: flies, burns two raiders, then strikes', async () => {
     expect(await output(dragon)).toEqual([
-      'breath-weapon, draconic-flight',
+      'breath-weapon, draconic-flight, hit-dice:d10',
       'rhaz 18, pim 11, grish 9',
       'grish uses relentless-endurance',
       'grish: 1 HP left',
@@ -180,6 +181,23 @@ describe('the live examples', () => {
       'Day 5: exhaustion 2',
       'mira: 16 HP, sewer-plague',
       '20 feet, then 25',
+    ]);
+  });
+
+  it('camp: rests at noon, then twice in the night', async () => {
+    expect(await output(camp)).toEqual([
+      'mira: 1 h, finished',
+      'mira: 27/44 HP, 3d10 left',
+      'Asleep: mira',
+      'mira: 3 h, interrupted',
+      'elion: 3 h, interrupted',
+      'Awake: true',
+      'mira: 6 h, finished',
+      'mira: 44/44 HP, 5d10 left',
+      'elion: 2 h, finished',
+      'elion: 44/44 HP, 5d10 left',
+      'Inspiration: 1',
+      'mira: combat.no-rest',
     ]);
   });
 

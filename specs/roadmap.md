@@ -14,26 +14,15 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 | Lot | Sujet                                      | Packages           | Dépend de |
 | --- | ------------------------------------------ | ------------------ | --------- |
-| 8   | Les repos                                  | `rest`, `srd`      |           |
-| 9   | La magie : le moteur                       | `magic`            | 8         |
+| 9   | La magie : le moteur                       | `magic`            |           |
 | 10  | La magie : les sorts                       | `srd`              | 9         |
-| 11  | Les classes                                | `classes`, `srd`   | 8, 10     |
+| 11  | Les classes                                | `classes`, `srd`   | 10        |
 | 12  | Les monstres et les rencontres             | `monsters`, `srd`  | 10        |
-| 13  | Les objets magiques                        | `equipment`, `srd` | 8, 10     |
-| 14  | L'exploration et les interactions sociales | `adventure`        | 8         |
+| 13  | Les objets magiques                        | `equipment`, `srd` | 10        |
+| 14  | L'exploration et les interactions sociales | `adventure`        |           |
 | 15  | La campagne                                | `campaign`         | tous      |
 
 Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
-
-## Lot 8 : l'inventaire, les repos et la santé
-
-L'étape 1, l'inventaire, et l'étape 2, le matériel et la santé, sont faites.
-
-**Étape 3, les repos**
-
-- **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption. `Combat.happen` et `outside` existent déjà pour cela.
-- La peste des égouts : les dés de vie ne rendent que la moitié des points de vie, et un repos long ne rend ni points de vie ni épuisement.
-- La transe de l'elfe et l'inspiration de l'humain, à ajouter à `srd/traits`.
 
 ## Lot 9 : la magie, le moteur
 
@@ -42,6 +31,7 @@ L'étape 1, l'inventaire, et l'étape 2, le matériel et la santé, sont faites.
 - L'incantation en pipeline : le temps, la portée, les composantes (verbale, somatique, matérielle), le focaliseur, un seul emplacement dépensé par tour.
 - Le DD de sauvegarde et l'attaque de sort ; les cibles et les zones de `space`.
 - Les zones qui durent sur la carte (une brume, un mur de feu, et ce qui se répand au sol : chausse-trapes, billes, huile) et l'obscurité magique, que la vision dans le noir ne perce pas.
+- Un sort autre qu'un sort mineur interrompt un repos : le jeu le dit déjà (`interruptedAfter`), le moteur pourrait le vérifier.
 - **La concentration** : une seule à la fois, la sauvegarde aux dégâts, sa fin qui retire ses effets.
 - Lancer à un niveau supérieur, l'amélioration des sorts mineurs avec le niveau.
 - Les réactions magiques (Bouclier, Contresort) et la dissipation.
@@ -75,6 +65,8 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 
 - Le bloc de statistiques : le type, la taille, les sens, les défenses, les traits, les actions, le facteur de puissance.
 - Les attaques multiples, les capacités à recharge, les actions et résistances légendaires, les effets de repaire.
+- Les dés de vie d'un bloc (`hitDice` existe déjà).
+- Ce qui baisse le maximum de points de vie ou une caractéristique, jusqu'à la fin d'un repos long.
 - L'incantation des monstres, les groupes de monstres et leur initiative.
 - Le budget d'expérience d'une rencontre et sa difficulté.
 - Les invocations, les compagnons, les métamorphoses et la forme sauvage, avec les sorts et la capacité laissés en attente par les lots 10 et 11.
@@ -169,6 +161,12 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
   - la chaîne du piège de chasse retient sur place, au lieu de laisser 3 pieds ;
   - une munition empoisonnée est tirée en premier, et se perd qu'elle touche ou non ;
   - un jour de maladie se compte à l'aube, comme les 24 heures de la teinture pâle.
+- **Les repos** (`combat`) :
+  - un repos long interrompu se reprend dans l'heure ; l'heure de repos exigée pour le repos court se compte depuis la dernière reprise ;
+  - ce qu'annonce la fin d'un repos long (une sauvegarde contre une maladie) passe avant l'épuisement retiré ;
+  - un dé de vie réduit de moitié peut ne rien rendre ;
+  - des soins ne réveillent pas un dormeur ;
+  - l'inspiration héroïque peut relancer un dé de vie.
 - **Les traits et les dons** (`srd/traits`) :
   - un coup critique double aussi le dé de feu ou de froid du goliath ;
   - l'endurance de pierre se soustrait après la moitié d'une sauvegarde, et avant la résistance ;

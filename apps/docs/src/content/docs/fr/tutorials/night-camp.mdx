@@ -1,0 +1,19 @@
+---
+title: Une nuit au camp
+description: Une humaine et un elfe se reposent à midi, sont réveillés par un loup dans la nuit, et finissent quand même leur repos long.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Mira, humaine, et Elion, elfe, sont guerriers de niveau 5. La matinée a été rude. Ils s'arrêtent à midi, puis montent le camp pour la nuit, et un loup les trouve. Les dés sont pipés, pour que l'histoire soit toujours la même.
+
+<Example name="camp" />
+
+1. **`shortRest` demande avant chaque dé de vie.** `decide` répond deux fois par un dé, puis `null`. Mira récupère 7 + 2 et 4 + 2 points de vie, et garde trois dés.
+2. **`fallAsleep` ne fait rien à Elion.** La transe d'un elfe (`trance`) vient de `TRAITS`.
+3. **`interruptedAfter` dit quand le loup est venu.** Après 3 heures, le repos a déjà donné ce que donne un repos court. La morsure réveille Mira.
+4. **Ils reprennent leur repos.** Il prend ce qui restait et une heure de plus : 8 − 3 + 1 heures pour Mira, 4 − 3 + 1 pour Elion.
+5. **Le repos long rend tout**, les dés de vie aussi. Mira gagne en plus l'inspiration héroïque, par le trait `resourceful` des humains.
+6. **Un autre repos long est refusé.** Il faut attendre 16 heures.
+
+Ensuite : les dés de vie d'un monstre, une embuscade sur des dormeurs et ce qui gâche un repos, dans le [guide](/fdw-dnd5/fr/guides/rests/).

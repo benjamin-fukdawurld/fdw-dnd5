@@ -1,6 +1,7 @@
 import type { Creature } from '@fdw-dnd5/character';
 import {
   Combat,
+  HIT_DICE,
   afterFight,
   breatheAgain,
   coat,
@@ -8,9 +9,13 @@ import {
   endDay,
   expose,
   extinguish,
+  hitDice,
+  hitDiceLeft,
   ignite,
+  longRest,
   poisonTraits,
   shakeAwake,
+  shortRest,
   stopBreathing,
   type CombatRefusal,
   type CombatState,
@@ -18,6 +23,7 @@ import {
   type Context,
   type Result,
 } from '@fdw-dnd5/combat';
+import type { ChoiceQuestion } from '@fdw-dnd5/effects';
 import { createGear } from '@fdw-dnd5/equipment';
 import { defineOrders, replay } from '@fdw-kit/pipeline';
 import { randomRoller } from '@fdw-tgk/dice';
@@ -81,7 +87,7 @@ const fighter = (
     wielded: ['dagger'],
     ammunition: { arrow: 9 },
     attacksPerAction: 2,
-    resources: { [HEALERS_KIT]: healersKits() },
+    resources: { [HEALERS_KIT]: healersKits(), ...hitDice({ 8: 3 }) },
     ...input,
   });
 
@@ -242,6 +248,11 @@ it('a fight with the gear, at random, follows the rules', async () => {
         const roller = randomRoller(() => draws[index++ % draws.length] / 1000);
         const combat = new Combat(roller, {
           traits: { ...GEAR, ...CONTAGIONS, ...poisonTraits(POISONS) },
+          // Spends every hit die that it may.
+          decide: (kind, question) =>
+            kind === 'choice' && question.source === HIT_DICE
+              ? ([(question as ChoiceQuestion).options[0]] as never)
+              : null,
         });
         let left: (typeof turns)[number] = [];
         combat.turn.actions.use({
@@ -288,6 +299,39 @@ it('a fight with the gear, at random, follows the rules', async () => {
         const after = afterFight(state);
         const rest = await combat.outside(after, async () => undefined);
         expect(rest).toMatchObject({ value: { combatants: after } });
+        // Then everyone rests, sometimes interrupted.
+        for (const { creature } of after) {
+          const { id } = creature;
+          const run = await combat.outside(after, async (ctx) => {
+            const before = ctx.value.combatants[id];
+            const interruptedAfter = draws[0] % 9;
+            const rests = [
+              await shortRest(combat, ctx, id),
+              await longRest(
+                combat,
+                ctx,
+                id,
+                interruptedAfter < 8 ? { interruptedAfter } : {},
+              ),
+              await longRest(combat, ctx, id),
+            ];
+            const rested = ctx.value.combatants[id];
+            check(rested);
+            const able = !before.dead && before.hitPoints.current > 0;
+            expect(rests[0].status).toBe(able ? 'success' : 'failure');
+            if (!able) expect(rested).toEqual(before);
+            else if (!rested.dead) {
+              expect(rested.hitPoints.current).toBeGreaterThanOrEqual(
+                before.hitPoints.current,
+              );
+              expect(rested.exhaustion).toBeLessThanOrEqual(before.exhaustion);
+              expect(hitDiceLeft(rested.resources)).toMatchObject([
+                { faces: 8, left: 3 },
+              ]);
+            }
+          });
+          expect(run.status).toBe('success');
+        }
       },
     ),
     { numRuns: 300 },

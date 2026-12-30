@@ -1,0 +1,19 @@
+---
+title: A night at the camp
+description: A human and an elf rest at noon, are woken up by a wolf in the night, and still finish their long rest.
+---
+
+import Example from '../../../components/Example.astro';
+
+Mira, a human, and Elion, an elf, are fighters of level 5. The morning was hard. They stop at noon, then make camp for the night, and a wolf finds them. The dice are loaded, so that the story is always the same.
+
+<Example name="camp" />
+
+1. **`shortRest` asks before each hit die.** `decide` answers with a die twice, then `null`. Mira regains 7 + 2 and 4 + 2 hit points, and keeps three dice.
+2. **`fallAsleep` does nothing to Elion.** The `trance` of an elf comes from `TRAITS`.
+3. **`interruptedAfter` says when the wolf came.** After 3 hours, the rest has already given what a short one does. The bite wakes Mira up.
+4. **They resume their rest.** It takes what was left and one hour more: 8 − 3 + 1 hours for Mira, 4 − 3 + 1 for Elion.
+5. **The long rest gives everything back**, the hit dice too. Mira also gains Heroic Inspiration, by the `resourceful` trait of the humans.
+6. **Another long rest is refused.** It has to wait 16 hours.
+
+Next: the hit dice of a monster, an ambush on sleepers and what spoils a rest, in the [guide](/fdw-dnd5/guides/rests/).

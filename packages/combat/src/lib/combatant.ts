@@ -12,6 +12,7 @@ import {
 } from '@fdw-dnd5/equipment';
 import { currentSpeed, formOf } from './conditions.js';
 import type { Traits } from './definitions.js';
+import { hitDiceOf } from './hit-dice.js';
 import type {
   Budget,
   Combatant,
@@ -116,8 +117,8 @@ export function createCombatant({
 
 /**
  * The combatant of a character, from its sheet: its maximum hit points, its
- * speed, its resistances, its training, and death saving throws. What is given
- * replaces it, the gear and the defenses one by one. The features and the feats
+ * speed, its resistances, its training, its hit dice, and death saving throws.
+ * What is given replaces it, the gear and the defenses one by one. The features and the feats
  * found in `traits` give their effects and their resources.
  */
 export function combatantOf(
@@ -156,6 +157,7 @@ export function combatantOf(
           trait.resource ? [[id, createResource(trait.resource(sheet))]] : [],
         ),
       ),
+      ...hitDiceOf(sheet.classes),
       ...resources,
     },
     creature: sheet,

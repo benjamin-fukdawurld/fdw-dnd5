@@ -80,6 +80,13 @@ export interface Modifiers {
   exhaustion?: number;
   /** The lost hit points that nothing gives back as long as it lasts. */
   wounds?: number;
+  /** Does not need to sleep: its long rests are shorter, and it stays awake. */
+  sleepless?: boolean;
+  /**
+   * As long as it is exhausted, its hit dice give half, and its long rests
+   * give back neither hit points nor a level of exhaustion.
+   */
+  restless?: boolean;
   /** The names of the effects that do nothing as long as it lasts. */
   suppresses?: string[];
 }

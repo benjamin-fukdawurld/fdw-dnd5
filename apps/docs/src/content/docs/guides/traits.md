@@ -25,6 +25,8 @@ const rhaz = combatantOf(sheet, { traits: TRAITS, gear, wielded });
 | Goliath              | Advantage on a check to escape a grapple                                                                        |
 | Halfling             | Advantage against the frightened condition; a 1 on a d20 is rolled again                                        |
 | Halfling, on a map   | Goes through the space of a larger creature, and hides behind one                                               |
+| Elf                  | A [long rest](/fdw-dnd5/guides/rests/) of 4 hours, awake                                                        |
+| Human                | Heroic Inspiration at the end of a long rest                                                                    |
 | Alert                | The proficiency bonus to initiative                                                                             |
 | Grappler             | Advantage to attack who it grapples, whom it drags for free if no larger than itself                            |
 | Archery, Defense     | 2 to attack with a ranged weapon; 1 to the armor class in armor                                                 |
@@ -45,12 +47,13 @@ The `source` of the question is the name of the trait. Nothing is asked when it 
 | `stones-endurance`       | `reaction` | It takes damage: 1d12 and its constitution less                                                 |
 | `storms-thunder`         | `reaction` | A creature within 60 feet hurts it: 1d8 thunder damage in return                                |
 | `relentless-endurance`   | `choice`   | It falls to 0 hit points: 1 instead                                                             |
+| `resourceful`            | `choice`   | A human finishes a long rest with Heroic Inspiration already: another character to give it to   |
 | `savage-attacker`        | `choice`   | It hits with a weapon, once per turn: the best of two rolls. Asked before the damage            |
 | `grappler`               | `choice`   | It hits with an unarmed strike of its Attack action, once per turn: it grapples too             |
 | `boon-of-combat-prowess` | `choice`   | It misses, once until its next turn: it hits instead                                            |
 | `boon-of-fate`           | `choice`   | Someone within 60 feet makes a d20 test: `bonus` for a failure, `penalty` for a success, of 2d4 |
 
-A `choice` has a single option: the creature concerned, except for `boon-of-fate`. `null` declines.
+A `choice` has a single option: the creature concerned, except for `resourceful` and `boon-of-fate`. `null` declines.
 
 ## What the player asks for
 
@@ -136,4 +139,4 @@ The moments are those of the [effects](/fdw-dnd5/guides/combat/#effects).
 
 ## Not there yet
 
-The spells of a lineage and of Magic Initiate, the Boon of Spell Recall, the trance of an elf and the inspiration of a human wait for the spells and the rests.
+The spells of a lineage and of Magic Initiate, and the Boon of Spell Recall, wait for the spells.

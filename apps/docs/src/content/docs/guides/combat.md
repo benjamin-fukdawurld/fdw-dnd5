@@ -125,6 +125,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 | `combat.no-room`, `combat.lit`                            | No room to grow; the creature is in bright light                                         |
 | `combat.not-held`, `combat.unseen`                        | Tied up only when grappled, incapacitated or restrained; the thrower must see its target |
 | `combat.no-effect`                                        | It would do nothing to this creature                                                     |
+| `combat.no-rest`                                          | In a fight, at 0 hit points, or too soon after a [long rest](/fdw-dnd5/guides/rests/)    |
 | `combat.prevented`                                        | For the effects of your game                                                             |
 
 ## Attack
@@ -377,4 +378,4 @@ A game with its own map sets `combat.placement`, to move those who are pushed or
 
 `afterFight(state)` gives the combatants back, for the rest of the adventure: what their effects have left is in seconds again, and the budget of a turn is forgotten.
 
-Then `combat.outside(combatants, fn)` runs the same methods without turns nor costs: see [out of a fight](/fdw-dnd5/guides/gear/#out-of-a-fight). The fire, the lack of air, hunger and thirst are in the [same guide](/fdw-dnd5/guides/gear/#the-hazards).
+Then `combat.outside(combatants, fn)` runs the same methods without turns nor costs: see [out of a fight](/fdw-dnd5/guides/gear/#out-of-a-fight). The fire, the lack of air, hunger and thirst are in the [same guide](/fdw-dnd5/guides/gear/#the-hazards), and the [rests](/fdw-dnd5/guides/rests/) in their own.

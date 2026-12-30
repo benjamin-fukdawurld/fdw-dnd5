@@ -7,6 +7,7 @@ import {
   currentSpeed,
   endEffect,
   formOf,
+  longRest,
   movementCost,
   movementLeft,
   staysAloft,
@@ -237,7 +238,7 @@ describe('the list of the traits', () => {
     expect(Object.keys(TRAITS).filter((id) => !names.includes(id))).toEqual([]);
   });
 
-  it('leaves out only what the sheet, a spell or a rest covers', () => {
+  it('leaves out only what the sheet or a spell covers', () => {
     const done = Object.keys(TRAITS);
     const dragons = Object.keys(SPECIES.dragonborn.choices[0].options);
     expect(
@@ -245,8 +246,8 @@ describe('the list of the traits', () => {
         (id) => ![...done, ...dragons].includes(id),
       ),
     ).toEqual([
-      ...['trance', 'drow', 'high-elf', 'wood-elf'],
-      ...['forest-gnome', 'rock-gnome', 'resourceful'],
+      ...['drow', 'high-elf', 'wood-elf'],
+      ...['forest-gnome', 'rock-gnome'],
       ...['otherworldly-presence', 'abyssal', 'chthonic', 'infernal'],
     ]);
     expect(Object.keys(FEAT_NAMES).filter((id) => !done.includes(id))).toEqual([
@@ -1068,5 +1069,51 @@ describe('the epic boons', () => {
     expect(hasCondition(fight.who('ana'), 'invisible')).toBe(true);
     await fight.play((ctx) => fight.combat.dash(ctx, 'ana'));
     expect(hasCondition(fight.who('ana'), 'invisible')).toBe(false);
+  });
+});
+
+describe('the rests', () => {
+  const rested = async (
+    combatants: Combatant[],
+    answers: ScriptedAnswer[] = [],
+  ) => {
+    const combat = new Combat(loadedRoller([]), {
+      traits: TRAITS,
+      decide: scriptedDecisions(answers),
+    });
+    const run = await combat.outside(combatants, (ctx) =>
+      longRest(combat, ctx, 'ana'),
+    );
+    if (run.status === 'failure') throw new Error(run.reason.code);
+    const inspired = run.value.combatants
+      .filter(({ resources }) => resourceLeft(resources, 'heroic-inspiration'))
+      .map(({ creature }) => creature.id);
+    return { inspired, rest: run.value.value };
+  };
+  const already = (combatant: Combatant): Combatant => ({
+    ...combatant,
+    resources: inspire(combatant.resources),
+  });
+  const human = having('ana', ['resourceful']);
+
+  it('trance: is over after 4 hours', async () => {
+    const { rest } = await rested([having('ana', ['trance'])]);
+    expect(rest).toMatchObject({ value: { hours: 4, finished: true } });
+  });
+
+  it('resourceful: inspires, itself or someone who lacks it', async () => {
+    const friend = having('bo', []);
+    expect((await rested([human, friend])).inspired).toEqual(['ana']);
+    const give = { kind: 'choice' as const, answer: ['bo'] };
+    expect((await rested([already(human), friend], [give])).inspired).toEqual([
+      'ana',
+      'bo',
+    ]);
+    const keep = { kind: 'choice' as const, answer: null };
+    expect((await rested([already(human), friend], [keep])).inspired).toEqual([
+      'ana',
+    ]);
+    // Nobody lacks it: nothing is asked.
+    await rested([already(human), already(friend)]);
   });
 });

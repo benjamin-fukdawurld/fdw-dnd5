@@ -99,33 +99,34 @@ La plupart acceptent un `cost`, pour une capacité qui en fait une action bonus,
 
 Une action refusée ne change rien et ne coûte rien, et le tour continue. La raison a un `code` :
 
-| Code                                                      | Raison                                                                                   |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `combat.not-its-turn`                                     | Seule une réaction s'utilise dans le tour d'un autre                                     |
-| `combat.spent`, `combat.no-movement`                      | Il ne reste rien pour ce tour                                                            |
-| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | L'état de la créature, ou de sa cible                                                    |
-| `combat.out-of-range`                                     | Au-delà de l'allonge ou de la portée longue                                              |
-| `combat.not-wielded`, `combat.no-free-hand`               | L'arme n'est pas en main, ou demande aussi l'autre                                       |
-| `combat.no-ammunition`                                    | Plus rien à tirer                                                                        |
-| `combat.shield`                                           | Déjà un bouclier, ou aucun à poser                                                       |
-| `combat.loading`                                          | L'arme a déjà tiré avec cette action                                                     |
-| `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                                     |
-| `combat.no-follow-up`                                     | Ne se fait qu'après l'action Attaquer, au même tour                                      |
-| `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                               |
-| `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                                       |
-| `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                                        |
-| `combat.no-resource`                                      | Pas assez d'une ressource                                                                |
-| `combat.no-speed`, `combat.prone`                         | Elle ne se déplace pas ainsi, ou pas à terre                                             |
-| `combat.too-far`                                          | Plus loin qu'elle ne saute                                                               |
-| `combat.too-large`                                        | Plus d'une taille au-dessus                                                              |
-| `combat.covered`                                          | La cible a un abri total                                                                 |
-| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | Elle chevauche, elle ne chevauche pas, ou ne peut pas monter cette créature              |
-| `combat.controlled`                                       | Une monture contrôlée ne fait que foncer, se désengager et esquiver                      |
-| `combat.blocked`, `combat.occupied`, `combat.in-sight`    | Sur une [carte](/fdw-dnd5/fr/guides/space/) : un mur, une créature, un ennemi qui voit   |
-| `combat.no-room`, `combat.lit`                            | La place manque pour grandir ; la créature est en pleine lumière                         |
-| `combat.not-held`, `combat.unseen`                        | On n'attache que qui est empoigné, neutralisé ou entravé ; le lanceur doit voir sa cible |
-| `combat.no-effect`                                        | Cela ne ferait rien à cette créature                                                     |
-| `combat.prevented`                                        | Pour les effets de votre jeu                                                             |
+| Code                                                      | Raison                                                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `combat.not-its-turn`                                     | Seule une réaction s'utilise dans le tour d'un autre                                       |
+| `combat.spent`, `combat.no-movement`                      | Il ne reste rien pour ce tour                                                              |
+| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | L'état de la créature, ou de sa cible                                                      |
+| `combat.out-of-range`                                     | Au-delà de l'allonge ou de la portée longue                                                |
+| `combat.not-wielded`, `combat.no-free-hand`               | L'arme n'est pas en main, ou demande aussi l'autre                                         |
+| `combat.no-ammunition`                                    | Plus rien à tirer                                                                          |
+| `combat.shield`                                           | Déjà un bouclier, ou aucun à poser                                                         |
+| `combat.loading`                                          | L'arme a déjà tiré avec cette action                                                       |
+| `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                                       |
+| `combat.no-follow-up`                                     | Ne se fait qu'après l'action Attaquer, au même tour                                        |
+| `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                                 |
+| `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                                         |
+| `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                                          |
+| `combat.no-resource`                                      | Pas assez d'une ressource                                                                  |
+| `combat.no-speed`, `combat.prone`                         | Elle ne se déplace pas ainsi, ou pas à terre                                               |
+| `combat.too-far`                                          | Plus loin qu'elle ne saute                                                                 |
+| `combat.too-large`                                        | Plus d'une taille au-dessus                                                                |
+| `combat.covered`                                          | La cible a un abri total                                                                   |
+| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | Elle chevauche, elle ne chevauche pas, ou ne peut pas monter cette créature                |
+| `combat.controlled`                                       | Une monture contrôlée ne fait que foncer, se désengager et esquiver                        |
+| `combat.blocked`, `combat.occupied`, `combat.in-sight`    | Sur une [carte](/fdw-dnd5/fr/guides/space/) : un mur, une créature, un ennemi qui voit     |
+| `combat.no-room`, `combat.lit`                            | La place manque pour grandir ; la créature est en pleine lumière                           |
+| `combat.not-held`, `combat.unseen`                        | On n'attache que qui est empoigné, neutralisé ou entravé ; le lanceur doit voir sa cible   |
+| `combat.no-effect`                                        | Cela ne ferait rien à cette créature                                                       |
+| `combat.no-rest`                                          | En combat, à 0 point de vie, ou trop tôt après un [repos long](/fdw-dnd5/fr/guides/rests/) |
+| `combat.prevented`                                        | Pour les effets de votre jeu                                                               |
 
 ## Attaquer
 
@@ -377,4 +378,4 @@ Un jeu qui a sa propre carte remplit `combat.placement`, pour déplacer ceux qui
 
 `afterFight(state)` rend les combattants, pour la suite de l'aventure : ce qui reste de leurs effets est de nouveau en secondes, et le budget d'un tour est oublié.
 
-Ensuite, `combat.outside(combatants, fn)` lance les mêmes méthodes sans tour ni coût : voir [hors d'un combat](/fdw-dnd5/fr/guides/gear/#hors-dun-combat). Le feu, le manque d'air, la faim et la soif sont dans le [même guide](/fdw-dnd5/fr/guides/gear/#les-dangers).
+Ensuite, `combat.outside(combatants, fn)` lance les mêmes méthodes sans tour ni coût : voir [hors d'un combat](/fdw-dnd5/fr/guides/gear/#hors-dun-combat). Le feu, le manque d'air, la faim et la soif sont dans le [même guide](/fdw-dnd5/fr/guides/gear/#les-dangers), et les [repos](/fdw-dnd5/fr/guides/rests/) dans le leur.

@@ -25,6 +25,8 @@ const rhaz = combatantOf(sheet, { traits: TRAITS, gear, wielded });
 | Goliath                 | L'avantage pour s'échapper d'une empoignade                                                                                 |
 | Halfelin                | L'avantage contre la condition effrayé ; un 1 sur un d20 est relancé                                                        |
 | Halfelin, sur une carte | Traverse l'espace d'une créature plus grande, et se cache derrière elle                                                     |
+| Elfe                    | Un [repos long](/fdw-dnd5/fr/guides/rests/) de 4 heures, éveillé                                                            |
+| Humain                  | L'inspiration héroïque à la fin d'un repos long                                                                             |
 | Vigilant                | Le bonus de maîtrise à l'initiative                                                                                         |
 | Lutteur                 | L'avantage pour attaquer qui il empoigne, et qu'il traîne sans surcoût s'il n'est pas plus grand que lui                    |
 | Archerie, Défense       | 2 pour attaquer avec une arme à distance ; 1 à la classe d'armure en armure                                                 |
@@ -45,12 +47,13 @@ La `source` de la question est le nom du trait. Rien n'est demandé quand il ne 
 | `stones-endurance`       | `reaction` | Il subit des dégâts : 1d12 et sa constitution en moins                                                         |
 | `storms-thunder`         | `reaction` | Une créature à 60 pieds ou moins le blesse : 1d8 dégâts de tonnerre en retour                                  |
 | `relentless-endurance`   | `choice`   | Il tombe à 0 point de vie : 1 à la place                                                                       |
+| `resourceful`            | `choice`   | Un humain finit un repos long en ayant déjà l'inspiration héroïque : un autre personnage à qui la donner       |
 | `savage-attacker`        | `choice`   | Il touche avec une arme, une fois par tour : le meilleur de deux jets. Demandé avant les dégâts                |
 | `grappler`               | `choice`   | Il touche à mains nues avec son action Attaquer, une fois par tour : il empoigne aussi                         |
 | `boon-of-combat-prowess` | `choice`   | Il rate, une fois jusqu'à son prochain tour : il touche à la place                                             |
 | `boon-of-fate`           | `choice`   | Quelqu'un à 60 pieds ou moins fait un test de d20 : `bonus` pour un échec, `penalty` pour une réussite, de 2d4 |
 
-Un `choice` n'a qu'une option : la créature concernée, sauf pour `boon-of-fate`. `null` décline.
+Un `choice` n'a qu'une option : la créature concernée, sauf pour `resourceful` et `boon-of-fate`. `null` décline.
 
 ## Ce que le joueur demande
 
@@ -136,4 +139,4 @@ Les moments sont ceux des [effets](/fdw-dnd5/fr/guides/combat/#les-effets).
 
 ## Pas encore là
 
-Les sorts d'un lignage et d'Initié à la magie, la Faveur de rappel de sort, la transe d'un elfe et l'inspiration d'un humain attendent les sorts et les repos.
+Les sorts d'un lignage et d'Initié à la magie, et la Faveur de rappel de sort, attendent les sorts.

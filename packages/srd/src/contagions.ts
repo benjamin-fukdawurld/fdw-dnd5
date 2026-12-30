@@ -19,6 +19,7 @@ import {
   type ActiveEffect,
   type Condition,
   type Duration,
+  type Modifiers,
 } from '@fdw-dnd5/effects';
 import { rollDice } from '@fdw-tgk/dice';
 import type { Name } from './lib/types.js';
@@ -102,18 +103,18 @@ async function resist<C extends CombatState>(
   );
 }
 
-/** One more level of exhaustion; `kept` until the contagion ends. */
+/** One more level of exhaustion, and what the contagion changes from then on. */
 function weaken(
   combatant: Combatant,
   { id, source, data }: ActiveEffect,
-  { kept }: { kept: boolean },
+  modifiers: Modifiers,
 ): Combatant {
   return exhaust(
     applyEffect(combatant, {
       id,
       source,
       data: { ...data, days: 0 },
-      modifiers: kept ? { exhaustion: 1 } : {},
+      modifiers,
     }),
   );
 }
@@ -124,12 +125,12 @@ function incubate<C extends CombatState>(
   ctx: Context<C>,
   id: string,
   effect: ActiveEffect,
-  options: { kept: boolean },
+  modifiers: Modifiers,
 ): boolean {
   const days = daysLeft(effect);
   if (days === 0) return false;
   combat.change(ctx, id, (value) => {
-    if (days === 1) return weaken(value, effect, options);
+    if (days === 1) return weaken(value, effect, modifiers);
     const data = { ...effect.data, days: days - 1 };
     return applyEffect(value, { ...effect, data });
   });
@@ -138,7 +139,8 @@ function incubate<C extends CombatState>(
 
 /**
  * What the contagions do, for the `traits` of `Combat`. They follow the events
- * that the game tells with `Combat.happen`: `dawn`, each day, and `long-rest`.
+ * that the game tells with `Combat.happen`: `dawn`, each day, and `long-rest`,
+ * which `longRest` tells.
  */
 export const CONTAGIONS = {
   'cackle-fever': {
@@ -166,7 +168,7 @@ export const CONTAGIONS = {
       },
       onEvent: {
         dawn: (ctx, effect, combat, id) => {
-          incubate(combat, ctx, id, effect, { kept: true });
+          incubate(combat, ctx, id, effect, { exhaustion: 1 });
         },
         'long-rest': async (ctx, effect, combat, id) => {
           const { fight } = CONTAGION_RULES['cackle-fever'].difficulty;
@@ -195,7 +197,7 @@ export const CONTAGIONS = {
     definition: {
       onEvent: {
         dawn: async (ctx, effect, combat, id) => {
-          if (incubate(combat, ctx, id, effect, { kept: false })) return;
+          if (incubate(combat, ctx, id, effect, { restless: true })) return;
           const { fight } = CONTAGION_RULES['sewer-plague'].difficulty;
           const save = await resist(combat, ctx, id, fight);
           combat.change(ctx, id, (value) => {

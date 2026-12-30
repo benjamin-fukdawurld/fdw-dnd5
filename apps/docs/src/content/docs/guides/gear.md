@@ -116,13 +116,13 @@ if (run.status === 'success') party = run.value.combatants;
 
 `combat.happen(ctx, id, event)` tells a creature of an event. Its effects act, some end, and its resources come back. The poisons and the contagions listen to three of them:
 
-| Event       | When your game calls it | Who listens                               |
-| ----------- | ----------------------- | ----------------------------------------- |
-| `dawn`      | Each day                | Pale tincture, cackle fever, sewer plague |
-| `midnight`  | Each night              | Midnight tears                            |
-| `long-rest` | At the end of the rest  | Cackle fever                              |
+| Event       | When your game calls it                        | Who listens                               |
+| ----------- | ---------------------------------------------- | ----------------------------------------- |
+| `dawn`      | Each day                                       | Pale tincture, cackle fever, sewer plague |
+| `midnight`  | Each night                                     | Midnight tears                            |
+| `long-rest` | [`longRest`](/fdw-dnd5/guides/rests/) tells it | Cackle fever                              |
 
-Time itself goes by with [`elapseEffects`](/fdw-dnd5/guides/effects/#how-long). A fire or a lack of air counts in turns: play them with `begin`, even without an enemy.
+Time itself goes by with [`passTime`](/fdw-dnd5/guides/rests/), or by itself during a rest. A fire or a lack of air counts in turns: play them with `begin`, even without an enemy.
 
 ## The contagions
 
@@ -136,8 +136,9 @@ From `@fdw-dnd5/srd/contagions`: `cackle-fever`, `sewer-plague` and `sight-rot`.
 | `applyOintment(combat, ctx, id)`                    | Suppresses sight rot for a day, and cures it after the third one                 |
 | `cureContagion(combatant, contagion)`               | For `combat.change`: the end, by magic                                           |
 
+The sewer plague also spoils the [rests](/fdw-dnd5/guides/rests/#what-changes-a-rest).
+
 ## Not there yet
 
 - Attacks on objects, as a net to cut: see `escapeBond`, or end the effect yourself.
-- The short and long rests. The sewer plague will also hinder them.
 - Areas that stay on the map by themselves.

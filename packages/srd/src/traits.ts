@@ -33,10 +33,13 @@ import {
   type DamageType,
 } from '@fdw-dnd5/core';
 import {
+  HEROIC_INSPIRATION,
   ask,
   hasCondition,
+  inspire,
   lasting,
   resourceLeft,
+  type ActiveEffect,
   type Condition,
   type EffectInput,
 } from '@fdw-dnd5/effects';
@@ -176,6 +179,37 @@ function onHurtingHit(
   };
 }
 
+/**
+ * Gives Heroic Inspiration, which who has it already may give to another
+ * character that lacks it.
+ */
+async function gainInspiration(
+  ctx: Context<CombatState>,
+  { id: source }: ActiveEffect,
+  combat: Combat,
+  id: string,
+): Promise<void> {
+  const { combatants } = ctx.value;
+  const lacks = ({ resources }: Combatant) =>
+    resourceLeft(resources, HEROIC_INSPIRATION) === 0;
+  let receiver = id;
+  if (!lacks(combatants[id])) {
+    const options = Object.keys(combatants).filter((other) => {
+      const { creature, dead } = combatants[other];
+      return !dead && 'classes' in creature && lacks(combatants[other]);
+    });
+    if (options.length === 0) return;
+    const question = { creature: id, source, options, min: 1, max: 1 };
+    const answer = await ask(combat.decide, 'choice', question, ctx.signal);
+    if (!answer) return;
+    [receiver] = answer;
+  }
+  combat.change(ctx, receiver, (value) => ({
+    ...value,
+    resources: inspire(value.resources),
+  }));
+}
+
 const SPECIES_TRAITS = {
   'breath-weapon': {
     effect: (sheet) => {
@@ -201,6 +235,7 @@ const SPECIES_TRAITS = {
   }),
   stonecunning: { resource: uses('long-rest') },
   'fey-ancestry': better('fey-ancestry', 'save', { against: 'charmed' }),
+  trance: { effect: () => ({ modifiers: { sleepless: true } }) },
   'gnomish-cunning': better('gnomish-cunning', 'save', {
     abilities: ['intelligence', 'wisdom', 'charisma'],
   }),
@@ -352,6 +387,10 @@ const SPECIES_TRAITS = {
   },
   'naturally-stealthy': {
     effect: () => ({ modifiers: { hidesBehind: true } }),
+  },
+  resourceful: {
+    effect: always,
+    definition: { onEvent: { 'long-rest': gainInspiration } },
   },
   'adrenaline-rush': { resource: uses('short-rest') },
   'relentless-endurance': {
