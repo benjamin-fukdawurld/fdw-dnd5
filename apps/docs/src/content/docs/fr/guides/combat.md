@@ -7,7 +7,7 @@ sidebar:
 
 `@fdw-dnd5/combat` fait combattre des [créatures](/fdw-dnd5/fr/guides/character/) avec leur [équipement](/fdw-dnd5/fr/guides/equipment/). L'état du combat est un objet simple ; la classe `Combat` le change, dans les tours de `@fdw-tgk/turn`. Là où les règles diffèrent, ce sont celles de 2024.
 
-Les positions, les camps et la fin du combat reviennent à votre jeu.
+La fin du combat revient à votre jeu. Les positions et les camps aussi, sauf si vous placez le combat sur une [carte](/fdw-dnd5/fr/guides/space/), qui calcule alors les distances, les abris, la vue et les attaques d'opportunité.
 
 ## Commencer un combat
 
@@ -91,27 +91,28 @@ La plupart acceptent un `cost`, pour une capacité qui en fait une action bonus,
 
 Une action refusée ne change rien et ne coûte rien, et le tour continue. La raison a un `code` :
 
-| Code                                                      | Raison                                                                      |
-| --------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `combat.not-its-turn`                                     | Seule une réaction s'utilise dans le tour d'un autre                        |
-| `combat.spent`, `combat.no-movement`                      | Il ne reste rien pour ce tour                                               |
-| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | L'état de la créature, ou de sa cible                                       |
-| `combat.out-of-range`                                     | Au-delà de l'allonge ou de la portée longue                                 |
-| `combat.not-wielded`, `combat.no-free-hand`               | L'arme n'est pas en main, ou demande aussi l'autre                          |
-| `combat.no-ammunition`                                    | Plus rien à tirer                                                           |
-| `combat.loading`                                          | L'arme a déjà tiré avec cette action                                        |
-| `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                        |
-| `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                  |
-| `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                          |
-| `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                           |
-| `combat.no-resource`                                      | Pas assez d'une ressource                                                   |
-| `combat.no-speed`, `combat.prone`                         | Elle ne se déplace pas ainsi, ou pas à terre                                |
-| `combat.too-far`                                          | Plus loin qu'elle ne saute                                                  |
-| `combat.too-large`                                        | Plus d'une taille au-dessus                                                 |
-| `combat.covered`                                          | La cible a un abri total                                                    |
-| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | Elle chevauche, elle ne chevauche pas, ou ne peut pas monter cette créature |
-| `combat.controlled`                                       | Une monture contrôlée ne fait que foncer, se désengager et esquiver         |
-| `combat.prevented`                                        | Pour les effets de votre jeu                                                |
+| Code                                                      | Raison                                                                                 |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `combat.not-its-turn`                                     | Seule une réaction s'utilise dans le tour d'un autre                                   |
+| `combat.spent`, `combat.no-movement`                      | Il ne reste rien pour ce tour                                                          |
+| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | L'état de la créature, ou de sa cible                                                  |
+| `combat.out-of-range`                                     | Au-delà de l'allonge ou de la portée longue                                            |
+| `combat.not-wielded`, `combat.no-free-hand`               | L'arme n'est pas en main, ou demande aussi l'autre                                     |
+| `combat.no-ammunition`                                    | Plus rien à tirer                                                                      |
+| `combat.loading`                                          | L'arme a déjà tiré avec cette action                                                   |
+| `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                                   |
+| `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                             |
+| `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                                     |
+| `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                                      |
+| `combat.no-resource`                                      | Pas assez d'une ressource                                                              |
+| `combat.no-speed`, `combat.prone`                         | Elle ne se déplace pas ainsi, ou pas à terre                                           |
+| `combat.too-far`                                          | Plus loin qu'elle ne saute                                                             |
+| `combat.too-large`                                        | Plus d'une taille au-dessus                                                            |
+| `combat.covered`                                          | La cible a un abri total                                                               |
+| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | Elle chevauche, elle ne chevauche pas, ou ne peut pas monter cette créature            |
+| `combat.controlled`                                       | Une monture contrôlée ne fait que foncer, se désengager et esquiver                    |
+| `combat.blocked`, `combat.occupied`, `combat.in-sight`    | Sur une [carte](/fdw-dnd5/fr/guides/space/) : un mur, une créature, un ennemi qui voit |
+| `combat.prevented`                                        | Pour les effets de votre jeu                                                           |
 
 ## Attaquer
 
@@ -124,6 +125,7 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 - `knockOut` : une attaque de corps à corps qui mettrait la cible à 0 la laisse inconsciente à 1 point de vie, jusqu'à un repos court, un soin ou `firstAid`.
 - `situation` : l'avantage, les bonus… Sa `difficulty` remplace la classe d'armure.
 - `cover` : l'abri de la cible. `'half'` ajoute 2 à la classe d'armure, `'three-quarters'` ajoute 5, et `'total'` refuse l'attaque. Pour une sauvegarde de dextérité, donnez `coverBonus('half')` à ses `bonuses`.
+- `unseen` : `'target'`, `'attacker'` ou les deux, quand la lumière ou un obstacle empêche l'autre de les voir. Les conditions comptent d'elles-mêmes.
 
 `wield(combatant, ids)` prend des armes en main. Un bouclier occupe une main ; une arme qui a la propriété `natural`, comme une morsure, n'en occupe aucune. Tout le monde peut attaquer avec `unarmed-strike`, l'attaque à mains nues, sans équipement.
 
@@ -222,7 +224,7 @@ Votre jeu dit qui est sous l'eau : `combat.change(ctx, id, (value) => ({ ...valu
 
 ## Les sens
 
-Les `senses` de la [fiche](/fdw-dnd5/fr/guides/character/#la-taille-et-les-sens) agissent sur les attaques, dans leur portée : `blindsight` (vision aveugle) voit sans les yeux, `truesight` (vision véritable) voit l'invisible. `canSee(statusOf(seer), seen, distance)` répond à votre jeu. La lumière, l'obscurité et la perception des vibrations lui reviennent.
+Les `senses` de la [fiche](/fdw-dnd5/fr/guides/character/#la-taille-et-les-sens) agissent sur les attaques, dans leur portée : `blindsight` (vision aveugle) voit sans les yeux, `truesight` (vision véritable) voit l'invisible. `canSee(statusOf(seer), seen, distance)` répond à votre jeu. La lumière, l'obscurité et la perception des vibrations demandent une [carte](/fdw-dnd5/fr/guides/space/#les-abris-et-la-vue).
 
 ## Se cacher, aider, se tenir prêt
 
@@ -265,7 +267,7 @@ Les conditions agissent d'elles-mêmes sur les tests, la vitesse et les actions.
 
 - une créature aveuglée ou assourdie rate les tests qui demandent le sens perdu ;
 - une créature effrayée est supposée voir ce qui l'effraie ;
-- une empoignade ne cesse pas quand les deux créatures s'éloignent : appelez `release`.
+- une empoignade ne cesse pas quand les deux créatures s'éloignent : appelez `release`. Une [carte](/fdw-dnd5/fr/guides/space/) le fait.
 
 Une condition est un effet qui porte son nom : elle dure jusqu'à ce qu'on la retire, ou finit comme tout autre [effet](/fdw-dnd5/fr/guides/effects/). `change` accepte aussi `removeCondition`, `applyEffect`, `endEffect`, `exhaust`, `grantTemporary`, `stabilize`, `revive` et `wield`.
 
@@ -331,6 +333,20 @@ combat.pipelines.test.use({
 ```
 
 `combat.removeBySource(source)` le retire partout. Ce que coûte une armure en fait partie : `combat.pipelines.test.use(gearEffect('doran', gear))`.
+
+## Vos propres actions
+
+```ts
+const run = await combat.action(ctx, 'Prier', async (child) => {
+  valueOf(child, await combat.spend(child, 'doran', 'action'));
+  if (!heard) child.refuse({ code: 'combat.prevented', detail: { by: 'god' } });
+  return 'blessed';
+});
+```
+
+`action` fait plusieurs choses en une : un refus les défait toutes, et le tour continue. `valueOf` donne la valeur d'une action, ou refuse avec elle. `movementCost` dit ce que coûterait un déplacement.
+
+Un jeu qui a sa propre carte remplit `combat.placement`, pour déplacer ceux qui sont poussés ou désarçonnés.
 
 ## Après le combat
 

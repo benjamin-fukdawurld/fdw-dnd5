@@ -163,7 +163,7 @@ export interface Spendable {
 export interface CombatTest extends SheetTest, Spendable {
   roller: Status;
   /** For an attack. */
-  target: (Status & { distance: number }) | null;
+  target: (Status & { distance: number; unseen?: Side[] }) | null;
   weapon: Weapon | null;
   purpose: 'initiative' | 'death-save' | null;
 }
@@ -238,6 +238,9 @@ export interface HealingRequest {
   bonuses?: Bonus[];
 }
 
+/** The two creatures of an attack. */
+export type Side = 'attacker' | 'target';
+
 export interface AttackRequest {
   /** The ids of the combatants. */
   attacker: string;
@@ -264,6 +267,11 @@ export interface AttackRequest {
   ability?: Ability;
   /** Of the target, the best one if there are several. */
   cover?: Cover;
+  /**
+   * Who the other cannot see for want of light or of a clear view. The
+   * conditions, as `invisible`, count by themselves.
+   */
+  unseen?: Side[];
   /** Its difficulty replaces the armor class. */
   situation?: Situation;
 }
@@ -346,8 +354,16 @@ export type CombatEvents = TurnEvents & {
   'combat.unseated': { id: string; mount: string };
   /** Left unconscious at 1 hit point. */
   'combat.knocked-out': { id: string };
-  /** Pushed straight away from `by`, up to `feet`: the game moves it. */
-  'combat.pushed': { id: string; by: string; feet: number };
+  /**
+   * Pushed straight away from `by`, a creature or a point of the map, up to
+   * `feet`, or pulled towards it. The game moves it, unless there is a map.
+   */
+  'combat.pushed': {
+    id: string;
+    by: string | { x: number; y: number };
+    feet: number;
+    pull?: boolean;
+  };
 };
 
 /** The state of a fight. Plain data; a game may add its own fields. */
@@ -399,5 +415,11 @@ export type CombatRefusal =
   | { code: 'combat.not-melee'; detail: { weapon: string } }
   | { code: 'combat.not-grappled'; detail: { id: string } }
   | { code: 'combat.untrained'; detail: { skill: Skill } }
+  /** On a map: nothing goes there, a wall or the border. */
+  | { code: 'combat.blocked'; detail: { x: number; y: number } }
+  /** On a map: a creature is in the way, or already there. */
+  | { code: 'combat.occupied'; detail: { by: string } }
+  /** On a map: no hiding in front of an enemy. */
+  | { code: 'combat.in-sight'; detail: { by: string } }
   /** For the effects of the game. */
   | { code: 'combat.prevented'; detail: { by: string } };

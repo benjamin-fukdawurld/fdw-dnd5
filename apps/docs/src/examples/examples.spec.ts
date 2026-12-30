@@ -1,5 +1,6 @@
 import attack from './attack.js';
 import character from './character.js';
+import crypt from './crypt.js';
 import effects from './effects.js';
 import fight from './fight.js';
 import gear from './gear.js';
@@ -99,6 +100,19 @@ describe('the live examples', () => {
       'combat.unseated {"id":"mira","mount":"horse"}',
       'combat.damaged {"id":"orc","amount":4}',
       'Mira rides: false',
+    ]);
+  });
+
+  it('crypt: slips past the orc, then burns who waits', async () => {
+    expect(await output(crypt)).toEqual([
+      'The archer in sight: dim',
+      'To the doorway: 20 feet',
+      'orc: opportunity-attack',
+      '3 squares, 1 attack',
+      'The archer in sight: clear',
+      'archer, burned: 0 hit points',
+      'brute, saved: 8 hit points',
+      'Mira ends in (5, 3)',
     ]);
   });
 

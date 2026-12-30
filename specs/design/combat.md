@@ -1,14 +1,14 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour.
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md).
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
 **Hors périmètre** :
 
-- la carte et les positions (le jeu donne les distances, les abris, qui est en l'air ou sous l'eau), les camps, la fin du combat ;
+- la carte et les positions, qui sont dans [`space`](space.md) ; sans elle, le jeu donne les distances, les abris, qui est en l'air ; les camps, la fin du combat, qui est sous l'eau ;
 - les sorts et la concentration ;
-- la lumière, l'obscurité et la perception des vibrations (lot 6) ;
+- la lumière, l'obscurité et la perception des vibrations (`space`) ;
 - où se cacher, qui est assez près pour aider ou pour une attaque d'opportunité : le jeu connaît les positions.
 
 ## L'API
@@ -22,6 +22,7 @@ interface CombatState extends TurnState<CombatEvents> {
 class Combat<C extends CombatState> {
   turn: Turn<CombatEvents, C, CombatRefusal>;
   pipelines: { test; damage; healing; attack };
+  placement: { pushed; unseated } | null; // la carte, s'il y en a une
   constructor(roller: Roller, { decide }?);
   register(definition: EffectDefinition): this; // onTest, onDamageTaken…
   unregister(id): void;
@@ -33,6 +34,7 @@ class Combat<C extends CombatState> {
   test(ctx, test);
   damage(ctx, request);
   heal(ctx, request);
+  action(ctx, label, fn): Promise<Result<T>>; // plusieurs choses en une
   spend(ctx, id, cost);
   dash(ctx, id, cost?);
   dodge(ctx, id, cost?);
@@ -44,7 +46,7 @@ class Combat<C extends CombatState> {
   dismount(ctx, id);
   // Ce qu'une créature subit, et son cavalier avec elle :
   knockProne(ctx, id, source?): Promise<void>;
-  push(ctx, id, by, feet): Promise<void>;
+  push(ctx, id, by, feet, { pull }?): Promise<void>;
   unseat(ctx, id): Promise<Result<CombatTest>>;
   change(ctx, id, fn: (combatant) => Combatant): void;
   apply(ctx, id, effect): void;
@@ -78,7 +80,7 @@ class Combat<C extends CombatState> {
 (createCombatant, wield, freeHands, currentSpeed, movementLeft);
 (applyEffect, endEffect, addCondition, removeCondition, exhaust);
 (currentArmorClass, afterFight);
-(staysAloft, canSee, coverBonus, controllerOf, ridersOf);
+(movementCost, staysAloft, canSee, coverBonus, controllerOf, ridersOf);
 
 // Dans le pipeline d'un jet :
 (reactInRoll, spendInRoll, leftInRoll);
@@ -119,7 +121,8 @@ class Combat<C extends CombatState> {
 - **Une botte agit sans être demandée**, sauf `mastery: false` : aucune ne nuit à qui l'utilise. `cleave` et `nick` passent par `extra`.
 - **Un effet « à la prochaine attaque »** (aide, `sap`, `vex`) est un effet ordinaire, que le jet concerné consomme. Une seule table (`masteries.ts`) dit quel jet, pour l'appliquer et pour le retirer.
 - **`fixed`** marque des dégâts que rien n'augmente (`graze`) : `onDamageDealt` ne s'y applique pas.
-- **Pousser est un événement** (`combat.pushed`) : `combat` ne connaît pas les positions.
+- **Pousser est un événement** (`combat.pushed`) : `combat` ne connaît pas les positions. `placement` fait bouger la créature tout de suite, avant que son cavalier ne tombe à côté d'elle.
+- **Esquiver ne gêne pas un attaquant que l'on ne voit pas**, qu'il soit invisible, dans le noir (`unseen`), ou que la cible soit aveuglée.
 - **`leaveReach` est à part de `move`** : un déplacement refusé déferait les attaques d'opportunité qu'il a provoquées. Le jeu l'appelle avant, et `move` refuse ensuite de lui-même si la créature est tombée.
 - **La main qui empoigne est comptée d'après l'effet** posé sur la cible, sans autre champ à tenir à jour. L'empoignade d'un monstre, sans `hand`, n'en occupe pas.
 - **L'empoignade finit dans `change`** quand son auteur est neutralisé : c'est le seul passage pour ce qui peut l'être.
@@ -133,7 +136,7 @@ class Combat<C extends CombatState> {
 - **`combat` ne sait pas qui est en l'air** : `staysAloft` répond, et le jeu, qui connaît la hauteur, appelle `fall`.
 - **L'élan est déclaré par le jeu** (`running`) et vérifié à moitié : il faut s'être déplacé de 10 pieds à ce tour, mais pas forcément juste avant le saut.
 - **`canSee` est la seule question de vue**, pour l'attaque, l'attaque d'opportunité et le tir de près. La vision aveugle ignore l'aveuglement et l'invisibilité ; la vision véritable, la seconde seulement.
-- **L'abri est un champ de l'attaque** (`cover`), pas une `difficulty` à calculer : l'abri total peut ainsi refuser l'attaque, et le lot 6 n'aura qu'à le remplir.
+- **L'abri est un champ de l'attaque** (`cover`), pas une `difficulty` à calculer : l'abri total peut ainsi refuser l'attaque, et `space` n'a qu'à le remplir.
 - **`underwater` est dans l'état**, car il touche aussi les dégâts de feu, que l'attaque ne voit pas toujours.
 - **Une monture contrôlée a la place juste avant son cavalier**, avec son initiative (`moveBefore`, de `turn`). Ses effets et sa réserve suivent ainsi les phases habituelles : esquiver dure jusqu'à son tour suivant. Placée après, elle perdrait son esquive aussitôt ; retirée des tours, ses sauvegardes répétées n'auraient plus lieu. Elle ne fait rien à sa place, et agit au tour du cavalier.
 - **Monter rend ses actions à la monture**, sauf sa réaction : les règles la laissent agir au tour même où on la monte.

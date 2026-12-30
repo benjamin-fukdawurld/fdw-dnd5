@@ -28,6 +28,7 @@
     "@eslint/js": "^10.0.0",
     "@fdw-kit/pipeline": "file:../fdw-kit/packages/pipeline",
     "@fdw-tgk/dice": "file:../fdw-tgk/packages/dice",
+    "@fdw-tgk/grid": "file:../fdw-tgk/packages/grid",
     "@fdw-tgk/turn": "file:../fdw-tgk/packages/turn",
     "@nx/eslint": "24.1.0",
     "@nx/eslint-plugin": "24.1.0",

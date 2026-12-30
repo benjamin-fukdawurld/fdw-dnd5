@@ -2,7 +2,7 @@
 title: The content of the SRD
 description: Weapons, armors and shields ready to use, with @fdw-dnd5/srd.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 `@fdw-dnd5/srd` holds the content of the System Reference Document 5.2.1, as plain objects for the other packages. The rules do not depend on it: your game may do without, or add its own content beside.

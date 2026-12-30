@@ -4,7 +4,7 @@ Statut : implémenté le 29 décembre 2026 (lot 4).
 
 Le socle de tout ce qui dure : les effets actifs, les conditions, les durées, les ressources, et les décisions que les règles demandent au jeu. [`combat`](combat.md) les fait agir.
 
-**Hors périmètre** : les repos eux-mêmes (lot 8), la concentration (lot 9), les effets posés sur un lieu plutôt que sur une créature (lot 6), l'horloge d'une aventure (lot 14).
+**Hors périmètre** : les repos eux-mêmes (lot 8), la concentration (lot 9), les effets posés sur un lieu plutôt que sur une créature (lot 9), l'horloge d'une aventure (lot 14).
 
 ## L'API
 

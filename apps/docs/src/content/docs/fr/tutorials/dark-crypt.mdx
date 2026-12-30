@@ -1,0 +1,19 @@
+---
+title: La crypte obscure
+description: Une carte, une torche, un passage près d'un ennemi et un cône de feu.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Mira entre dans une crypte, une torche à la main. Un orc se tient à côté d'elle, et deux autres créatures attendent derrière une porte encombrée de gravats. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="crypt" />
+
+1. **La carte est un dessin.** La légende donne les murs et les gravats. Les lettres disent où commencent les créatures.
+2. **La torche suit Mira.** Elle éclaire bien sur 20 pieds, et faiblement sur 20 de plus. L'archer est à 30 pieds : Mira le voit, mais mal. Lui voit dans le noir, et la voit bien.
+3. **`findRoute` trouve le chemin.** Trois cases jusqu'à la porte, pour 20 pieds : les gravats coûtent le double.
+4. **`move` le suit.** Mira quitte l'allonge de l'orc, et la carte lui propose donc une attaque d'opportunité. Personne n'a eu à dire qui était assez près.
+5. **La lumière l'a suivie.** L'archer est maintenant en pleine lumière.
+6. **Le cône brûle ceux qu'il touche.** `aim` le fait partir du bord de la case de Mira, et `creaturesIn` donne les créatures, avec leur abri pour la sauvegarde.
+
+Ensuite : tout ce que la carte calcule, dans le [guide de la carte](/fdw-dnd5/fr/guides/space/).

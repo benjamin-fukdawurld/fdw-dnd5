@@ -12,31 +12,19 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 ## Vue d'ensemble
 
-| Lot | Sujet                                      | Packages                 | Dépend de |
-| --- | ------------------------------------------ | ------------------------ | --------- |
-| 6   | La carte et les positions                  | `space`, `@fdw-tgk/grid` |           |
-| 7   | Créer un personnage et le faire évoluer    | `character`, `srd`       |           |
-| 8   | L'inventaire, les repos et la santé        | `equipment`, `rest`      | 7         |
-| 9   | La magie : le moteur                       | `magic`                  | 6, 8      |
-| 10  | La magie : les sorts                       | `srd`                    | 9         |
-| 11  | Les classes                                | `classes`, `srd`         | 7, 8, 10  |
-| 12  | Les monstres et les rencontres             | `monsters`, `srd`        | 6, 10     |
-| 13  | Les objets magiques                        | `equipment`, `srd`       | 8, 10     |
-| 14  | L'exploration et les interactions sociales | `adventure`              | 6, 8      |
-| 15  | La campagne                                | `campaign`               | tous      |
+| Lot | Sujet                                      | Packages            | Dépend de |
+| --- | ------------------------------------------ | ------------------- | --------- |
+| 7   | Créer un personnage et le faire évoluer    | `character`, `srd`  |           |
+| 8   | L'inventaire, les repos et la santé        | `equipment`, `rest` | 7         |
+| 9   | La magie : le moteur                       | `magic`             | 8         |
+| 10  | La magie : les sorts                       | `srd`               | 9         |
+| 11  | Les classes                                | `classes`, `srd`    | 7, 8, 10  |
+| 12  | Les monstres et les rencontres             | `monsters`, `srd`   | 10        |
+| 13  | Les objets magiques                        | `equipment`, `srd`  | 8, 10     |
+| 14  | L'exploration et les interactions sociales | `adventure`         | 8         |
+| 15  | La campagne                                | `campaign`          | tous      |
 
 Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
-
-## Lot 6 : la carte et les positions
-
-Facultative : sans carte, le jeu donne toujours les distances et les cibles lui-même.
-
-- `@fdw-tgk/grid`, sans règle de D&D : les cases, les distances, les obstacles, la ligne de vue, le chemin le plus court.
-- L'espace occupé par taille, l'allonge, le terrain difficile, passer à travers une créature, se glisser dans un passage étroit.
-- Les abris et ce que chacun voit, calculés d'après la carte, pour remplir le `cover` d'une attaque.
-- **Les zones d'effet** : cône, cube, cylindre, émanation, ligne, sphère, et les créatures touchées.
-- Les déplacements forcés et la téléportation ; l'attaque d'opportunité déclenchée par un déplacement.
-- La lumière et l'obscurité, avec la vision dans le noir et la perception des vibrations. La vision aveugle et la vision véritable agissent déjà sur les attaques.
 
 ## Lot 7 : créer un personnage et le faire évoluer
 
@@ -63,7 +51,8 @@ Facultative : sans carte, le jeu donne toujours les distances et les cibles lui-
 - Les emplacements de sort, la magie de pacte, le multiclassage des lanceurs.
 - Les sorts connus et préparés, les sorts mineurs, le livre de sorts, les rituels.
 - L'incantation en pipeline : le temps, la portée, les composantes (verbale, somatique, matérielle), le focaliseur, un seul emplacement dépensé par tour.
-- Le DD de sauvegarde et l'attaque de sort ; les cibles et les zones du lot 6.
+- Le DD de sauvegarde et l'attaque de sort ; les cibles et les zones de `space`.
+- Les zones qui durent sur la carte (une brume, un mur de feu) et l'obscurité magique, que la vision dans le noir ne perce pas.
 - **La concentration** : une seule à la fois, la sauvegarde aux dégâts, sa fin qui retire ses effets.
 - Lancer à un niveau supérieur, l'amélioration des sorts mineurs avec le niveau.
 - Les réactions magiques (Bouclier, Contresort) et la dissipation.
@@ -152,6 +141,14 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 - **Les sens** : ce que voient la vision aveugle et la vision véritable.
 - **Le retour d'un mort** : un niveau d'épuisement en moins, et les effets qui durent encore.
 
+**La carte** (`space`), d'après le SRD et un résumé du glossaire en ligne
+
+- **Les zones d'effet** : la forme de chacune, si l'origine en fait partie, l'origine derrière un obstacle (laissée au jeu).
+- **La téléportation** : la place libre la plus proche quand la destination est prise ; ce que devient le cavalier d'une monture téléportée.
+- **Les sens** : la vision dans le noir, la perception des vibrations ; la vision véritable dans une lumière faible.
+- **Le passage étroit** : un terrain difficile pour une taille de trop.
+- **L'esquive** ne compte pas contre un attaquant que l'on ne voit pas.
+
 **Les choix d'interprétation**, où le texte est connu mais ne tranche pas
 
 - **`nick`** ne compte que si la seconde arme, celle de l'attaque supplémentaire, a cette botte.
@@ -160,6 +157,10 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 - **Sous l'eau**, une attaque à mains nues n'est pas gênée, n'étant pas faite avec une arme. Un tir l'est si l'attaquant ou la cible est sous l'eau.
 - **Un cavalier mis à terre** qui réussit sa sauvegarde reste en selle, à terre. Poussé, il quitte sa monture.
 - **Une monture qui meurt ou s'évanouit** laisse son cavalier debout, sans sauvegarde.
+- **L'abri se mesure de coin à coin** : un demi-abri pour une ou deux lignes coupées, trois quarts pour trois.
+- **Une case est dans une zone** si son centre y est.
+- **Tirer à côté d'un ennemi** : tous comptent sur la carte, et pas seulement la cible.
+- **Une monture qui se déplace** provoque pour elle-même, pas pour son cavalier.
 - **`loading`** : la limite se compte par arme, et non pour toutes les armes à recharger d'une même action.
 
 ## Déscopé pour l'instant

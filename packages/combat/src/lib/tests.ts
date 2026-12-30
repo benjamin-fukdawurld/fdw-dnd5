@@ -99,8 +99,12 @@ export function attackTest(
     distance,
     ability,
     cover,
+    unseen = [],
     situation = {},
-  }: Pick<AttackRequest, 'distance' | 'ability' | 'cover' | 'situation'>,
+  }: Pick<
+    AttackRequest,
+    'distance' | 'ability' | 'cover' | 'unseen' | 'situation'
+  >,
 ): CombatTest {
   const disadvantage = [...(situation.disadvantage ?? [])];
   let { automatic } = situation;
@@ -117,6 +121,7 @@ export function attackTest(
     if (
       distance <= ADJACENT &&
       !isIncapacitated(target) &&
+      !unseen.includes('attacker') &&
       canSee(aimed, roller, distance)
     ) {
       disadvantage.push('enemy too close');
@@ -138,7 +143,7 @@ export function attackTest(
       ...(ability && { ability }),
     }),
     roller,
-    target: { ...aimed, distance },
+    target: { ...aimed, distance, ...(unseen.length > 0 && { unseen }) },
     purpose: null,
     spent: [],
   };
@@ -154,6 +159,9 @@ function attackChanges(
   { roller, target }: Readonly<CombatTest>,
   { advantage, disadvantage }: Changes,
 ): boolean {
+  const unseen = target?.unseen ?? [];
+  if (unseen.includes('target')) disadvantage.push('target unseen');
+  if (unseen.includes('attacker')) advantage.push('unseen');
   const seesTarget = target && canSee(roller, target, target.distance);
   const isSeen = target && canSee(target, roller, target.distance);
   for (const { condition, source } of conditionsOf(roller)) {
@@ -190,7 +198,8 @@ function attackChanges(
       disadvantage.push(label);
     }
   }
-  if (target.dodging) disadvantage.push('target dodging');
+  if (target.dodging && isSeen && !unseen.includes('attacker'))
+    disadvantage.push('target dodging');
   return close && hasCondition(target, 'paralyzed', 'unconscious');
 }
 

@@ -2,6 +2,18 @@
 
 Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.md](roadmap.md).
 
+## 30 décembre 2026
+
+- **Lot 6, la carte et les positions : `@fdw-dnd5/space`**, selon son [design](design/space.md). Le lot 6 est terminé. La carte est facultative : sans elle, le jeu donne toujours les distances et les cibles.
+  - Les cases, les lignes et les chemins sont dans un nouveau package de `fdw-tgk`, `@fdw-tgk/grid`, sans règle de D&D.
+  - Le déplacement case par case, avec l'espace de chaque taille, le terrain difficile, les autres créatures, les passages étroits et la hauteur. Les attaques d'opportunité sont proposées en route.
+  - Les abris, la lumière et la vue, calculés pour chaque attaque. Se cacher, chercher, aider et tirer de près en tiennent compte.
+  - Les six zones d'effet, et les créatures touchées avec leur abri.
+  - Être poussé, tiré, téléporté, tomber, sauter, monter et descendre de selle. Une empoignade finit quand les deux s'éloignent.
+  - `combat` y gagne `placement`, `unseen`, `movementCost`, `action`, et `push` depuis un point ou vers lui.
+  - Un défaut corrigé dans `combat` : l'esquive gênait aussi un attaquant que la cible ne voit pas.
+  - Un guide, un tutoriel, « La crypte obscure », avec un exemple vivant, testé. Des combats tirés au hasard se jouent sur des cartes tirées au hasard.
+
 ## 29 décembre 2026
 
 - **Lot 5, étape 2 : les créatures et leur milieu.** Le lot 5 est terminé.

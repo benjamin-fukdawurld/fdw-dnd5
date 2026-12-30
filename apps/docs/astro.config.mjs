@@ -10,6 +10,7 @@ const references = [
   ['effects'],
   ['equipment'],
   ['combat'],
+  ['space'],
   ['srd'],
   ['srd', 'armors'],
   ['srd', 'weapons'],

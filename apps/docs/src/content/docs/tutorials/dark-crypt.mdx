@@ -1,0 +1,19 @@
+---
+title: The dark crypt
+description: A map, a torch, a way past an enemy and a cone of fire.
+---
+
+import Example from '../../../components/Example.astro';
+
+Mira enters a crypt with a torch. An orc stands next to her, and two more creatures wait behind a doorway full of rubble. The dice are loaded, so that the fight is always the same.
+
+<Example name="crypt" />
+
+1. **The map is a drawing.** The legend gives the walls and the rubble. The letters say where the creatures start.
+2. **The torch follows Mira.** It lights 20 feet well, and 20 more dimly. The archer is 30 feet away: she sees it, but not clearly. It has darkvision, and sees her well.
+3. **`findRoute` finds the way.** Three squares to the doorway, and 20 feet: the rubble costs twice as much.
+4. **`move` follows it.** Mira leaves the reach of the orc, so the map offers it an opportunity attack. Nobody had to say who was close enough.
+5. **The light has moved with her.** The archer now stands in the bright light.
+6. **The cone burns who is in it.** `aim` starts it from the edge of Mira's square, and `creaturesIn` gives the creatures, with their cover for the saving throw.
+
+Next: everything the map works out, in the [guide to the map](/fdw-dnd5/guides/space/).

@@ -2,7 +2,6 @@ import {
   jumpDistance,
   savingThrow,
   sizeGap,
-  sizeOf,
   skillCheck,
   type JumpKind,
   type SheetTest,
@@ -91,6 +90,7 @@ import {
   withoutUsed,
 } from './masteries.js';
 import { canCarry, controllerOf, ridersOf } from './mounts.js';
+import { movementCost, type MoveOptions } from './movement.js';
 import { offerInspiration, pay } from './offers.js';
 import { canSee } from './senses.js';
 import {
@@ -190,6 +190,17 @@ export function afterFight({
   }));
 }
 
+/** What a map does when a fight moves creatures against their will. */
+export interface Placement<C extends CombatState> {
+  /** Called for each `combat.pushed`, before a rider may fall off. */
+  pushed(
+    ctx: Context<C>,
+    push: CombatEvents['combat.pushed'],
+  ): void | Promise<void>;
+  /** Called for each `combat.unseated`: the rider is still on the mount. */
+  unseated(ctx: Context<C>, fall: { id: string; mount: string }): void;
+}
+
 /** Takes the first of these weapons out of the hands. */
 function release(wielded: readonly string[], weapon: string): string[] {
   const index = wielded.indexOf(weapon);
@@ -217,6 +228,8 @@ export class Combat<C extends CombatState = CombatState> {
 
   /** How the players answer; without it, nothing optional is used. */
   readonly decide: Decide;
+  /** The map of the fight, if there is one: it moves who is pushed. */
+  placement: Placement<C> | null = null;
   private readonly registered = new Set<string>();
 
   constructor(
@@ -611,20 +624,16 @@ export class Combat<C extends CombatState = CombatState> {
     ctx: Context<C>,
     id: string,
     feet: number,
-    {
-      movement = 'walk',
-      difficult = false,
-      dragging,
-    }: { movement?: Movement; difficult?: boolean; dragging?: string } = {},
+    options: MoveOptions = {},
   ): Promise<Result<C>> {
     checkCount('movement', feet);
     return this.act(ctx, 'Move', async (child) => {
       const mover = findCombatant(child.value, id);
+      const { movement = 'walk', dragging } = options;
       this.checkOnFoot(child, mover);
-      const prone = hasCondition(mover, 'prone');
-      const own = movement !== 'walk' && Boolean(mover.speeds[movement]);
       if (movement !== 'walk') this.checkUpright(child, mover);
-      if (!own && (movement === 'fly' || movement === 'burrow')) {
+      const { needed, speed } = movementCost(child.value, id, feet, options);
+      if (speed !== movement && (movement === 'fly' || movement === 'burrow')) {
         child.refuse({ code: 'combat.no-speed', detail: { movement } });
       }
       if (dragging !== undefined && !grappleOn(child.value, dragging, id)) {
@@ -633,15 +642,7 @@ export class Combat<C extends CombatState = CombatState> {
           detail: { id: dragging },
         });
       }
-      const extra = [
-        difficult,
-        prone,
-        // The speed is there to do without this.
-        !own && movement !== 'walk',
-        dragging !== undefined &&
-          this.isHeavy(mover, findCombatant(child.value, dragging)),
-      ].filter(Boolean).length;
-      this.walk(child, id, feet * (1 + extra), own ? movement : 'walk');
+      this.walk(child, id, needed, speed);
     });
   }
 
@@ -668,7 +669,7 @@ export class Combat<C extends CombatState = CombatState> {
     },
   ): Promise<Result<CombatTest | null>> {
     checkCount('jump', feet);
-    return this.make(ctx, 'Jump', async (child) => {
+    return this.action(ctx, 'Jump', async (child) => {
       const jumper = findCombatant(child.value, id);
       this.checkOnFoot(child, jumper);
       this.checkUpright(child, jumper);
@@ -708,7 +709,7 @@ export class Combat<C extends CombatState = CombatState> {
     }: { liquid?: boolean; situation?: Situation } = {},
   ): Promise<Result<Damage | null>> {
     checkCount('fall', feet);
-    return this.make(ctx, 'Fall', async (child) => {
+    return this.action(ctx, 'Fall', async (child) => {
       const dice = Math.min(FALL.maxDice, Math.floor(feet / FALL.feet));
       const { creature, dead } = findCombatant(child.value, id);
       if (dice === 0 || dead) return null;
@@ -761,18 +762,22 @@ export class Combat<C extends CombatState = CombatState> {
   }
 
   /**
-   * Pushes a creature away from another one: `combat.pushed` tells the game to
-   * move it. A rider is pushed off its mount; those of a mount must stay on it.
+   * Pushes a creature away from another one, or from a point of the map, or
+   * pulls it closer: `combat.pushed` tells the game to move it. A rider is
+   * pushed off its mount; those of a mount must stay on it.
    */
   async push(
     ctx: Context<C>,
     id: string,
-    by: string,
+    by: string | { x: number; y: number },
     feet: number,
+    { pull = false }: { pull?: boolean } = {},
   ): Promise<void> {
     checkCount('push', feet);
-    this.record(ctx, { name: 'combat.pushed', data: { id, by, feet } });
+    const push = { id, by, feet, ...(pull && { pull }) };
+    this.record(ctx, { name: 'combat.pushed', data: push });
     this.throwOff(ctx, id);
+    await this.placement?.pushed(ctx, push);
     await this.jolt(ctx, id);
   }
 
@@ -835,7 +840,7 @@ export class Combat<C extends CombatState = CombatState> {
     id: string,
     situation?: Situation,
   ): Promise<Result<CombatTest>> {
-    return this.make(ctx, 'Unseat', async (child) => {
+    return this.action(ctx, 'Unseat', async (child) => {
       const rider = findCombatant(child.value, id);
       if (!rider.riding) {
         child.refuse({ code: 'combat.not-mounted', detail: { id } });
@@ -914,6 +919,7 @@ export class Combat<C extends CombatState = CombatState> {
         distance > weaponReach(used) ||
         threat.cover === 'total' ||
         isCharmedBy(watcher, id) ||
+        threat.unseen?.includes('target') ||
         !canSee(statusOf(watcher), mover, distance)
       ) {
         continue;
@@ -945,7 +951,7 @@ export class Combat<C extends CombatState = CombatState> {
     request: ManeuverRequest,
   ): Promise<Result<CombatTest>> {
     const { attacker, target } = request;
-    return this.make(ctx, 'Grapple', async (child) => {
+    return this.action(ctx, 'Grapple', async (child) => {
       if (handsLeft(child.value, attacker) < 1) {
         child.refuse({
           code: 'combat.no-free-hand',
@@ -974,7 +980,7 @@ export class Combat<C extends CombatState = CombatState> {
     { effect, ...request }: ManeuverRequest & { effect: 'prone' | 'push' },
   ): Promise<Result<CombatTest>> {
     const { attacker, target } = request;
-    return this.make(ctx, 'Shove', (child) =>
+    return this.action(ctx, 'Shove', (child) =>
       this.overpower(child, request, () =>
         effect === 'push'
           ? this.push(child, target, attacker, SHOVE)
@@ -1002,7 +1008,7 @@ export class Combat<C extends CombatState = CombatState> {
       situation?: Omit<Situation, 'difficulty'>;
     } = {},
   ): Promise<Result<CombatTest>> {
-    return this.make(ctx, 'Escape', async (child) => {
+    return this.action(ctx, 'Escape', async (child) => {
       const grapple = grappleOn(child.value, id, grappler);
       if (!grapple) {
         return child.refuse({ code: 'combat.not-grappled', detail: { id } });
@@ -1072,7 +1078,7 @@ export class Combat<C extends CombatState = CombatState> {
     target: string,
     { cost, situation }: { cost?: Cost; situation?: Situation } = {},
   ): Promise<Result<CombatTest>> {
-    return this.make(ctx, 'First aid', async (child) => {
+    return this.action(ctx, 'First aid', async (child) => {
       const made = await this.check(child, id, {
         skill: 'medicine',
         cost,
@@ -1097,7 +1103,7 @@ export class Combat<C extends CombatState = CombatState> {
     id: string,
     { cost, situation }: { cost?: Cost; situation?: Situation } = {},
   ): Promise<Result<CombatTest>> {
-    return this.make(ctx, 'Hide', async (child) => {
+    return this.action(ctx, 'Hide', async (child) => {
       const made = await this.check(child, id, {
         skill: 'stealth',
         cost,
@@ -1124,7 +1130,7 @@ export class Combat<C extends CombatState = CombatState> {
     id: string,
     { target, ...request }: SkillRequest<SearchSkill> & { target?: string },
   ): Promise<Result<CombatTest>> {
-    return this.make(ctx, 'Search', async (child) => {
+    return this.action(ctx, 'Search', async (child) => {
       const hidden =
         target !== undefined && request.skill === 'perception'
           ? findCombatant(child.value, target).effects.find(
@@ -1151,7 +1157,7 @@ export class Combat<C extends CombatState = CombatState> {
     id: string,
     request: SkillRequest<StudySkill>,
   ): Promise<Result<CombatTest>> {
-    return this.make(ctx, 'Study', (child) => this.check(child, id, request));
+    return this.action(ctx, 'Study', (child) => this.check(child, id, request));
   }
 
   /**
@@ -1163,7 +1169,7 @@ export class Combat<C extends CombatState = CombatState> {
     id: string,
     { target, ...request }: SkillRequest<InfluenceSkill> & { target: string },
   ): Promise<Result<CombatTest>> {
-    return this.make(ctx, 'Influence', (child) => {
+    return this.action(ctx, 'Influence', (child) => {
       const listener = findCombatant(child.value, target);
       const { situation } = request;
       const { intelligence } = listener.creature.abilities;
@@ -1297,8 +1303,11 @@ export class Combat<C extends CombatState = CombatState> {
     return { ...(resolved as Result<T>), journal: done.journal };
   }
 
-  /** Runs an action that gives something. */
-  private async make<T>(
+  /**
+   * Runs an action of the game as one step, and gives what `fn` returns. A
+   * refusal, from `child.refuse`, undoes it, and only it.
+   */
+  async action<T>(
     ctx: Context<C>,
     label: string,
     fn: (child: Context<C>) => Promise<T>,
@@ -1404,6 +1413,7 @@ export class Combat<C extends CombatState = CombatState> {
       name: 'combat.unseated',
       data: { id, mount: riding.mount },
     });
+    this.placement?.unseated(ctx, { id, mount: riding.mount });
   }
 
   /** What shakes a creature shakes who rides it, or itself on its mount. */
@@ -1413,13 +1423,6 @@ export class Combat<C extends CombatState = CombatState> {
     for (const rider of riding ? [id] : riders) {
       valueOf(ctx, await this.unseat(ctx, rider));
     }
-  }
-
-  /** Whether dragging a creature slows down who grapples it. */
-  private isHeavy(grappler: Combatant, { creature }: Combatant): boolean {
-    return (
-      sizeOf(creature) !== 'tiny' && sizeGap(grappler.creature, creature) < 2
-    );
   }
 
   /** What it takes to stand up, mount or dismount. */

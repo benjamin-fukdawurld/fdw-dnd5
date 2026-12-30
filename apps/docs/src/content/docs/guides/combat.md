@@ -7,7 +7,7 @@ sidebar:
 
 `@fdw-dnd5/combat` makes [creatures](/fdw-dnd5/guides/character/) and their [equipment](/fdw-dnd5/guides/equipment/) fight. The state of the fight is a plain object; the `Combat` class changes it, in the turns of `@fdw-tgk/turn`. Where the rules differ, those of 2024 apply.
 
-The positions, the sides and the end of the fight are up to your game.
+The end of the fight is up to your game. So are the positions and the sides, unless you put the fight on a [map](/fdw-dnd5/guides/space/), which then works out the distances, the cover, the sight and the opportunity attacks.
 
 ## Start a fight
 
@@ -91,27 +91,28 @@ Most of them take a `cost`, for a feature that makes the action a bonus action, 
 
 A refused action changes nothing and costs nothing, and the turn goes on. The reason has a `code`:
 
-| Code                                                      | Reason                                                 |
-| --------------------------------------------------------- | ------------------------------------------------------ |
-| `combat.not-its-turn`                                     | Only a reaction can be used in the turn of another     |
-| `combat.spent`, `combat.no-movement`                      | Nothing left this turn                                 |
-| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | The state of the creature, or of its target            |
-| `combat.out-of-range`                                     | Beyond the reach or the long range                     |
-| `combat.not-wielded`, `combat.no-free-hand`               | The weapon is not in hand, or needs the other one      |
-| `combat.no-ammunition`                                    | Nothing left to shoot                                  |
-| `combat.loading`                                          | The weapon was already fired with this action          |
-| `combat.no-extra`                                         | Nothing allows this extra attack, or no longer         |
-| `combat.not-melee`                                        | Only a melee attack knocks out                         |
-| `combat.not-grappled`                                     | There is no grapple to escape, or to drag with         |
-| `combat.untrained`                                        | Helping with a skill takes a proficiency               |
-| `combat.no-resource`                                      | Not enough of a resource                               |
-| `combat.no-speed`, `combat.prone`                         | It cannot move that way, or not while prone            |
-| `combat.too-far`                                          | Beyond what it can jump                                |
-| `combat.too-large`                                        | More than one size larger                              |
-| `combat.covered`                                          | The target is behind a total cover                     |
-| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | It rides, it does not, or it cannot ride this creature |
-| `combat.controlled`                                       | A controlled mount only dashes, disengages and dodges  |
-| `combat.prevented`                                        | For the effects of your game                           |
+| Code                                                      | Reason                                                                      |
+| --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `combat.not-its-turn`                                     | Only a reaction can be used in the turn of another                          |
+| `combat.spent`, `combat.no-movement`                      | Nothing left this turn                                                      |
+| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | The state of the creature, or of its target                                 |
+| `combat.out-of-range`                                     | Beyond the reach or the long range                                          |
+| `combat.not-wielded`, `combat.no-free-hand`               | The weapon is not in hand, or needs the other one                           |
+| `combat.no-ammunition`                                    | Nothing left to shoot                                                       |
+| `combat.loading`                                          | The weapon was already fired with this action                               |
+| `combat.no-extra`                                         | Nothing allows this extra attack, or no longer                              |
+| `combat.not-melee`                                        | Only a melee attack knocks out                                              |
+| `combat.not-grappled`                                     | There is no grapple to escape, or to drag with                              |
+| `combat.untrained`                                        | Helping with a skill takes a proficiency                                    |
+| `combat.no-resource`                                      | Not enough of a resource                                                    |
+| `combat.no-speed`, `combat.prone`                         | It cannot move that way, or not while prone                                 |
+| `combat.too-far`                                          | Beyond what it can jump                                                     |
+| `combat.too-large`                                        | More than one size larger                                                   |
+| `combat.covered`                                          | The target is behind a total cover                                          |
+| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | It rides, it does not, or it cannot ride this creature                      |
+| `combat.controlled`                                       | A controlled mount only dashes, disengages and dodges                       |
+| `combat.blocked`, `combat.occupied`, `combat.in-sight`    | On a [map](/fdw-dnd5/guides/space/): a wall, a creature, an enemy that sees |
+| `combat.prevented`                                        | For the effects of your game                                                |
 
 ## Attack
 
@@ -124,6 +125,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 - `knockOut`: a melee attack that would bring the target to 0 leaves it unconscious at 1 hit point, until a short rest, some healing or `firstAid`.
 - `situation`: advantage, bonuses… Its `difficulty` replaces the armor class.
 - `cover`: `'half'` adds 2 to the armor class, `'three-quarters'` adds 5, and `'total'` refuses the attack. For a dexterity saving throw, give `coverBonus('half')` to its `bonuses`.
+- `unseen`: `'target'`, `'attacker'` or both, when the light or an obstacle keeps the other from seeing them. The conditions count by themselves.
 
 `wield(combatant, ids)` takes weapons in hand. A shield takes one hand; a weapon with the `natural` property, such as a bite, takes none. Everyone may attack with `unarmed-strike`, which needs no gear.
 
@@ -222,7 +224,7 @@ Your game says who is under: `combat.change(ctx, id, (value) => ({ ...value, und
 
 ## The senses
 
-The `senses` of the [sheet](/fdw-dnd5/guides/character/#size-and-senses) act on attacks, within their range: `blindsight` sees without eyes, and `truesight` sees the invisible. `canSee(statusOf(seer), seen, distance)` answers for your game. Light, darkness and tremorsense are up to it.
+The `senses` of the [sheet](/fdw-dnd5/guides/character/#size-and-senses) act on attacks, within their range: `blindsight` sees without eyes, and `truesight` sees the invisible. `canSee(statusOf(seer), seen, distance)` answers for your game. Light, darkness and tremorsense need a [map](/fdw-dnd5/guides/space/#cover-and-sight).
 
 ## Hide, help, be ready
 
@@ -265,7 +267,7 @@ The conditions act on the tests, the speed and the actions by themselves. Three 
 
 - a blinded or deafened creature fails the checks that need the sense it lost;
 - a frightened creature is taken to see what frightens it;
-- a grapple does not end when the two move apart: call `release`.
+- a grapple does not end when the two move apart: call `release`. A [map](/fdw-dnd5/guides/space/) does it.
 
 A condition is an effect of its name, which may last until it is removed or end as any [effect](/fdw-dnd5/guides/effects/) does. `change` also takes `removeCondition`, `applyEffect`, `endEffect`, `exhaust`, `grantTemporary`, `stabilize`, `revive` and `wield`.
 
@@ -331,6 +333,20 @@ combat.pipelines.test.use({
 ```
 
 `combat.removeBySource(source)` removes it everywhere. The penalties of an armor are one of those: `combat.pipelines.test.use(gearEffect('doran', gear))`.
+
+## Your own actions
+
+```ts
+const run = await combat.action(ctx, 'Pray', async (child) => {
+  valueOf(child, await combat.spend(child, 'doran', 'action'));
+  if (!heard) child.refuse({ code: 'combat.prevented', detail: { by: 'god' } });
+  return 'blessed';
+});
+```
+
+`action` runs several things as one: a refusal undoes them all, and the turn goes on. `valueOf` gives the value of an action, or refuses with it. `movementCost` tells what a move would cost.
+
+A game with its own map sets `combat.placement`, to move those who are pushed or thrown off their mount.
 
 ## After the fight
 

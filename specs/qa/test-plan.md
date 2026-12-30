@@ -23,8 +23,14 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 ### `packages/combat`
 
-- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, chaque moment d'une définition, des sorts du SRD (Bénédiction, Bouclier, Immobilisation de personne, Invisibilité), les réactions et les ressources payées avec un jet, l'inspiration héroïque, les sauvegardes répétées, l'entrée et la sortie d'un combat, une attaque au milieu d'une autre, le journal rejoué ; chaque action du tour et chaque botte d'arme (`actions.spec.ts`), l'empoignade et ses fins, l'attaque d'opportunité et chaque cas où elle n'est pas proposée, les attaques supplémentaires, le rechargement, l'aide consommée par le bon jet, la cachette trouvée, le déplacement préparé, la cible assommée ; les créatures et leur milieu (`environment.spec.ts`) : chaque vitesse et son surcoût, le saut, la chute et le plongeon, les limites de taille, les sens, les abris, l'eau, la monture contrôlée ou non, chaque refus de monter, chaque façon de tomber de selle, le retour d'un mort.
+- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, chaque moment d'une définition, des sorts du SRD (Bénédiction, Bouclier, Immobilisation de personne, Invisibilité), les réactions et les ressources payées avec un jet, l'inspiration héroïque, les sauvegardes répétées, l'entrée et la sortie d'un combat, une attaque au milieu d'une autre, le journal rejoué ; chaque action du tour et chaque botte d'arme (`actions.spec.ts`), l'empoignade et ses fins, l'attaque d'opportunité et chaque cas où elle n'est pas proposée, les attaques supplémentaires, le rechargement, l'aide consommée par le bon jet, la cachette trouvée, le déplacement préparé, la cible assommée ; les créatures et leur milieu (`environment.spec.ts`) : chaque vitesse et son surcoût, le saut, la chute et le plongeon, les limites de taille, les sens, les abris, l'eau, la monture contrôlée ou non, chaque refus de monter, chaque façon de tomber de selle, le retour d'un mort ; ce qu'une carte apporte (`map.spec.ts`) : qui ne voit pas l'autre, qui est poussé ou désarçonné, le coût d'un déplacement, une action du jeu défaite par son refus.
 - **Vérifié au hasard** : des combats entiers, de deux à quatre créatures (`fights.spec.ts`). Après chaque action, l'état respecte les règles et une action refusée n'a rien changé ; chaque mort et chaque retour sont annoncés une fois ; une monture contrôlée précède son cavalier dans les tours ; le journal se rejoue ; l'état survit à une sauvegarde ; les mêmes dés donnent le même combat.
+
+### `packages/space`
+
+- **Vérifié** : l'espace et la place de chaque taille, les distances et les hauteurs, les passages étroits, les chemins autour des murs et à travers les créatures, chaque refus d'un déplacement et ce qu'il laisse intact, les attaques d'opportunité et ce qui arrête en route, la créature traînée et la fin d'une empoignade, être poussé, tiré, téléporté, tomber, sauter, la monture et son cavalier, chaque degré d'abri, la lumière et son arrêt par un mur, chaque sens, se cacher, chercher, aider et tirer de près, chaque zone d'effet, sa hauteur et son arrêt par un mur.
+- **Vérifié au hasard** (`fights.spec.ts`) : des combats entiers sur des cartes tirées au hasard. Après chaque action, chaque créature tient dans sa place, un cavalier est sur sa monture, une empoignade ne dépasse pas 5 pieds et une action refusée n'a rien changé ; un chemin coûte ce qu'il annonce ; le journal se rejoue ; l'état survit à une sauvegarde.
+- **Manques** : l'allonge des créatures dans la troisième dimension n'est vérifiée que sur quelques cas.
 
 ### `packages/srd`
 
@@ -33,7 +39,7 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 ### `apps/docs`
 
-- **Vérifié** : ce qu'affiche chaque exemple vivant des tutoriels (`src/examples/examples.spec.ts`), dont le lien avec `@fdw-tgk/turn`.
+- **Vérifié** : ce qu'affiche chaque exemple vivant des tutoriels (`src/examples/examples.spec.ts`), dont les liens avec `@fdw-tgk/turn` et `@fdw-tgk/grid`.
 - **Vérifié dans Chrome** : le bouton « Exécuter » de chaque exemple, en anglais et en français, donc les packages que les exemples utilisent (`npm run docs:examples`).
 - **Manques** : les autres navigateurs.
 
@@ -50,12 +56,13 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 | Package            |   Lines | Branches | Functions | Statements |
 | ------------------ | ------: | -------: | --------: | ---------: |
-| apps/docs          | 100.0 % |   78.7 % |   100.0 % |    100.0 % |
+| apps/docs          | 100.0 % |   79.2 % |   100.0 % |    100.0 % |
 | packages/character | 100.0 % |   98.1 % |   100.0 % |    100.0 % |
 | packages/combat    | 100.0 % |   99.5 % |   100.0 % |    100.0 % |
 | packages/core      | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/effects   | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/equipment | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
+| packages/space     | 100.0 % |   98.1 % |   100.0 % |     99.8 % |
 | packages/srd       | 100.0 % |        – |         – |    100.0 % |
 
 <!-- coverage:end -->
