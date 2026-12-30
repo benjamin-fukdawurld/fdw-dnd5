@@ -1,6 +1,6 @@
 # `@fdw-dnd5/space`
 
-Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7).
+Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2).
 
 La carte d'un combat : les positions, et tout ce que [`combat`](combat.md) demande sinon au jeu. Le package pose les règles de D&D sur [`@fdw-tgk/grid`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -63,3 +63,4 @@ class Space<C extends SpaceState> {
 - **Une créature qui grandit garde ses cases** : son espace s'étend d'un côté ou de l'autre, là où il y a la place. Sinon, le changement est refusé.
 - **Être derrière une créature plus grande** (halfelin), c'est l'avoir sur la ligne droite entre les deux milieux. Quatre lignes de coin à coin ne seraient presque jamais toutes coupées par une seule créature.
 - **Être dans l'ombre**, c'est n'avoir aucune case en pleine lumière.
+- **Une lumière peut avoir une `direction`** : elle éclaire alors un cône, mesuré comme celui d'une zone d'effet.

@@ -45,6 +45,10 @@ Many effects need nothing more. One that changes rolls also has a [definition](/
 | `pierces`               | The types of damage whose resistance it ignores                                                    |
 | `dragsFreely`           | Drags for free who is no larger than itself                                                        |
 | `nimble`, `hidesBehind` | On a [map](/fdw-dnd5/guides/space/): goes through the space of a larger creature, hides behind one |
+| `halvesSpeed`, `stops`  | Half of the speed once the rest is counted, or none                                                |
+| `exhaustion`            | The levels of exhaustion that nothing removes as long as it lasts                                  |
+| `wounds`                | The lost hit points that no healing gives back as long as it lasts                                 |
+| `suppresses`            | The names of the effects that do nothing as long as it lasts                                       |
 
 ## Two effects of one name
 
@@ -58,7 +62,7 @@ A definition with `bySource: true` lets each source have its own, as for a mark 
 
 `until` also takes a point of the fight, such as “until the end of its next turn”: `{ id: 'orc', round: 3, phase: 'end' }`.
 
-Outside of a fight, `elapseEffects(effects, seconds)` lets time go by, and `endEffectsOn(effects, 'long-rest')` ends what an event ends. A long rest counts as a short one too. A fight tells the bearers `attacks`, `acts` (any other action), `incapacitated`, `deals-damage` and `takes-damage` by itself.
+Outside of a fight, `elapseEffects(effects, seconds)` lets time go by, and `endEffectsOn(effects, 'long-rest')` ends what an event ends; [`Combat.happen`](/fdw-dnd5/guides/gear/#out-of-a-fight) also makes the effects act then. A long rest counts as a short one too. A fight tells the bearers `attacks`, `acts` (any other action), `incapacitated`, `deals-damage` and `takes-damage` by itself.
 
 ## Resources
 

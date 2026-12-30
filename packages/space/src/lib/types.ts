@@ -40,6 +40,8 @@ export interface Light {
   bright: number;
   /** How much farther the dim light goes, in feet. */
   dim: number;
+  /** Lights a cone this way, of these lengths, and not all around. */
+  direction?: Point;
 }
 
 /** The map of a fight. Plain data. */

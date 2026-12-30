@@ -1,6 +1,6 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md).
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif.
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -54,6 +54,9 @@ class Combat<C extends CombatState> {
   change(ctx, id, fn: (combatant) => Combatant): void;
   apply(ctx, id, effect): void;
   endOn(ctx, id, event): void;
+  happen(ctx, id, event): Promise<void>; // onEvent, puis endOn et recover
+  save(ctx, id, { ability, difficulty, against, situation });
+  outside(combatants, fn): Promise<Result<{ combatants; events; value }>>;
   use(ctx, id, resource, amount?);
   recover(ctx, id, event): void;
   react(ctx, id, source, target?): Promise<boolean>;
@@ -101,6 +104,13 @@ function swapInitiative(state, id, ally): state; // avant le premier tour
 
 (takeDamage, regainHitPoints, grantTemporary);
 (failDeathSave, passDeathSave, stabilize, isDying, revive);
+
+// Les dangers et les besoins, toujours enregistrés :
+(ignite, extinguish, stopBreathing, breatheAgain, breathRounds);
+(endDay, dailyNeed); // une fois par jour
+
+// Les poisons, dont le catalogue est donné par le jeu :
+(poisonTraits, expose, coat, shakeAwake, curePoison, harvestPoison);
 
 // Les tests et les dégâts, avant le pipeline :
 (combatTest, attackTest, initiativeTest, deathSaveTest);
@@ -169,3 +179,11 @@ function swapInitiative(state, id, ally): state; // avant le premier tour
 - **Une monture ou un cavalier dont la taille ne convient plus** se séparent.
 - **La vitesse compte l'armure et la charge** (lot 8) : 10 pieds de moins sans la force exigée, 5 pieds au plus en surcharge (`overloaded`).
 - **`changeShield` prend l'action Utiliser**, et une main libre. Changer d'armure prend des minutes : c'est hors d'un combat.
+- **Des fonctions à part, pas des méthodes**, pour les poisons et les dangers : `Combat` ne grandit pas à chaque règle. Elles passent par `action`, donc un refus les défait.
+- **Le feu et le manque d'air sont enregistrés d'office** : aucun jeu n'a à les demander, et ils n'ont pas de catalogue.
+- **Les règles des poisons sont ici, leur liste dans `srd`.** Un poison est une donnée ; `poisonTraits` en tire les définitions, pour ceux du SRD comme pour ceux d'un jeu.
+- **`outside` rejoue les mêmes actions hors d'un combat** : un état sans tour, où rien ne se paie. Une potion bue au calme n'a pas besoin d'une seconde fonction.
+- **`happen` annonce un événement par son nom** : l'aube, minuit, un repos. Les effets agissent d'abord, puis ceux que l'événement termine finissent. L'étape des repos s'en servira.
+- **La première blessure délivre le poison d'une lame**, et l'enduit part avec elle. Une munition enduite part la première, et se perd qu'elle touche ou non.
+- **`whole`** marque des dégâts qu'une sauvegarde ne réduit pas : l'huile en flammes en ajoute 5 à un feu qui, lui, peut l'être.
+- **L'épuisement de la faim et celui de la soif sont deux effets** : boire ne rend pas ce que la faim a pris.

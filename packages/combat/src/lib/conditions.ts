@@ -66,8 +66,13 @@ export function currentSpeed(
     Bearer,
   movement: Movement = 'walk',
 ): number {
-  if (hasCondition(combatant, ...MOTIONLESS)) return 0;
   const { creature, gear, effects, exhaustion, overloaded } = combatant;
+  if (
+    hasCondition(combatant, ...MOTIONLESS) ||
+    modifiersOf(effects, 'stops').some(Boolean)
+  ) {
+    return 0;
+  }
   const speed = ownSpeed(combatant, movement);
   if (speed === 0) return 0;
   const changed =
@@ -75,7 +80,11 @@ export function currentSpeed(
     sumModifiers(effects, 'speed') -
     armorBurden(creature, gear) -
     5 * exhaustion;
-  return loadedSpeed(Math.max(0, changed), overloaded ? 'overloaded' : 'free');
+  const slowed = modifiersOf(effects, 'halvesSpeed').some(Boolean) ? 2 : 1;
+  return loadedSpeed(
+    Math.floor(Math.max(0, changed) / slowed),
+    overloaded ? 'overloaded' : 'free',
+  );
 }
 
 /**
@@ -192,14 +201,21 @@ function isAlone(id: string): boolean {
   return (CONDITIONS as readonly string[]).includes(id);
 }
 
-/** Adds levels of exhaustion, or removes some; the sixth one kills. */
+/**
+ * Adds levels of exhaustion, or removes some, but not those that an effect
+ * keeps; the sixth one kills.
+ */
 export function exhaust(combatant: Combatant, levels = 1): Combatant {
   if (!Number.isInteger(levels)) {
     throw new Error(`Invalid levels of exhaustion: ${levels}`);
   }
+  const kept = Math.min(
+    combatant.exhaustion,
+    sumModifiers(combatant.effects, 'exhaustion'),
+  );
   const exhaustion = Math.min(
     MAX_EXHAUSTION,
-    Math.max(0, combatant.exhaustion + levels),
+    Math.max(0, kept, combatant.exhaustion + levels),
   );
   if (exhaustion < MAX_EXHAUSTION) return { ...combatant, exhaustion };
   return {

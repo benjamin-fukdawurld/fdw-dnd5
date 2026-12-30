@@ -9,6 +9,7 @@ import hero from './hero.js';
 import initiative from './initiative.js';
 import market from './market.js';
 import ride from './ride.js';
+import sewers from './sewers.js';
 import skirmish from './skirmish.js';
 
 /** What the live examples of the tutorials print. */
@@ -164,6 +165,21 @@ describe('the live examples', () => {
       'Arrows: 20, then 16',
       'Arrow: 8 hours of work',
       '9 GP, 95.98 lb: free',
+    ]);
+  });
+
+  it('sewers: burns, poisons, then falls ill', async () => {
+    expect(await output(sewers)).toEqual([
+      'thug: 11 HP, burning',
+      'thug: 9 HP, prone',
+      'mira: 16 HP, sewer-plague',
+      'Day 1: exhaustion 0',
+      'Day 2: exhaustion 1',
+      'Day 3: exhaustion 2',
+      'Day 4: exhaustion 3',
+      'Day 5: exhaustion 2',
+      'mira: 16 HP, sewer-plague',
+      '20 feet, then 25',
     ]);
   });
 

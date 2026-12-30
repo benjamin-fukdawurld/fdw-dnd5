@@ -1,10 +1,10 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques.
 
-Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`).
+Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`, `gear`, `contagions`).
 
-**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, ce que fait le matériel et les poisons (lot 8, étape 2), les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), les sorts des lignages et d'Initié à la magie (lot 9), Rappel de sort (lot 10), la transe de l'elfe et l'inspiration de l'humain (lot 8).
+**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), les sorts des lignages et d'Initié à la magie (lot 9), Rappel de sort (lot 10), la transe de l'elfe et l'inspiration de l'humain (lot 8, étape 3).
 
 ## L'API
 
@@ -44,6 +44,19 @@ const TRAITS: Traits; // pour combatantOf et new Combat
 (breathe, spreadWings, senseStone, growLarge, cloudsJaunt);
 (adrenalineRush, blinkSteps, mergeWithShadows); // (combat, ctx, id)
 
+// @fdw-dnd5/srd/gear
+const GEAR: Traits;
+(LIGHTS, TORCH, HEALERS_KIT, healersKits);
+(drinkPotion, drinkAntitoxin, useHealersKit, throwFlask, throwNet);
+(bind, escapeBond, springTrap, crossSpill); // (combat, ctx, id, …)
+
+// @fdw-dnd5/srd/poisons
+(POISONS, POISON_NAMES); // les 14 du SRD et le poison simple
+
+// @fdw-dnd5/srd/contagions
+const CONTAGIONS: Traits; // 3 maladies, et CONTAGION_NAMES
+(contract, infect, recuperate, applyOintment, cureContagion);
+
 // @fdw-dnd5/srd
 const ATTRIBUTION: string;
 ```
@@ -60,7 +73,7 @@ const ATTRIBUTION: string;
 - **`catalog` réunit ce qui fait un personnage**, dans sa propre entrée : qui ne veut que les armes ne charge pas le reste.
 - **Une option qui est aussi un trait porte son nom** (`drow`, `clouds-jaunt`) : la fiche la retrouve dans `features`.
 - **Les classes n'ont que leurs bases** : le dé de vie, les maîtrises, les dons et le style de combat. Le lot 11 ajoute leurs capacités au même endroit.
-- **`traits` est la seule entrée qui a du code**, et la seule qui dépend de `combat`. Les autres restent des données : qui ne veut que les armes ne charge pas le combat.
+- **`traits`, `gear` et `contagions` sont les seules entrées qui ont du code** et chargent `combat`. Les autres restent des données : qui ne veut que les armes ne charge pas le combat.
 - **Trois façons d'agir.** Ce qui aide toujours agit tout seul. Ce qui se dépense au moment d'un jet se demande à `decide`. Ce que le joueur fait à son tour est une fonction.
 - **Une utilisation gratuite est un `choice` à une seule option**, la créature concernée ; `null` décline. Une réaction est une `reaction`. Aucune nouvelle sorte de question.
 - **Rien n'est demandé pour rien** : ni sans utilisation, ni quand la réponse ne changerait pas le résultat. La Faveur du destin ne se propose que si 2d4 peuvent suffire, et dans le seul sens utile.
@@ -72,3 +85,9 @@ const ATTRIBUTION: string;
 - **Une monture n'est pas un objet** : on la paie avec `pay`, mais on ne la met pas dans un sac.
 - **L'équipement de départ est un choix comme un autre** de l'historique et de la classe (`equipment`), avec ses propres choix quand le SRD laisse la variante ouverte.
 - **Le texte de référence est le PDF officiel du SRD 5.2.1.** Il corrige la copie locale : les jeux se testent avec la sagesse, l'herboriste fabrique aussi la bougie et la trousse de soins.
+- **Le matériel ne touche pas à l'inventaire** : `combat` ne le connaît pas. Le jeu retire l'objet une fois l'action réussie.
+- **Ce qui est au sol n'a pas de place** : le jeu, qui sait où sont les chausse-trapes, appelle `crossSpill` quand une créature y entre. Les zones qui durent sur la carte viennent au lot 9.
+- **Couper une corde ou un filet revient au jeu**, qui met fin à l'effet : attaquer un objet est au lot 14.
+- **Une distance inconnue vaut 5 pieds**, pas 0 : sinon, toute créature serait à portée d'une vision aveugle de 0 pied.
+- **Une journée de maladie se compte à l'aube** (`happen`), et non en secondes : le jeu n'a pas d'horloge avant le lot 14.
+- **Les malédictions et la possession démoniaque ne sont pas ici** : elles dépendent d'objets magiques et de sorts (lots 10 et 13).

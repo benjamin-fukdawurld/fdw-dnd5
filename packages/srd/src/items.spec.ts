@@ -13,6 +13,7 @@ import {
 import { ARMORS, SHIELDS } from './armors.js';
 import { ITEMS, ITEM_NAMES, type ItemId } from './items.js';
 import { LAND_VEHICLES, MOUNTS, MOUNT_NAMES, SHIPS } from './mounts.js';
+import { POISONS } from './poisons.js';
 import { TOOLS, TOOL_USE_NAMES } from './tools.js';
 import { WEAPONS } from './weapons.js';
 
@@ -21,14 +22,17 @@ const idsOf = (category: string) =>
   all.filter(([, item]) => item.category === category).map(([id]) => id);
 
 describe('the items', () => {
-  it('have all of the weapons, the armors and the tools', () => {
+  it('have all of the weapons, the armors, the tools and the poisons', () => {
+    expect(Object.keys(ITEMS)).toEqual(
+      expect.arrayContaining(Object.keys(POISONS)),
+    );
     expect(idsOf('weapon')).toEqual(Object.keys(WEAPONS));
     expect(idsOf('armor')).toEqual(Object.keys(ARMORS));
     expect(idsOf('shield')).toEqual(Object.keys(SHIELDS));
     expect(idsOf('tool')).toEqual(Object.keys(TOOLS));
     expect(
       ['ammunition', 'focus', 'pack', 'gear'].map((id) => idsOf(id).length),
-    ).toEqual([5, 11, 7, 76]);
+    ).toEqual([5, 11, 7, 90]);
   });
 
   it.each(all)('%s is coherent', (id, item) => {

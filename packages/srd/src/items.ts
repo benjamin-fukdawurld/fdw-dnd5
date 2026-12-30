@@ -1,6 +1,7 @@
 import type { Item, ItemCategory } from '@fdw-dnd5/equipment';
 import { ARMOR_NAMES } from './armors.js';
 import type { Name } from './lib/types.js';
+import { POISONS, POISON_NAMES, type PoisonId } from './poisons.js';
 import { TOOL_NAMES } from './tools.js';
 import { WEAPON_NAMES } from './weapons.js';
 
@@ -27,7 +28,13 @@ const focus = of('focus');
 const pack = of('pack');
 const gear = of('gear');
 
+/** The poisons, by the dose; the basic one has its own line below. */
+const POISON_KINDS = Object.fromEntries(
+  Object.values(POISONS).map(({ id, cost }) => [id, gear(cost, 0)]),
+) as Record<PoisonId, Kind>;
+
 const KINDS = {
+  ...POISON_KINDS,
   club: weapon(SP, 2, {
     crafting: { tools: ['carpenters-tools', 'woodcarvers-tools'] },
   }),
@@ -447,6 +454,7 @@ export const ITEMS = Object.fromEntries(
 ) as Readonly<Record<ItemId, Item>>;
 
 export const ITEM_NAMES: Readonly<Record<ItemId, Name>> = {
+  ...POISON_NAMES,
   ...WEAPON_NAMES,
   ...ARMOR_NAMES,
   ...TOOL_NAMES,
@@ -499,7 +507,6 @@ export const ITEM_NAMES: Readonly<Record<ItemId, Name>> = {
   'alchemists-fire': { en: "Alchemist's Fire", fr: 'Feu grégeois' },
   antitoxin: { en: 'Antitoxin', fr: 'Antitoxine' },
   'ball-bearings': { en: 'Ball Bearings', fr: "Billes d'acier" },
-  'basic-poison': { en: 'Basic Poison', fr: 'Poison simple' },
   bedroll: { en: 'Bedroll', fr: 'Sac de couchage' },
   bell: { en: 'Bell', fr: 'Cloche' },
   blanket: { en: 'Blanket', fr: 'Couverture' },

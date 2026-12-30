@@ -105,6 +105,8 @@ Un ennemi frappe avec la première arme qui atteint sa cible, sinon à mains nue
 
 **Les abris.** Des lignes vont d'un coin de l'attaquant aux quatre coins d'une case de la cible ; l'attaquant a le meilleur coin. Les murs donnent un demi-abri quand ils coupent une ou deux lignes, trois quarts pour trois, total pour toutes. Un muret ou une créature sur le passage donne le sien.
 
+**La lumière.** Elle va tout autour, ou en cône avec une `direction`, comme une lanterne sourde. Le [guide du matériel](/fdw-dnd5/fr/guides/gear/#les-lumières) a celles du SRD.
+
 **La vue.** La vision dans le noir rend l'obscurité faible, et la lumière faible vive, dans sa portée. La vision aveugle et la vision véritable se passent de lumière. Un halfelin peut aussi se cacher quand une créature plus grande est sur la ligne droite entre lui et qui le regarde. Dans le noir, attaquer qui l'on ne voit pas donne un désavantage, et attaquer sans être vu, un avantage.
 
 ## Les zones d'effet

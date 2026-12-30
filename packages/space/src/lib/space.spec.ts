@@ -1017,6 +1017,32 @@ describe('light and sight', () => {
     expect(lightAt(low, { x: 5, y: 0 })).toBe('bright');
   });
 
+  it('goes one way from a bullseye lantern', async () => {
+    const lantern = (direction: { x: number; y: number }) => ({
+      ambient: 'dark' as const,
+      lights: { lantern: { at: 'A', bright: 10, dim: 10, direction } },
+    });
+    const { state } = await fight(
+      '......\n......\n.A....\n......',
+      {},
+      lantern({ x: 2, y: 0 }),
+    );
+    const row = (y: number) =>
+      [0, 1, 2, 3, 4, 5].map((x) => lightAt(state, { x, y }));
+    expect(row(2)).toEqual([
+      'dark',
+      'bright',
+      'bright',
+      'bright',
+      'dim',
+      'dim',
+    ]);
+    expect(row(1)).toEqual(['dark', 'dark', 'dark', 'bright', 'dim', 'dim']);
+    expect(row(0)).toEqual(['dark', 'dark', 'dark', 'dark', 'dark', 'dim']);
+    const nowhere = await fight('A.', {}, lantern({ x: 0, y: 0 }));
+    expect(() => lightAt(nowhere.state, { x: 1, y: 0 })).toThrow('direction');
+  });
+
   it('is seen according to the light and the senses', async () => {
     const view = async (
       drawing: string,

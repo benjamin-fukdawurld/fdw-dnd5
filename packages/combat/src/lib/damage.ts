@@ -110,19 +110,23 @@ export function resolveDamage({
   resistsAll,
   pierced,
 }: Readonly<Damage>): DamageResult {
-  const rolled = new Map<DamageType, number>();
-  for (const { dice, type, bonuses, rolls } of parts) {
+  const rolled = new Map<DamageType, { shared: number; whole: number }>();
+  for (const { dice, type, bonuses, rolls, whole } of parts) {
     if (rolls.length === 0 && dice.count > 0)
       throw new Error('The damage has not been rolled');
     const amount =
       countDice(rolls, minimum) + dice.modifier + sumBonuses(bonuses);
-    rolled.set(type, (rolled.get(type) ?? 0) + amount);
+    const sums = rolled.get(type) ?? { shared: 0, whole: 0 };
+    sums[whole ? 'whole' : 'shared'] += amount;
+    rolled.set(type, sums);
   }
 
   let reduction = Math.max(0, sumBonuses(reductions));
-  const types = [...rolled].map(([type, amount]) => {
-    const total = Math.max(0, amount);
-    let taken = halved.reduce((left) => Math.floor(left / 2), total);
+  const types = [...rolled].map(([type, { shared, whole }]) => {
+    const total = Math.max(0, shared) + whole;
+    let taken =
+      halved.reduce((left) => Math.floor(left / 2), Math.max(0, shared)) +
+      whole;
     const spared = Math.min(reduction, taken);
     reduction -= spared;
     taken -= spared;

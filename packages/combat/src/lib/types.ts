@@ -199,6 +199,8 @@ export interface DamagePart {
   attempts?: number;
   /** The effect that added it. */
   source?: string;
+  /** Not halved by what halves the rest, as a save: it comes from elsewhere. */
+  whole?: boolean;
 }
 
 /** The hit that damage comes from. */
@@ -281,6 +283,15 @@ export interface BlastRequest {
   /** Whether a success still takes half of it; it does by default. */
   half?: boolean;
   parts: Omit<DamageRequest['parts'][number], 'rolls'>[];
+}
+
+/** A saving throw that a creature makes in a fight. */
+export interface SaveRequest {
+  ability: Ability;
+  difficulty: number;
+  /** The conditions that a success avoids or ends. */
+  against?: readonly Condition[];
+  situation?: Omit<Situation, 'difficulty'>;
 }
 
 /** What a blast did to one creature. */
@@ -501,5 +512,11 @@ export type CombatRefusal =
   | { code: 'combat.occupied'; detail: { by: string } }
   /** On a map: no hiding in front of an enemy. */
   | { code: 'combat.in-sight'; detail: { by: string } }
+  /** Not grappled, incapacitated nor restrained: nobody ties it up. */
+  | { code: 'combat.not-held'; detail: { id: string } }
+  /** It sees too little of its target. */
+  | { code: 'combat.unseen'; detail: { id: string } }
+  /** It would do nothing to this creature. */
+  | { code: 'combat.no-effect'; detail: { id: string } }
   /** For the effects of the game. */
   | { code: 'combat.prevented'; detail: { by: string } };

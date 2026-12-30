@@ -38,6 +38,7 @@ export type EndingEvent =
   | 'incapacitated'
   | 'short-rest'
   | 'long-rest'
+  | 'dawn'
   | (string & {});
 
 /** A saving throw made again each turn, which ends the effect. */
@@ -71,10 +72,21 @@ export interface Modifiers {
   dragsFreely?: boolean;
   /** The damage it deals ignores the resistance to these types. */
   pierces?: DamageType[];
+  /** Goes half as fast, once the rest is counted. */
+  halvesSpeed?: boolean;
+  /** Its speed is 0, whatever else is there. */
+  stops?: boolean;
+  /** The levels of exhaustion that nothing removes as long as it lasts. */
+  exhaustion?: number;
+  /** The lost hit points that nothing gives back as long as it lasts. */
+  wounds?: number;
+  /** The names of the effects that do nothing as long as it lasts. */
+  suppresses?: string[];
 }
 
 /** Those that add up. */
-export type NumericModifier = 'armorClass' | 'armored' | 'speed';
+export type NumericModifier =
+  'armorClass' | 'armored' | 'exhaustion' | 'speed' | 'wounds';
 
 type Scalar = string | number | boolean | null;
 

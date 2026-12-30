@@ -4,7 +4,7 @@ Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lo
 
 Les armes et les armures : la classe d'armure, le jet d'attaque et les dégâts à lancer, d'après une créature de [`character`](character.md).
 
-**Hors périmètre** : lancer et appliquer les dégâts, la portée, les munitions, les mains occupées (`combat`) ; ce que fait un objet quand on l'utilise (lot 8, étape 2) ; les objets magiques (lot 13) ; un catalogue ([`srd`](srd.md)).
+**Hors périmètre** : lancer et appliquer les dégâts, la portée, les munitions, les mains occupées (`combat`) ; ce que fait un objet quand on l'utilise ([`srd`](srd.md), `gear`) ; les objets magiques (lot 13) ; un catalogue ([`srd`](srd.md)).
 
 ## L'API
 

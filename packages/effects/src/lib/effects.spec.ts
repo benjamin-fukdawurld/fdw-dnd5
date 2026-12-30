@@ -17,6 +17,7 @@ import {
   lasting,
   modifiersOf,
   removeEffect,
+  activeEffects,
   sumModifiers,
   toTime,
   toTurns,
@@ -279,5 +280,53 @@ describe('effectMiddleware', () => {
     expect((await run(marks, true).result).value.seen).toEqual(['ana', 'bo']);
     expect((await run([marks[2]], true).result).value.seen).toEqual([]);
     expect(pipeline.removeBySource(effectSource('mark'))).toBe(1);
+  });
+});
+
+describe('a suppressed effect', () => {
+  const rot = from('rot', 'water', {
+    conditions: ['blinded'],
+    modifiers: { speed: -5 },
+  });
+  const balm = from('balm', 'herbs', { modifiers: { suppresses: ['rot'] } });
+
+  it('stays, but does nothing', () => {
+    const effects = [rot, balm];
+    expect(names(activeEffects(effects))).toEqual(['balm/herbs']);
+    expect(names(applyingEffects(effects))).toEqual(['balm/herbs']);
+    expect(conditionsOf({ effects })).toEqual([]);
+    expect(hasCondition({ effects }, 'blinded')).toBe(false);
+    expect(sumModifiers(effects, 'speed')).toBe(0);
+  });
+
+  it('comes back once what suppresses it is over', () => {
+    const effects = removeEffect([rot, balm], 'balm');
+    expect(activeEffects(effects)).toBe(effects);
+    expect(hasCondition({ effects }, 'blinded')).toBe(true);
+    expect(sumModifiers(effects, 'speed')).toBe(-5);
+  });
+
+  it('does not act in a pipeline either', async () => {
+    const pipeline = new Pipeline<{ effects: ActiveEffect[]; seen: number }>();
+    pipeline.use(
+      effectMiddleware<{ effects: ActiveEffect[]; seen: number }>(
+        { id: 'rot' },
+        {
+          order: defineOrders(['step']).step,
+          read: ({ effects }) => effects,
+          apply: (ctx) => {
+            ctx.update((draft) => {
+              draft.seen += 1;
+            });
+          },
+        },
+      ),
+    );
+    const seen = async (effects: ActiveEffect[]) => {
+      const run = await pipeline.run({ effects, seen: 0 });
+      return run.value.seen;
+    };
+    expect(await seen([rot])).toBe(1);
+    expect(await seen([rot, balm])).toBe(0);
   });
 });

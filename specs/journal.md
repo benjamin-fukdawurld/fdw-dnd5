@@ -4,6 +4,13 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 8, étape 2 : le matériel et la santé**, selon les designs de [`combat`](design/combat.md) et de [`srd`](design/srd.md). Restent les repos, l'étape 3.
+  - `srd` gagne `gear` : les potions, l'antitoxine, la trousse de soins, les fioles et le filet lancés, les liens, le piège de chasse, les chausse-trapes, les billes et l'huile au sol, les lumières et la torche comme arme.
+  - `srd` gagne `poisons` (les 14 du SRD et le poison simple, aussi en vente dans `items`) et `contagions` (les trois maladies magiques).
+  - `combat` gagne les règles des poisons, dont l'enduit d'une arme et la récolte, la brûlure, le manque d'air, la faim et la soif. `outside` joue une action hors d'un combat, `happen` annonce l'aube ou un repos, `save` demande une sauvegarde.
+  - `effects` sait suspendre un effet, arrêter ou réduire de moitié une vitesse, et retenir un épuisement ou des blessures. `character` a le type d'une créature, `space` la lumière en cône.
+  - Les règles ont été relues dans le PDF officiel du SRD.
+  - Un guide, un tutoriel, « Le feu et la fange », avec un exemple vivant, testé. Des combats tirés au hasard utilisent tout le matériel, les poisons et les maladies.
 - **Lot 8, étape 1 : l'inventaire**, selon le [design](design/equipment.md) d'`equipment`. Ce que font les objets et les repos sont les étapes 2 et 3.
   - `equipment` gagne les pièces, les objets, les contenants, le poids et la charge, l'achat, la vente, la fabrication et les munitions retrouvées après un combat.
   - `srd` gagne `items`, tout ce qui s'achète et se porte, et `mounts`, les montures et les véhicules. Les outils ont la difficulté de leurs usages.

@@ -62,66 +62,70 @@ The start of a turn gives back the actions, the reaction and the movement, then 
 
 They all take the context of a middleware on the state.
 
-| Method                                                                      | Effect                                                           |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `attack(ctx, request)`                                                      | Checks, rolls, then applies the damage                           |
-| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Uses movement: see [below](#move)                                |
-| `standUp(ctx, id)`                                                          | Costs half of the speed                                          |
-| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | See [below](#jump-and-fall)                                      |
-| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | See [below](#ride)                                               |
-| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | What happens to a creature against its will, and to who rides it |
-| `dash(ctx, id)`, `dodge(ctx, id)`                                           | The actions of the same name                                     |
-| `disengage(ctx, id)`                                                        | Provokes no opportunity attack this turn                         |
-| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Hides, or finds who is hidden                                    |
-| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | The check of the action; your game decides what follows          |
-| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Gives advantage; stabilizes, or wakes up who was knocked out     |
-| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Waits for something, then acts                                   |
-| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Handles an object: once for free, then with the action           |
-| `changeShield(ctx, id, shield)`                                             | Puts on a shield, or puts down its own with `null`               |
-| `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                  |
-| `leaveReach(ctx, id, threats)`                                              | Offers the opportunity attacks                                   |
-| `spend(ctx, id, cost)`                                                      | Uses an action for what your game does itself                    |
-| `spendAttack(ctx, id)`                                                      | Uses one of the attacks of the Attack action                     |
-| `test(ctx, test)`                                                           | A saving throw or a check, made with `combatTest`                |
-| `damage(ctx, request)`, `heal(ctx, request)`                                | Rolls, then applies                                              |
-| `blast(ctx, { attacker, targets, save, parts })`                            | Rolls the damage once, with a saving throw for each target       |
-| `resize(ctx, id, effect)`                                                   | Puts an effect that changes the size, if the map has the room    |
-| `change(ctx, id, fn)`                                                       | Applies one of the functions below to a combatant                |
-| `apply(ctx, id, effect)`                                                    | Puts an effect on a combatant                                    |
-| `endOn(ctx, id, event)`                                                     | Ends the effects that an event ends                              |
-| `use(ctx, id, resource, amount)`                                            | Uses up a resource                                               |
-| `recover(ctx, id, event)`                                                   | Gives back the resources that an event does                      |
-| `react(ctx, id, source, target)`                                            | Offers a reaction, against `target` or not; whether it was used  |
+| Method                                                                      | Effect                                                                        |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `attack(ctx, request)`                                                      | Checks, rolls, then applies the damage                                        |
+| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Uses movement: see [below](#move)                                             |
+| `standUp(ctx, id)`                                                          | Costs half of the speed                                                       |
+| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | See [below](#jump-and-fall)                                                   |
+| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | See [below](#ride)                                                            |
+| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | What happens to a creature against its will, and to who rides it              |
+| `dash(ctx, id)`, `dodge(ctx, id)`                                           | The actions of the same name                                                  |
+| `disengage(ctx, id)`                                                        | Provokes no opportunity attack this turn                                      |
+| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Hides, or finds who is hidden                                                 |
+| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | The check of the action; your game decides what follows                       |
+| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Gives advantage; stabilizes, or wakes up who was knocked out                  |
+| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Waits for something, then acts                                                |
+| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Handles an object: once for free, then with the action                        |
+| `changeShield(ctx, id, shield)`                                             | Puts on a shield, or puts down its own with `null`                            |
+| `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                               |
+| `leaveReach(ctx, id, threats)`                                              | Offers the opportunity attacks                                                |
+| `spend(ctx, id, cost)`                                                      | Uses an action for what your game does itself                                 |
+| `spendAttack(ctx, id)`                                                      | Uses one of the attacks of the Attack action                                  |
+| `test(ctx, test)`                                                           | A saving throw or a check, made with `combatTest`                             |
+| `save(ctx, id, { ability, difficulty })`                                    | A saving throw                                                                |
+| `damage(ctx, request)`, `heal(ctx, request)`                                | Rolls, then applies                                                           |
+| `blast(ctx, { attacker, targets, save, parts })`                            | Rolls the damage once, with a saving throw for each target                    |
+| `resize(ctx, id, effect)`                                                   | Puts an effect that changes the size, if the map has the room                 |
+| `change(ctx, id, fn)`                                                       | Applies one of the functions below to a combatant                             |
+| `apply(ctx, id, effect)`                                                    | Puts an effect on a combatant                                                 |
+| `endOn(ctx, id, event)`                                                     | Ends the effects that an event ends                                           |
+| `happen(ctx, id, event)`                                                    | Tells of an event, as a rest: the effects act or end, the resources come back |
+| `use(ctx, id, resource, amount)`                                            | Uses up a resource                                                            |
+| `recover(ctx, id, event)`                                                   | Gives back the resources that an event does                                   |
+| `react(ctx, id, source, target)`                                            | Offers a reaction, against `target` or not; whether it was used               |
 
 Most of them take a `cost`, for a feature that makes the action a bonus action, and those that roll take a `situation`.
 
 A refused action changes nothing and costs nothing, and the turn goes on. The reason has a `code`:
 
-| Code                                                      | Reason                                                                      |
-| --------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `combat.not-its-turn`                                     | Only a reaction can be used in the turn of another                          |
-| `combat.spent`, `combat.no-movement`                      | Nothing left this turn                                                      |
-| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | The state of the creature, or of its target                                 |
-| `combat.out-of-range`                                     | Beyond the reach or the long range                                          |
-| `combat.not-wielded`, `combat.no-free-hand`               | The weapon is not in hand, or needs the other one                           |
-| `combat.no-ammunition`                                    | Nothing left to shoot                                                       |
-| `combat.shield`                                           | Already has a shield, or none to put down                                   |
-| `combat.loading`                                          | The weapon was already fired with this action                               |
-| `combat.no-extra`                                         | Nothing allows this extra attack, or no longer                              |
-| `combat.no-follow-up`                                     | Only after the Attack action, in the same turn                              |
-| `combat.not-melee`                                        | Only a melee attack knocks out                                              |
-| `combat.not-grappled`                                     | There is no grapple to escape, or to drag with                              |
-| `combat.untrained`                                        | Helping with a skill takes a proficiency                                    |
-| `combat.no-resource`                                      | Not enough of a resource                                                    |
-| `combat.no-speed`, `combat.prone`                         | It cannot move that way, or not while prone                                 |
-| `combat.too-far`                                          | Beyond what it can jump                                                     |
-| `combat.too-large`                                        | More than one size larger                                                   |
-| `combat.covered`                                          | The target is behind a total cover                                          |
-| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | It rides, it does not, or it cannot ride this creature                      |
-| `combat.controlled`                                       | A controlled mount only dashes, disengages and dodges                       |
-| `combat.blocked`, `combat.occupied`, `combat.in-sight`    | On a [map](/fdw-dnd5/guides/space/): a wall, a creature, an enemy that sees |
-| `combat.no-room`, `combat.lit`                            | No room to grow; the creature is in bright light                            |
-| `combat.prevented`                                        | For the effects of your game                                                |
+| Code                                                      | Reason                                                                                   |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `combat.not-its-turn`                                     | Only a reaction can be used in the turn of another                                       |
+| `combat.spent`, `combat.no-movement`                      | Nothing left this turn                                                                   |
+| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | The state of the creature, or of its target                                              |
+| `combat.out-of-range`                                     | Beyond the reach or the long range                                                       |
+| `combat.not-wielded`, `combat.no-free-hand`               | The weapon is not in hand, or needs the other one                                        |
+| `combat.no-ammunition`                                    | Nothing left to shoot                                                                    |
+| `combat.shield`                                           | Already has a shield, or none to put down                                                |
+| `combat.loading`                                          | The weapon was already fired with this action                                            |
+| `combat.no-extra`                                         | Nothing allows this extra attack, or no longer                                           |
+| `combat.no-follow-up`                                     | Only after the Attack action, in the same turn                                           |
+| `combat.not-melee`                                        | Only a melee attack knocks out                                                           |
+| `combat.not-grappled`                                     | There is no grapple to escape, or to drag with                                           |
+| `combat.untrained`                                        | Helping with a skill takes a proficiency                                                 |
+| `combat.no-resource`                                      | Not enough of a resource                                                                 |
+| `combat.no-speed`, `combat.prone`                         | It cannot move that way, or not while prone                                              |
+| `combat.too-far`                                          | Beyond what it can jump                                                                  |
+| `combat.too-large`                                        | More than one size larger                                                                |
+| `combat.covered`                                          | The target is behind a total cover                                                       |
+| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | It rides, it does not, or it cannot ride this creature                                   |
+| `combat.controlled`                                       | A controlled mount only dashes, disengages and dodges                                    |
+| `combat.blocked`, `combat.occupied`, `combat.in-sight`    | On a [map](/fdw-dnd5/guides/space/): a wall, a creature, an enemy that sees              |
+| `combat.no-room`, `combat.lit`                            | No room to grow; the creature is in bright light                                         |
+| `combat.not-held`, `combat.unseen`                        | Tied up only when grappled, incapacitated or restrained; the thrower must see its target |
+| `combat.no-effect`                                        | It would do nothing to this creature                                                     |
+| `combat.prevented`                                        | For the effects of your game                                                             |
 
 ## Attack
 
@@ -306,18 +310,19 @@ const uncannyDodge: EffectDefinition = {
 combat.register(uncannyDodge);
 ```
 
-| Moment                     | When                                               | On          |
-| -------------------------- | -------------------------------------------------- | ----------- |
-| `onTest`                   | The bearer rolls a d20 test, before the roll       | The test    |
-| `onTargeted`               | An attack is rolled against the bearer             | The test    |
-| `onWitnessed`              | Someone rolled a d20 test, before it is applied    | The test    |
-| `onDamageDealt`            | The bearer deals damage, before the roll           | The damage  |
-| `onDamageTaken`            | The bearer takes damage, before it is resolved     | The damage  |
-| `onHurt`                   | The bearer has lost hit points                     | The state   |
-| `onHealed`                 | The bearer is healed, before the roll              | The healing |
-| `onAttack`                 | The bearer attacks, before the roll                | The state   |
-| `onAttacked`               | The bearer is attacked: rolled, not yet the damage | The state   |
-| `onTurnStart`, `onTurnEnd` | The turn of the bearer                             | The state   |
+| Moment                     | When                                                  | On          |
+| -------------------------- | ----------------------------------------------------- | ----------- |
+| `onTest`                   | The bearer rolls a d20 test, before the roll          | The test    |
+| `onTargeted`               | An attack is rolled against the bearer                | The test    |
+| `onWitnessed`              | Someone rolled a d20 test, before it is applied       | The test    |
+| `onDamageDealt`            | The bearer deals damage, before the roll              | The damage  |
+| `onDamageTaken`            | The bearer takes damage, before it is resolved        | The damage  |
+| `onHurt`                   | The bearer has lost hit points                        | The state   |
+| `onHealed`                 | The bearer is healed, before the roll                 | The healing |
+| `onAttack`                 | The bearer attacks, before the roll                   | The state   |
+| `onAttacked`               | The bearer is attacked: rolled, not yet the damage    | The state   |
+| `onTurnStart`, `onTurnEnd` | The turn of the bearer                                | The state   |
+| `onEvent`                  | `combat.happen` tells the bearer of an event, by name | The state   |
 
 `order` moves a moment elsewhere in its pipeline.
 
@@ -371,3 +376,5 @@ A game with its own map sets `combat.placement`, to move those who are pushed or
 ## After the fight
 
 `afterFight(state)` gives the combatants back, for the rest of the adventure: what their effects have left is in seconds again, and the budget of a turn is forgotten.
+
+Then `combat.outside(combatants, fn)` runs the same methods without turns nor costs: see [out of a fight](/fdw-dnd5/guides/gear/#out-of-a-fight). The fire, the lack of air, hunger and thirst are in the [same guide](/fdw-dnd5/guides/gear/#the-hazards).

@@ -62,66 +62,70 @@ Le début du tour rend les actions, la réaction et le déplacement, puis lance 
 
 Toutes prennent le contexte d'un middleware posé sur l'état.
 
-| Méthode                                                                     | Effet                                                                    |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `attack(ctx, request)`                                                      | Vérifie, lance, puis applique les dégâts                                 |
-| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Utilise du déplacement : voir [plus bas](#se-déplacer)                   |
-| `standUp(ctx, id)`                                                          | Se relever, pour la moitié de la vitesse                                 |
-| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | Voir [plus bas](#sauter-et-tomber)                                       |
-| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | Voir [plus bas](#chevaucher)                                             |
-| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | Ce qu'une créature subit malgré elle, et son cavalier avec elle          |
-| `dash(ctx, id)`, `dodge(ctx, id)`                                           | Les actions Foncer et Esquiver                                           |
-| `disengage(ctx, id)`                                                        | Se désengager : aucune attaque d'opportunité pour ce tour                |
-| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Se cacher, ou trouver qui est caché                                      |
-| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | Étudier, influencer : le test de l'action ; la suite revient à votre jeu |
-| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé        |
-| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Se tenir prêt, puis agir                                                 |
-| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Manipule un objet : une fois gratuitement, puis avec l'action            |
-| `changeShield(ctx, id, shield)`                                             | Met un bouclier, ou pose le sien avec `null`                             |
-| `grapple`, `shove`, `escape`, `release`                                     | Voir [plus bas](#empoigner-et-bousculer)                                 |
-| `leaveReach(ctx, id, threats)`                                              | Propose les attaques d'opportunité                                       |
-| `spend(ctx, id, cost)`                                                      | Utilise une action pour ce que votre jeu fait lui-même                   |
-| `spendAttack(ctx, id)`                                                      | Utilise une des attaques de l'action Attaquer                            |
-| `test(ctx, test)`                                                           | Une sauvegarde ou un test, préparé avec `combatTest`                     |
-| `damage(ctx, request)`, `heal(ctx, request)`                                | Lance, puis applique                                                     |
-| `blast(ctx, { attacker, targets, save, parts })`                            | Lance les dégâts une fois, avec une sauvegarde pour chaque cible         |
-| `resize(ctx, id, effect)`                                                   | Pose un effet qui change la taille, si la carte a la place               |
-| `change(ctx, id, fn)`                                                       | Applique à un combattant une des fonctions vues plus bas                 |
-| `apply(ctx, id, effect)`                                                    | Pose un effet sur un combattant                                          |
-| `endOn(ctx, id, event)`                                                     | Met fin aux effets qu'un événement termine                               |
-| `use(ctx, id, resource, amount)`                                            | Dépense une ressource                                                    |
-| `recover(ctx, id, event)`                                                   | Rend les ressources qu'un événement rend                                 |
-| `react(ctx, id, source, target)`                                            | Propose une réaction ; dit si elle a servi                               |
+| Méthode                                                                     | Effet                                                                                              |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `attack(ctx, request)`                                                      | Vérifie, lance, puis applique les dégâts                                                           |
+| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Utilise du déplacement : voir [plus bas](#se-déplacer)                                             |
+| `standUp(ctx, id)`                                                          | Se relever, pour la moitié de la vitesse                                                           |
+| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | Voir [plus bas](#sauter-et-tomber)                                                                 |
+| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | Voir [plus bas](#chevaucher)                                                                       |
+| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | Ce qu'une créature subit malgré elle, et son cavalier avec elle                                    |
+| `dash(ctx, id)`, `dodge(ctx, id)`                                           | Les actions Foncer et Esquiver                                                                     |
+| `disengage(ctx, id)`                                                        | Se désengager : aucune attaque d'opportunité pour ce tour                                          |
+| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Se cacher, ou trouver qui est caché                                                                |
+| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | Étudier, influencer : le test de l'action ; la suite revient à votre jeu                           |
+| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé                                  |
+| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Se tenir prêt, puis agir                                                                           |
+| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Manipule un objet : une fois gratuitement, puis avec l'action                                      |
+| `changeShield(ctx, id, shield)`                                             | Met un bouclier, ou pose le sien avec `null`                                                       |
+| `grapple`, `shove`, `escape`, `release`                                     | Voir [plus bas](#empoigner-et-bousculer)                                                           |
+| `leaveReach(ctx, id, threats)`                                              | Propose les attaques d'opportunité                                                                 |
+| `spend(ctx, id, cost)`                                                      | Utilise une action pour ce que votre jeu fait lui-même                                             |
+| `spendAttack(ctx, id)`                                                      | Utilise une des attaques de l'action Attaquer                                                      |
+| `test(ctx, test)`                                                           | Une sauvegarde ou un test, préparé avec `combatTest`                                               |
+| `save(ctx, id, { ability, difficulty })`                                    | Une sauvegarde                                                                                     |
+| `damage(ctx, request)`, `heal(ctx, request)`                                | Lance, puis applique                                                                               |
+| `blast(ctx, { attacker, targets, save, parts })`                            | Lance les dégâts une fois, avec une sauvegarde pour chaque cible                                   |
+| `resize(ctx, id, effect)`                                                   | Pose un effet qui change la taille, si la carte a la place                                         |
+| `change(ctx, id, fn)`                                                       | Applique à un combattant une des fonctions vues plus bas                                           |
+| `apply(ctx, id, effect)`                                                    | Pose un effet sur un combattant                                                                    |
+| `endOn(ctx, id, event)`                                                     | Met fin aux effets qu'un événement termine                                                         |
+| `happen(ctx, id, event)`                                                    | Annonce un événement, comme un repos : les effets agissent ou finissent, les ressources reviennent |
+| `use(ctx, id, resource, amount)`                                            | Dépense une ressource                                                                              |
+| `recover(ctx, id, event)`                                                   | Rend les ressources qu'un événement rend                                                           |
+| `react(ctx, id, source, target)`                                            | Propose une réaction ; dit si elle a servi                                                         |
 
 La plupart acceptent un `cost`, pour une capacité qui en fait une action bonus, et celles qui lancent un dé une `situation`.
 
 Une action refusée ne change rien et ne coûte rien, et le tour continue. La raison a un `code` :
 
-| Code                                                      | Raison                                                                                 |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `combat.not-its-turn`                                     | Seule une réaction s'utilise dans le tour d'un autre                                   |
-| `combat.spent`, `combat.no-movement`                      | Il ne reste rien pour ce tour                                                          |
-| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | L'état de la créature, ou de sa cible                                                  |
-| `combat.out-of-range`                                     | Au-delà de l'allonge ou de la portée longue                                            |
-| `combat.not-wielded`, `combat.no-free-hand`               | L'arme n'est pas en main, ou demande aussi l'autre                                     |
-| `combat.no-ammunition`                                    | Plus rien à tirer                                                                      |
-| `combat.shield`                                           | Déjà un bouclier, ou aucun à poser                                                     |
-| `combat.loading`                                          | L'arme a déjà tiré avec cette action                                                   |
-| `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                                   |
-| `combat.no-follow-up`                                     | Ne se fait qu'après l'action Attaquer, au même tour                                    |
-| `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                             |
-| `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                                     |
-| `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                                      |
-| `combat.no-resource`                                      | Pas assez d'une ressource                                                              |
-| `combat.no-speed`, `combat.prone`                         | Elle ne se déplace pas ainsi, ou pas à terre                                           |
-| `combat.too-far`                                          | Plus loin qu'elle ne saute                                                             |
-| `combat.too-large`                                        | Plus d'une taille au-dessus                                                            |
-| `combat.covered`                                          | La cible a un abri total                                                               |
-| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | Elle chevauche, elle ne chevauche pas, ou ne peut pas monter cette créature            |
-| `combat.controlled`                                       | Une monture contrôlée ne fait que foncer, se désengager et esquiver                    |
-| `combat.blocked`, `combat.occupied`, `combat.in-sight`    | Sur une [carte](/fdw-dnd5/fr/guides/space/) : un mur, une créature, un ennemi qui voit |
-| `combat.no-room`, `combat.lit`                            | La place manque pour grandir ; la créature est en pleine lumière                       |
-| `combat.prevented`                                        | Pour les effets de votre jeu                                                           |
+| Code                                                      | Raison                                                                                   |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `combat.not-its-turn`                                     | Seule une réaction s'utilise dans le tour d'un autre                                     |
+| `combat.spent`, `combat.no-movement`                      | Il ne reste rien pour ce tour                                                            |
+| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | L'état de la créature, ou de sa cible                                                    |
+| `combat.out-of-range`                                     | Au-delà de l'allonge ou de la portée longue                                              |
+| `combat.not-wielded`, `combat.no-free-hand`               | L'arme n'est pas en main, ou demande aussi l'autre                                       |
+| `combat.no-ammunition`                                    | Plus rien à tirer                                                                        |
+| `combat.shield`                                           | Déjà un bouclier, ou aucun à poser                                                       |
+| `combat.loading`                                          | L'arme a déjà tiré avec cette action                                                     |
+| `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                                     |
+| `combat.no-follow-up`                                     | Ne se fait qu'après l'action Attaquer, au même tour                                      |
+| `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                               |
+| `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                                       |
+| `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                                        |
+| `combat.no-resource`                                      | Pas assez d'une ressource                                                                |
+| `combat.no-speed`, `combat.prone`                         | Elle ne se déplace pas ainsi, ou pas à terre                                             |
+| `combat.too-far`                                          | Plus loin qu'elle ne saute                                                               |
+| `combat.too-large`                                        | Plus d'une taille au-dessus                                                              |
+| `combat.covered`                                          | La cible a un abri total                                                                 |
+| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | Elle chevauche, elle ne chevauche pas, ou ne peut pas monter cette créature              |
+| `combat.controlled`                                       | Une monture contrôlée ne fait que foncer, se désengager et esquiver                      |
+| `combat.blocked`, `combat.occupied`, `combat.in-sight`    | Sur une [carte](/fdw-dnd5/fr/guides/space/) : un mur, une créature, un ennemi qui voit   |
+| `combat.no-room`, `combat.lit`                            | La place manque pour grandir ; la créature est en pleine lumière                         |
+| `combat.not-held`, `combat.unseen`                        | On n'attache que qui est empoigné, neutralisé ou entravé ; le lanceur doit voir sa cible |
+| `combat.no-effect`                                        | Cela ne ferait rien à cette créature                                                     |
+| `combat.prevented`                                        | Pour les effets de votre jeu                                                             |
 
 ## Attaquer
 
@@ -318,6 +322,7 @@ combat.register(uncannyDodge);
 | `onAttack`                 | Le porteur attaque, avant le jet                         | L'état     |
 | `onAttacked`               | Le porteur est attaqué : le jet est fait, pas les dégâts | L'état     |
 | `onTurnStart`, `onTurnEnd` | Le tour du porteur                                       | L'état     |
+| `onEvent`                  | `combat.happen` annonce un événement au porteur, par nom | L'état     |
 
 `order` place un moment ailleurs dans son pipeline.
 
@@ -371,3 +376,5 @@ Un jeu qui a sa propre carte remplit `combat.placement`, pour déplacer ceux qui
 ## Après le combat
 
 `afterFight(state)` rend les combattants, pour la suite de l'aventure : ce qui reste de leurs effets est de nouveau en secondes, et le budget d'un tour est oublié.
+
+Ensuite, `combat.outside(combatants, fn)` lance les mêmes méthodes sans tour ni coût : voir [hors d'un combat](/fdw-dnd5/fr/guides/gear/#hors-dun-combat). Le feu, le manque d'air, la faim et la soif sont dans le [même guide](/fdw-dnd5/fr/guides/gear/#les-dangers).

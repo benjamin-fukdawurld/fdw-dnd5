@@ -45,6 +45,10 @@ Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a auss
 | `pierces`               | Les types de dégâts dont il ignore la résistance                                                              |
 | `dragsFreely`           | Traîne sans surcoût qui n'est pas plus grand que lui                                                          |
 | `nimble`, `hidesBehind` | Sur une [carte](/fdw-dnd5/fr/guides/space/) : traverse l'espace d'une créature plus grande, se cache derrière |
+| `halvesSpeed`, `stops`  | La moitié de la vitesse une fois le reste compté, ou plus aucune                                              |
+| `exhaustion`            | Les niveaux d'épuisement que rien ne retire tant qu'il dure                                                   |
+| `wounds`                | Les points de vie perdus qu'aucun soin ne rend tant qu'il dure                                                |
+| `suppresses`            | Les noms des effets qui ne font rien tant qu'il dure                                                          |
 
 ## Deux effets du même nom
 
@@ -58,7 +62,7 @@ Une définition avec `bySource: true` laisse à chaque source le sien, comme une
 
 `until` accepte aussi un moment du combat, comme « jusqu'à la fin de son prochain tour » : `{ id: 'orc', round: 3, phase: 'end' }`.
 
-Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `acts` (toute autre action), `incapacitated`, `deals-damage` et `takes-damage`.
+Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine ; [`Combat.happen`](/fdw-dnd5/fr/guides/gear/#hors-dun-combat) fait aussi agir les effets à ce moment. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `acts` (toute autre action), `incapacitated`, `deals-damage` et `takes-damage`.
 
 ## Les ressources
 

@@ -1,6 +1,7 @@
 import { SIZES } from '@fdw-dnd5/character';
 import { CONDITIONS } from './conditions.js';
 import { isTurnPoint, toTime, toTurns } from './duration.js';
+import { activeEffects } from './suppression.js';
 import type {
   ActiveEffect,
   EffectInput,
@@ -12,7 +13,13 @@ import type {
 
 type Effects = readonly ActiveEffect[];
 
-const NUMERIC: readonly NumericModifier[] = ['armorClass', 'armored', 'speed'];
+const NUMERIC: readonly NumericModifier[] = [
+  'armorClass',
+  'armored',
+  'exhaustion',
+  'speed',
+  'wounds',
+];
 
 /** What an event includes: a long rest gives what a short one does. */
 export function eventsWithin(event: EndingEvent): EndingEvent[] {
@@ -105,9 +112,10 @@ export function applyingEffects(
   effects: Effects,
   { bySource = false }: { bySource?: boolean } = {},
 ): ActiveEffect[] {
-  return effects.filter(
+  const active = activeEffects(effects);
+  return active.filter(
     (effect, index) =>
-      !effects.some(
+      !active.some(
         (other, rank) =>
           other !== effect &&
           other.id === effect.id &&

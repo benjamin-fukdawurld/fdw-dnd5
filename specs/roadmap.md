@@ -14,7 +14,7 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 | Lot | Sujet                                      | Packages           | Dépend de |
 | --- | ------------------------------------------ | ------------------ | --------- |
-| 8   | Le matériel, la santé et les repos         | `srd`, `rest`      |           |
+| 8   | Les repos                                  | `rest`, `srd`      |           |
 | 9   | La magie : le moteur                       | `magic`            | 8         |
 | 10  | La magie : les sorts                       | `srd`              | 9         |
 | 11  | Les classes                                | `classes`, `srd`   | 8, 10     |
@@ -27,16 +27,12 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 
 ## Lot 8 : l'inventaire, les repos et la santé
 
-L'étape 1, l'inventaire, est faite.
-
-**Étape 2, le matériel et la santé**
-
-- Ce que fait le matériel : les potions de soins et l'antitoxine, la trousse de soins, les fioles lancées (acide, feu grégeois, eau bénite, huile), le filet, les chausse-trapes et les billes, les liens, les lumières, la torche comme arme.
-- Les poisons et leur catalogue, le poison sur une arme, les maladies magiques, la brûlure, la faim, la soif, la suffocation.
+L'étape 1, l'inventaire, et l'étape 2, le matériel et la santé, sont faites.
 
 **Étape 3, les repos**
 
-- **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption.
+- **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption. `Combat.happen` et `outside` existent déjà pour cela.
+- La peste des égouts : les dés de vie ne rendent que la moitié des points de vie, et un repos long ne rend ni points de vie ni épuisement.
 - La transe de l'elfe et l'inspiration de l'humain, à ajouter à `srd/traits`.
 
 ## Lot 9 : la magie, le moteur
@@ -45,7 +41,7 @@ L'étape 1, l'inventaire, est faite.
 - Les sorts connus et préparés, les sorts mineurs, le livre de sorts, les rituels.
 - L'incantation en pipeline : le temps, la portée, les composantes (verbale, somatique, matérielle), le focaliseur, un seul emplacement dépensé par tour.
 - Le DD de sauvegarde et l'attaque de sort ; les cibles et les zones de `space`.
-- Les zones qui durent sur la carte (une brume, un mur de feu) et l'obscurité magique, que la vision dans le noir ne perce pas.
+- Les zones qui durent sur la carte (une brume, un mur de feu, et ce qui se répand au sol : chausse-trapes, billes, huile) et l'obscurité magique, que la vision dans le noir ne perce pas.
 - **La concentration** : une seule à la fois, la sauvegarde aux dégâts, sa fin qui retire ses effets.
 - Lancer à un niveau supérieur, l'amélioration des sorts mineurs avec le niveau.
 - Les réactions magiques (Bouclier, Contresort) et la dissipation.
@@ -97,7 +93,7 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 
 - Le temps hors combat, le rythme de voyage, l'orientation, la recherche de nourriture, la marche forcée.
 - La discrétion et la perception hors combat, les tests de groupe.
-- Les objets et les structures : la classe d'armure, les points de vie, les portes et les serrures.
+- Les objets et les structures : la classe d'armure, les points de vie, les portes et les serrures. Y compris couper un filet (CA 10, 5 points de vie) et lancer une fiole sur un objet.
 - Les pièges, les dangers, les températures extrêmes, l'altitude.
 - L'attitude d'un personnage non joueur et l'influence.
 - Les véhicules, leur déplacement et leur combat.
@@ -168,6 +164,11 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 - **Tirer à côté d'un ennemi** : tous comptent sur la carte, et pas seulement la cible.
 - **Une monture qui se déplace** provoque pour elle-même, pas pour son cavalier.
 - **`loading`** : la limite se compte par arme, et non pour toutes les armes à recharger d'une même action.
+- **Le matériel, les poisons et les maladies** (`srd`, `combat`) :
+  - l'huile versée sur une créature brûle une fois, puis a disparu ; ses 5 dégâts ne sont pas réduits par une sauvegarde ;
+  - la chaîne du piège de chasse retient sur place, au lieu de laisser 3 pieds ;
+  - une munition empoisonnée est tirée en premier, et se perd qu'elle touche ou non ;
+  - un jour de maladie se compte à l'aube, comme les 24 heures de la teinture pâle.
 - **Les traits et les dons** (`srd/traits`) :
   - un coup critique double aussi le dé de feu ou de froid du goliath ;
   - l'endurance de pierre se soustrait après la moitié d'une sauvegarde, et avant la résistance ;

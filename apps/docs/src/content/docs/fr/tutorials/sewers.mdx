@@ -1,0 +1,20 @@
+---
+title: Le feu et la fange
+description: Une dague empoisonnée et une fiole de feu gagnent un combat, puis la peste et une outre vide épuisent la gagnante.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Mira croise un malfrat dans les égouts. Elle a une fiole de venin de serpent et du feu grégeois, et il n'aura pas le temps de riposter. Ce qu'elle attrape en sortant est pire. Les dés sont pipés, pour que l'histoire soit toujours la même.
+
+<Example name="sewers" />
+
+1. **Trois jeux de règles vont dans `traits`.** Ils contiennent ce qui agit plus tard de soi-même : le matériel, les maladies et les poisons.
+2. **`coat` est une action bonus.** Le venin attend sur la dague.
+3. **`throwFlask` prend la place d'une attaque.** Mira en a deux : la fiole brûle le malfrat, puis la dague le blesse et délivre le venin. Il a perdu 19 points de vie.
+4. **Le feu brûle au début de son tour.** Il se roule au sol pour l'éteindre, et reste à terre.
+5. **`outside` continue après le combat.** La potion ne coûte plus d'action bonus. La fange demande une sauvegarde, que Mira rate.
+6. **`happen` lui annonce chaque aube.** La peste se déclare le troisième jour. Le niveau d'épuisement du deuxième jour vient de la soif.
+7. **Le cinquième jour, elle la repousse un peu.** La peste finit quand il ne reste plus d'épuisement. Chaque niveau coûte 5 pieds de vitesse.
+
+Ensuite : tout le matériel, les poisons et les dangers, dans le [guide](/fdw-dnd5/fr/guides/gear/).

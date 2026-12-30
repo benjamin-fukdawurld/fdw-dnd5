@@ -97,3 +97,5 @@ bag = settleAmmunition(bag, ITEMS, archer.ammunition, { recover: true });
 ```
 
 Prenez `ammunition` dans l'état à la fin du combat.
+
+Ce que font les potions, les fioles et les cordes est dans le [guide du matériel](/fdw-dnd5/fr/guides/gear/).

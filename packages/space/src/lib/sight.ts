@@ -141,24 +141,35 @@ export function lightAt(state: OnMap, cell: Cell): Illumination {
   const { space } = state;
   const screens = screensOf(space);
   let best = LEVELS.indexOf(space.ambient);
-  for (const { at, bright, dim } of Object.values(space.lights)) {
+  for (const light of Object.values(space.lights)) {
+    const { at, bright, dim, direction } = light;
     const carried = typeof at === 'string';
     const area: Area = carried ? areaOf(state, at) : { ...at, size: 1 };
     const place: Place = carried ? tokenOf(state, at) : at;
     const half = area.size / 2;
-    const away =
-      SQUARE *
-      Math.hypot(
-        area.x + half - (cell.x + 0.5),
-        area.y + half - (cell.y + 0.5),
-        (place.elevation ?? 0) / SQUARE,
-      );
+    const x = SQUARE * (cell.x + 0.5 - area.x - half);
+    const y = SQUARE * (cell.y + 0.5 - area.y - half);
+    const height = place.elevation ?? 0;
+    const away = direction
+      ? distanceInCone({ x, y }, height, direction)
+      : Math.hypot(x, y, height);
     const level = away <= bright ? 2 : away <= bright + dim ? 1 : 0;
     if (level > best && hasLineOfSight(area, { ...cell, size: 1 }, screens)) {
       best = level;
     }
   }
   return LEVELS[best];
+}
+
+/** How far along a cone a point is, from its tip; never reached beside it. */
+function distanceInCone(to: Point, height: number, direction: Point): number {
+  const norm = Math.hypot(direction.x, direction.y);
+  if (norm === 0) throw new Error('A light needs a direction');
+  const along = (to.x * direction.x + to.y * direction.y) / norm;
+  const aside = (to.y * direction.x - to.x * direction.y) / norm;
+  // The square it comes from is lit too.
+  if (to.x === 0 && to.y === 0) return 0;
+  return along > 0 && Math.hypot(aside, height) <= along / 2 ? along : Infinity;
 }
 
 /** Whether a creature is in dim light or darkness, all of its space. */

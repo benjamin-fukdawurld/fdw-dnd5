@@ -1,6 +1,7 @@
 import type { Sheet } from '@fdw-dnd5/character';
 import { d20Order } from '@fdw-dnd5/core';
 import {
+  activeEffects,
   effectMiddleware,
   applyingEffects,
   effectSource,
@@ -46,6 +47,17 @@ export interface EffectHook<V, C extends CombatState = CombatState> {
   ): void | Promise<void>;
 }
 
+/**
+ * What an effect does to its bearer, `id`, when the game tells it of an event
+ * with `Combat.happen`.
+ */
+export type EventHook<C extends CombatState = CombatState> = (
+  ctx: IMiddlewareContext<C, CombatRefusal>,
+  effect: ActiveEffect,
+  combat: Combat<C>,
+  id: string,
+) => void | Promise<void>;
+
 /** What an effect does to the test of someone, whoever it is. */
 export interface WitnessHook<C extends CombatState = CombatState> {
   order?: Order;
@@ -89,6 +101,8 @@ export interface EffectDefinition<
   onTurnStart?: EffectHook<C, C>;
   /** The turn of the bearer ends, before the saving throws. */
   onTurnEnd?: EffectHook<C, C>;
+  /** By name of the event: a rest, the dawn, what the game adds. */
+  onEvent?: Readonly<Record<string, EventHook<C>>>;
 }
 
 /**
@@ -192,7 +206,9 @@ export function registerEffect<C extends CombatState>(
       order: onWitnessed.order ?? after(d20Order.resolve),
       middleware: async (ctx) => {
         for (const witness of ctx.value.witnesses) {
-          const named = witness.effects.filter((effect) => effect.id === id);
+          const named = activeEffects(witness.effects).filter(
+            (effect) => effect.id === id,
+          );
           for (const effect of applyingEffects(named, { bySource })) {
             await onWitnessed.apply(ctx, effect, combat, witness);
           }

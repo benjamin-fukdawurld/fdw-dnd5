@@ -5,6 +5,7 @@ import type {
   Refusal,
 } from '@fdw-kit/pipeline';
 import { applyingEffects } from './effects.js';
+import { activeEffects } from './suppression.js';
 import type { ActiveEffect } from './types.js';
 
 /** What names an effect in the rules, whoever bears it. */
@@ -45,7 +46,9 @@ export function effectMiddleware<C, R extends Refusal = never>(
     source: effectSource(id),
     order,
     middleware: async (ctx) => {
-      const named = read(ctx.value).filter((effect) => effect.id === id);
+      const named = activeEffects(read(ctx.value)).filter(
+        (effect) => effect.id === id,
+      );
       for (const effect of applyingEffects(named, { bySource })) {
         await apply(ctx, effect);
       }

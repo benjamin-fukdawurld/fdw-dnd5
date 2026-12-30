@@ -1,3 +1,4 @@
+import { activeEffects } from './suppression.js';
 import type { ActiveCondition, Bearer } from './types.js';
 
 /** The conditions, except exhaustion, which has levels. */
@@ -30,7 +31,7 @@ const INCAPACITATING: readonly Condition[] = [
 
 /** Every condition of a creature, once for each effect that gives it. */
 export function conditionsOf({ effects }: Bearer): ActiveCondition[] {
-  return effects.flatMap(({ conditions, source, until }) =>
+  return activeEffects(effects).flatMap(({ conditions, source, until }) =>
     conditions.map((condition) => ({ condition, source, until })),
   );
 }
@@ -39,7 +40,7 @@ export function hasCondition(
   { effects }: Bearer,
   ...any: readonly Condition[]
 ): boolean {
-  return effects.some(({ conditions }) =>
+  return activeEffects(effects).some(({ conditions }) =>
     conditions.some((condition) => any.includes(condition)),
   );
 }

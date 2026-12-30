@@ -21,6 +21,9 @@ Each domain has its own entry point, so that a game only loads what it uses.
 | `@fdw-dnd5/srd/traits`      | `TRAITS`, what the [traits and the feats](/fdw-dnd5/guides/traits/) do in a fight                                           |
 | `@fdw-dnd5/srd/tools`       | `TOOLS`, the 37 tools with the difficulty of their uses, `toolsOf(category)`, `TOOL_NAMES`, and `TOOL_USE_NAMES`            |
 | `@fdw-dnd5/srd/items`       | `ITEMS`, all that one can own, with its price and weight, for an [inventory](/fdw-dnd5/guides/inventory/), and `ITEM_NAMES` |
+| `@fdw-dnd5/srd/gear`        | What the [adventuring gear](/fdw-dnd5/guides/gear/) does: potions, flasks, nets, ropes, traps, and the `LIGHTS`             |
+| `@fdw-dnd5/srd/poisons`     | `POISONS`, the 15 poisons with the price of a dose, and `POISON_NAMES`                                                      |
+| `@fdw-dnd5/srd/contagions`  | `CONTAGIONS`, the 3 magical contagions, and `CONTAGION_NAMES`                                                               |
 | `@fdw-dnd5/srd/mounts`      | `MOUNTS`, `LAND_VEHICLES`, `SHIPS`, and `MOUNT_NAMES`                                                                       |
 | `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, and `LANGUAGE_NAMES`                                                                |
 | `@fdw-dnd5/srd`             | `ATTRIBUTION`, the text that the license asks for                                                                           |
@@ -43,7 +46,7 @@ The ids are in English, in the type `WeaponId` or `ArmorId`. The names are in En
 
 Not there yet:
 
-- what the adventuring gear and the poisons do in a fight, the prices of an inn and of a service;
+- the prices of an inn and of a service;
 - the features of the classes, except the feats, the fighting style and the names of their magic;
 - the spells of a lineage or of Magic Initiate.
 

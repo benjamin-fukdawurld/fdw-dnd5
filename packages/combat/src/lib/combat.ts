@@ -12,6 +12,9 @@ import {
 } from '@fdw-dnd5/character';
 import { d20Order, d20Pipeline } from '@fdw-dnd5/core';
 import {
+  ROUND,
+  activeEffects,
+  applyingEffects,
   ask,
   conditionsOf,
   createEffect,
@@ -20,6 +23,7 @@ import {
   effectsInTime,
   effectsInTurns,
   endEffectsOn,
+  eventsWithin,
   expireEffects,
   hasCondition,
   isIncapacitated,
@@ -32,6 +36,7 @@ import {
   type EffectInput,
   type EndingEvent,
   type Recovery,
+  type Until,
 } from '@fdw-dnd5/effects';
 import {
   UNARMED_STRIKE,
@@ -83,6 +88,7 @@ import {
   type EffectDefinition,
   type Traits,
 } from './definitions.js';
+import { hazardDefinitions } from './hazards.js';
 import {
   KNOCKED_OUT,
   failDeathSave,
@@ -112,7 +118,8 @@ import { offerInspiration, pay } from './offers.js';
 import { canSee } from './senses.js';
 import {
   findCombatant,
-  nextRoundOf,
+  isOutside,
+  untilNextTurn,
   valueOf,
   type Context,
   type Result,
@@ -146,6 +153,7 @@ import type {
   InfluenceSkill,
   ManeuverRequest,
   Movement,
+  SaveRequest,
   SearchSkill,
   SkillRequest,
   Spendable,
@@ -313,7 +321,7 @@ export class Combat<C extends CombatState = CombatState> {
   readonly decide: Decide;
   /** The map of the fight, if there is one: it moves who is pushed. */
   placement: Placement<C> | null = null;
-  private readonly registered = new Set<string>();
+  private readonly registered = new Map<string, EffectDefinition<C>>();
   /** The effects that act on the tests of the others. */
   private readonly witnessing = new Set<string>();
 
@@ -356,7 +364,12 @@ export class Combat<C extends CombatState = CombatState> {
       attack: new Pipeline<C, CombatRefusal>(),
     };
     this.registerAttack();
-    for (const next of nextRollDefinitions<C>()) this.register(next);
+    for (const known of [
+      ...nextRollDefinitions<C>(),
+      ...hazardDefinitions<C>(),
+    ]) {
+      this.register(known);
+    }
     this.registerTurn();
     for (const [id, { definition }] of Object.entries(traits)) {
       // It only knows the state of a fight, which that of the game extends.
@@ -371,7 +384,7 @@ export class Combat<C extends CombatState = CombatState> {
     if (this.registered.has(definition.id)) {
       throw new Error(`"${definition.id}" is already registered`);
     }
-    this.registered.add(definition.id);
+    this.registered.set(definition.id, definition);
     if (definition.onWitnessed) this.witnessing.add(definition.id);
     registerEffect(this, definition);
     return this;
@@ -462,6 +475,69 @@ export class Combat<C extends CombatState = CombatState> {
   }
 
   /**
+   * Does out of a fight what the actions do in one: drink a potion, catch a
+   * disease, rest. Nobody has a turn, so that nothing is paid. Gives the
+   * combatants back with their effects in seconds, as `afterFight`, and what
+   * was recorded. What goes on round by round, as a fire, needs the turns of
+   * `begin`.
+   */
+  async outside<T>(
+    combatants: readonly Combatant[],
+    fn: (ctx: Context<C>) => Promise<T>,
+  ): Promise<
+    Result<{ combatants: Combatant[]; events: C['events']; value: T }>
+  > {
+    const cursor = createCursor(
+      combatants.map(({ creature: { id } }) => ({ id, initiative: 0 })),
+    );
+    const state: CombatState = {
+      turn: { ...cursor, current: null, round: 0 },
+      events: [],
+      combatants: Object.fromEntries(
+        combatants.map((combatant) => [
+          combatant.creature.id,
+          {
+            ...combatant,
+            effects: effectsInTurns(combatant.effects, {
+              id: combatant.creature.id,
+              round: 0,
+            }),
+          },
+        ]),
+      ),
+      pending: { attack: null, test: null, damage: null, healing: null },
+    };
+    const pipeline = new Pipeline<C, CombatRefusal>();
+    let value: T | undefined;
+    pipeline.use({
+      label: 'Outside',
+      source: COMBAT_RULES,
+      order: actionOrder.action,
+      middleware: async (ctx) => {
+        value = await fn(ctx);
+      },
+    });
+    // The map is that of a fight.
+    const { placement } = this;
+    this.placement = null;
+    try {
+      const run = (await pipeline.run(state as C)) as Result<C>;
+      if (run.status === 'failure') return run;
+      const { events } = run.value;
+      return {
+        ...run,
+        value: {
+          combatants: afterFight(run.value),
+          events,
+          value: value as T,
+        },
+      };
+    } finally {
+      this.placement = placement;
+    }
+  }
+
+  /**
    * Changes a combatant with one of the functions on combatants, and records
    * what follows: it falls, dies and leaves the turns, or comes back in them;
    * it lets go of whom it grapples, and no longer rides nor carries anyone.
@@ -479,7 +555,10 @@ export class Combat<C extends CombatState = CombatState> {
       // Field by field, for the journal to say only what changed.
       Object.assign(state.combatants[id], changed);
       if (old.dead && !changed.dead) {
+        const { current } = state.turn;
         state.turn = rejoin(state.turn, id);
+        // Out of a fight, still nobody plays.
+        if (isOutside(state)) state.turn.current = current;
         state.events.push({ name: 'combat.revived', data: { id } });
       } else if (changed.dead && !old.dead) {
         state.turn = leave(state.turn, id);
@@ -518,6 +597,20 @@ export class Combat<C extends CombatState = CombatState> {
       }
       return run;
     });
+  }
+
+  /** Makes a creature roll a saving throw. */
+  save(
+    ctx: Context<C>,
+    id: string,
+    { ability, difficulty, against, situation }: SaveRequest,
+  ): Promise<Result<CombatTest>> {
+    const combatant = findCombatant(ctx.value, id);
+    const test = savingThrow(combatant.creature, ability, {
+      ...situation,
+      difficulty,
+    });
+    return this.test(ctx, combatTest(combatant, test, null, against));
   }
 
   /** Rolls damage and applies it to its target. */
@@ -583,14 +676,9 @@ export class Combat<C extends CombatState = CombatState> {
       for (const { id, situation } of targets) {
         const victim = findCombatant(child.value, id);
         if (victim.dead) continue;
-        const { difficulty } = save;
-        const made = await this.roll(
+        const made = valueOf(
           child,
-          victim,
-          savingThrow(victim.creature, save.ability, {
-            ...situation,
-            difficulty,
-          }),
+          await this.save(child, id, { ...save, situation }),
         );
         const saved = made.result?.success === true;
         const damage =
@@ -705,6 +793,34 @@ export class Combat<C extends CombatState = CombatState> {
     this.change(ctx, id, (value) =>
       withEffects(value, endEffectsOn(value.effects, event)),
     );
+  }
+
+  /**
+   * Tells a combatant of an event: a rest, the dawn, or what the game adds.
+   * Its effects do what they do then (`onEvent`), those that the event ends
+   * are over, and the resources come back. A long rest is a short one too.
+   */
+  happen(ctx: Context<C>, id: string, event: EndingEvent): Promise<Result<C>> {
+    return this.act(ctx, `Event: ${event}`, async (child) => {
+      for (const name of eventsWithin(event)) {
+        for (const { id: effect, bySource, onEvent } of [
+          ...this.registered.values(),
+        ]) {
+          const hook = onEvent?.[name];
+          if (!hook) continue;
+          const { dead, effects } = findCombatant(child.value, id);
+          if (dead) return;
+          const named = activeEffects(effects).filter(
+            (other) => other.id === effect,
+          );
+          for (const one of applyingEffects(named, { bySource })) {
+            await hook(child, one, this, id);
+          }
+        }
+      }
+      this.endOn(child, id, event);
+      this.recover(child, id, event);
+    });
   }
 
   /** Uses up a resource; refused when there is not enough of it. */
@@ -1236,7 +1352,7 @@ export class Combat<C extends CombatState = CombatState> {
   ): Promise<Result<C>> {
     return this.act(ctx, 'Help', async (child) => {
       this.pay(child, id, cost);
-      const until = this.untilNext(child, id);
+      const until = untilNextTurn(child.value, id);
       if ('target' in aid) {
         this.apply(child, aid.target, {
           id: COMBAT_EFFECTS.helpAttack,
@@ -1446,7 +1562,7 @@ export class Combat<C extends CombatState = CombatState> {
       this.pay(child, id, 'action');
       this.apply(child, id, {
         id: COMBAT_EFFECTS.ready,
-        until: this.untilNext(child, id),
+        until: untilNextTurn(child.value, id),
         data: { trigger, response },
       });
     });
@@ -1604,15 +1720,12 @@ export class Combat<C extends CombatState = CombatState> {
     return save;
   }
 
-  /** Until the start of the next turn of a creature. */
-  private untilNext(ctx: Context<C>, id: string) {
-    return { id, round: nextRoundOf(ctx.value, id), phase: 'start' as const };
-  }
-
-  /** Until the end of the turn being played. */
-  private untilTurnEnds(ctx: Context<C>) {
-    const { current, round } = ctx.value.turn;
-    return { id: current as string, round, phase: 'end' as const };
+  /** Until the end of the turn being played; a round out of a fight. */
+  private untilTurnEnds({ value }: Context<C>): Until {
+    const { current, round } = value.turn;
+    return isOutside(value)
+      ? { seconds: ROUND }
+      : { id: current as string, round, phase: 'end' };
   }
 
   /** Ends the grapple of a creature on another, if there is one. */
@@ -1791,6 +1904,7 @@ export class Combat<C extends CombatState = CombatState> {
 
   /** A controlled mount plays on the turn of its rider, not on its own. */
   private checkTurn(ctx: Context<C>, id: string): void {
+    if (isOutside(ctx.value)) return;
     if (ctx.value.turn.current !== (controllerOf(ctx.value, id) ?? id)) {
       ctx.refuse({ code: 'combat.not-its-turn', detail: { id } });
     }
@@ -1810,6 +1924,10 @@ export class Combat<C extends CombatState = CombatState> {
     }: { mount?: boolean; attack?: boolean } = {},
   ): void {
     const { budget } = this.checkAble(ctx, id);
+    if (isOutside(ctx.value)) {
+      if (!attack) this.endOn(ctx, id, 'acts');
+      return;
+    }
     if (cost !== 'reaction') {
       this.checkTurn(ctx, id);
       const by = controllerOf(ctx.value, id);

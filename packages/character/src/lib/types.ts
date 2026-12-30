@@ -16,6 +16,8 @@ export interface Creature {
   /** The saving throws it is proficient in. */
   saves: Ability[];
   skills: Partial<Record<Skill, SkillTraining>>;
+  /** Humanoid by default. */
+  type?: CreatureType;
   /** Medium by default. */
   size?: Size;
   /** None by default. */
@@ -26,6 +28,23 @@ export interface Creature {
   /** How many sizes larger it counts as to carry things; 0 by default. */
   carrySizes?: number;
 }
+
+/** What a creature is, for what only harms or spares some kinds. */
+export type CreatureType =
+  | 'aberration'
+  | 'beast'
+  | 'celestial'
+  | 'construct'
+  | 'dragon'
+  | 'elemental'
+  | 'fey'
+  | 'fiend'
+  | 'giant'
+  | 'humanoid'
+  | 'monstrosity'
+  | 'ooze'
+  | 'plant'
+  | 'undead';
 
 export type HitDie = 6 | 8 | 10 | 12;
 

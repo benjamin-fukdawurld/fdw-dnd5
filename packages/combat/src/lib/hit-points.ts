@@ -1,3 +1,4 @@
+import { sumModifiers } from '@fdw-dnd5/effects';
 import { checkCount } from './combatant.js';
 import { addCondition, removeCondition } from './conditions.js';
 import type { Combatant, DeathSaves } from './types.js';
@@ -120,7 +121,10 @@ export function wakeUp(combatant: Combatant): Combatant {
   return removeCondition(combatant, 'unconscious', KNOCKED_OUT);
 }
 
-/** Regains hit points, up to the maximum, and wakes up. Not for the dead. */
+/**
+ * Regains hit points, up to the maximum, and wakes up. Not for the dead, nor
+ * for the wounds that an effect keeps open.
+ */
 export function regainHitPoints(
   combatant: Combatant,
   amount: number,
@@ -128,9 +132,12 @@ export function regainHitPoints(
   checkCount('healing', amount);
   if (combatant.dead || amount === 0) return combatant;
   const { current, max, temporary } = combatant.hitPoints;
+  const wounds = sumModifiers(combatant.effects, 'wounds');
+  const most = Math.max(current, max - wounds);
+  if (wounds > 0 && most === current) return combatant;
   const healed: Combatant = {
     ...combatant,
-    hitPoints: { max, current: Math.min(max, current + amount), temporary },
+    hitPoints: { max, current: Math.min(most, current + amount), temporary },
   };
   const awake = wakeUp(healed);
   if (current > 0) return awake;
@@ -155,7 +162,15 @@ export function revive(combatant: Combatant, hitPoints = 1): Combatant {
     exhaustion: Math.max(0, exhaustion - 1),
     deathSaves: deathSaves && noSaves(),
   };
-  return regainHitPoints(alive, hitPoints);
+  const healed = regainHitPoints(alive, hitPoints);
+  if (healed.hitPoints.current > 0) return healed;
+  // Its wounds do not heal, but it lives.
+  const { max, temporary } = healed.hitPoints;
+  return removeCondition(
+    { ...healed, hitPoints: { max, current: 1, temporary } },
+    'unconscious',
+    DOWNED,
+  );
 }
 
 /** Temporary hit points do not add up: the higher number is kept. */

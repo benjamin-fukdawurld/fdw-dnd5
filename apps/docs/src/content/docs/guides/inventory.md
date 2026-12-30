@@ -97,3 +97,5 @@ bag = settleAmmunition(bag, ITEMS, archer.ammunition, { recover: true });
 ```
 
 Take `ammunition` from the state at the end of the fight.
+
+What the potions, the flasks and the ropes do is in the [guide to the gear](/fdw-dnd5/guides/gear/).

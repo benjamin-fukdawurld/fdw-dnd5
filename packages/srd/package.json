@@ -37,11 +37,23 @@
       "import": "./dist/classes.js",
       "default": "./dist/classes.js"
     },
+    "./contagions": {
+      "@fdw-dnd5/source": "./src/contagions.ts",
+      "types": "./dist/contagions.d.ts",
+      "import": "./dist/contagions.js",
+      "default": "./dist/contagions.js"
+    },
     "./feats": {
       "@fdw-dnd5/source": "./src/feats.ts",
       "types": "./dist/feats.d.ts",
       "import": "./dist/feats.js",
       "default": "./dist/feats.js"
+    },
+    "./gear": {
+      "@fdw-dnd5/source": "./src/gear.ts",
+      "types": "./dist/gear.d.ts",
+      "import": "./dist/gear.js",
+      "default": "./dist/gear.js"
     },
     "./items": {
       "@fdw-dnd5/source": "./src/items.ts",
@@ -60,6 +72,12 @@
       "types": "./dist/mounts.d.ts",
       "import": "./dist/mounts.js",
       "default": "./dist/mounts.js"
+    },
+    "./poisons": {
+      "@fdw-dnd5/source": "./src/poisons.ts",
+      "types": "./dist/poisons.d.ts",
+      "import": "./dist/poisons.js",
+      "default": "./dist/poisons.js"
     },
     "./species": {
       "@fdw-dnd5/source": "./src/species.ts",

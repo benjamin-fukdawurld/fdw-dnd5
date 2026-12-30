@@ -21,6 +21,9 @@ Chaque domaine a son point d'entrée : un jeu ne charge que ce qu'il utilise.
 | `@fdw-dnd5/srd/traits`      | `TRAITS`, ce que font en combat les [traits et les dons](/fdw-dnd5/fr/guides/traits/)                                                      |
 | `@fdw-dnd5/srd/tools`       | `TOOLS`, les 37 outils et la difficulté de leurs usages, `toolsOf(category)`, `TOOL_NAMES`, et `TOOL_USE_NAMES`                            |
 | `@fdw-dnd5/srd/items`       | `ITEMS`, tout ce que l'on peut posséder, avec son prix et son poids, pour un [inventaire](/fdw-dnd5/fr/guides/inventory/), et `ITEM_NAMES` |
+| `@fdw-dnd5/srd/gear`        | Ce que fait le [matériel](/fdw-dnd5/fr/guides/gear/) : potions, fioles, filets, cordes, pièges, et les `LIGHTS`                            |
+| `@fdw-dnd5/srd/poisons`     | `POISONS`, les 15 poisons avec le prix d'une dose, et `POISON_NAMES`                                                                       |
+| `@fdw-dnd5/srd/contagions`  | `CONTAGIONS`, les 3 maladies magiques, et `CONTAGION_NAMES`                                                                                |
 | `@fdw-dnd5/srd/mounts`      | `MOUNTS`, `LAND_VEHICLES`, `SHIPS`, et `MOUNT_NAMES`                                                                                       |
 | `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, et `LANGUAGE_NAMES`                                                                                |
 | `@fdw-dnd5/srd`             | `ATTRIBUTION`, le texte que la licence demande                                                                                             |
@@ -43,7 +46,7 @@ Les identifiants sont en anglais, dans le type `WeaponId` ou `ArmorId`. Les noms
 
 N'y sont pas encore :
 
-- ce que font le matériel et les poisons en combat, les prix d'une auberge et d'un service ;
+- les prix d'une auberge et d'un service ;
 - les capacités des classes, sauf les dons, le style de combat et le nom de leur magie ;
 - les sorts d'un lignage ou d'Initié à la magie.
 

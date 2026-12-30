@@ -38,7 +38,7 @@ With several classes, put the one of level 1 first: it gives its whole hit die.
 
 ## Size and senses
 
-`size` goes from `'tiny'` to `'gargantuan'`; without it, a creature is medium. `sizeGap(creature, other)` counts how many sizes larger the first one is. `senses` holds how far each one goes, in feet: `{ darkvision: 60, blindsight: 10 }`.
+`size` goes from `'tiny'` to `'gargantuan'`; without it, a creature is medium. `sizeGap(creature, other)` counts how many sizes larger the first one is. `senses` holds how far each one goes, in feet: `{ darkvision: 60, blindsight: 10 }`. `type` is its kind (`'undead'`, `'fiend'`…); without it, it is a humanoid.
 
 `jumpDistance(creature, 'long', { running: true })` gives how far it jumps, or how high with `'high'`.
 

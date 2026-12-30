@@ -1,4 +1,5 @@
 import type { IMiddlewareContext, RunResult } from '@fdw-kit/pipeline';
+import { ROUND, type Until } from '@fdw-dnd5/effects';
 import type { CombatRefusal, CombatState, Combatant } from './types.js';
 
 export type Context<C extends CombatState> = IMiddlewareContext<
@@ -34,4 +35,19 @@ export function nextRoundOf(
   const rank = (who: string | null) =>
     order.findIndex((other) => other.id === who);
   return rank(id) > rank(current) ? round : round + 1;
+}
+
+/** Out of a fight, in `Combat.outside`: no turn is counted, nothing is paid. */
+export function isOutside({ turn }: Pick<CombatState, 'turn'>): boolean {
+  return turn.round === 0;
+}
+
+/** Until the start of the next turn of a creature; a round out of a fight. */
+export function untilNextTurn(
+  state: Pick<CombatState, 'turn'>,
+  id: string,
+): Until {
+  return isOutside(state)
+    ? { seconds: ROUND }
+    : { id, round: nextRoundOf(state, id), phase: 'start' };
 }

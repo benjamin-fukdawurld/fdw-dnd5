@@ -105,6 +105,8 @@ An enemy strikes with the first weapon that reaches, then with its hands. To cho
 
 **Cover.** Lines go from a corner of the attacker to the four corners of a square of the target; the attacker has the best corner. Walls give half cover when they stop one or two lines, three-quarters for three, total for all. A low wall or a creature in the way gives its own.
 
+**Light.** A light goes all around, or in a cone with a `direction`, as a bullseye lantern. The [guide to the gear](/fdw-dnd5/guides/gear/#the-lights) has those of the SRD.
+
 **Sight.** Darkvision makes the darkness dim, and a dim light bright, within its range. Blindsight and truesight do without light. A halfling can also hide when a larger creature is on the straight line between it and who watches. In the dark, an attack against who is not seen has disadvantage, and one from who is not seen has advantage.
 
 ## Areas of effect
