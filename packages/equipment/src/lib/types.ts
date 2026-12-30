@@ -43,6 +43,8 @@ export interface Weapon {
   /** In feet, for what is shot or thrown. */
   range?: { normal: number; long: number };
   mastery?: Mastery;
+  /** The id of the item it shoots: `arrow`. */
+  ammunition?: string;
   /** Of a magic weapon: added to the attack and to the damage. */
   bonus?: number;
 }
@@ -56,6 +58,8 @@ export interface Armor {
   base: number;
   /** Too noisy to hide in. */
   noisy?: boolean;
+  /** The strength below which it slows down who wears it. */
+  strength?: number;
   /** Of a magic armor. */
   bonus?: number;
 }

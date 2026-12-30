@@ -66,6 +66,8 @@ Une arme faite pour être lancée, comme la hachette, n'est pas `ranged`. Une mo
 - **`improvisedWeapon('chair', 'bludgeoning')`** donne un objet avec lequel frapper ou à lancer : 1d4, sans la maîtrise, sauf si `training.weapons` contient `improvised`.
 - **`extra: true`**, donné à `weaponDamage`, laisse la caractéristique de côté sauf si elle est négative, comme pour une seconde arme légère.
 
+`ammunition` nomme l'objet que tire une arme : un arc court et un arc long partagent leurs flèches. Ce qu'une créature possède en plus va dans un [inventaire](/fdw-dnd5/fr/guides/inventory/).
+
 `light`, `loading` et la botte (`mastery`) d'une arme agissent dans un [combat](/fdw-dnd5/fr/guides/combat/#attaquer).
 
 ## Ce qu'une armure coûte
@@ -74,6 +76,8 @@ Une arme faite pour être lancée, comme la hachette, n'est pas `ranged`. Une mo
 
 - à la force et à la dextérité, dans une armure non maîtrisée ;
 - à la discrétion, dans une armure bruyante (`noisy`).
+
+Une armure qui a une `strength` retire aussi 10 pieds de vitesse à un porteur plus faible : `armorBurden(creature, gear)`. En combat, `combat` en tient compte.
 
 ```ts
 pipeline.use(gearEffect('doran', gear));

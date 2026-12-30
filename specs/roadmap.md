@@ -12,28 +12,32 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 ## Vue d'ensemble
 
-| Lot | Sujet                                      | Packages            | Dépend de |
-| --- | ------------------------------------------ | ------------------- | --------- |
-| 8   | L'inventaire, les repos et la santé        | `equipment`, `rest` |           |
-| 9   | La magie : le moteur                       | `magic`             | 8         |
-| 10  | La magie : les sorts                       | `srd`               | 9         |
-| 11  | Les classes                                | `classes`, `srd`    | 8, 10     |
-| 12  | Les monstres et les rencontres             | `monsters`, `srd`   | 10        |
-| 13  | Les objets magiques                        | `equipment`, `srd`  | 8, 10     |
-| 14  | L'exploration et les interactions sociales | `adventure`         | 8         |
-| 15  | La campagne                                | `campaign`          | tous      |
+| Lot | Sujet                                      | Packages           | Dépend de |
+| --- | ------------------------------------------ | ------------------ | --------- |
+| 8   | Le matériel, la santé et les repos         | `srd`, `rest`      |           |
+| 9   | La magie : le moteur                       | `magic`            | 8         |
+| 10  | La magie : les sorts                       | `srd`              | 9         |
+| 11  | Les classes                                | `classes`, `srd`   | 8, 10     |
+| 12  | Les monstres et les rencontres             | `monsters`, `srd`  | 10        |
+| 13  | Les objets magiques                        | `equipment`, `srd` | 8, 10     |
+| 14  | L'exploration et les interactions sociales | `adventure`        | 8         |
+| 15  | La campagne                                | `campaign`         | tous      |
 
 Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
 
 ## Lot 8 : l'inventaire, les repos et la santé
 
-- L'inventaire : les contenants, le poids et la capacité de charge (celle du goliath comprise), la monnaie, l'achat et la vente.
-- La force exigée par une armure lourde ; mettre et retirer une armure.
-- Le matériel d'aventurier et les consommables ; les outils et la fabrication.
-- **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption. La transe de l'elfe et l'inspiration de l'humain, à ajouter à `srd/traits`.
-- L'équipement de départ des historiques et des classes, ou leur argent, dans la création.
-- Les poisons, les maladies magiques, la faim, la soif, la suffocation.
-- `srd` : le matériel, les outils, les montures et les véhicules, les poisons.
+L'étape 1, l'inventaire, est faite.
+
+**Étape 2, le matériel et la santé**
+
+- Ce que fait le matériel : les potions de soins et l'antitoxine, la trousse de soins, les fioles lancées (acide, feu grégeois, eau bénite, huile), le filet, les chausse-trapes et les billes, les liens, les lumières, la torche comme arme.
+- Les poisons et leur catalogue, le poison sur une arme, les maladies magiques, la brûlure, la faim, la soif, la suffocation.
+
+**Étape 3, les repos**
+
+- **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption.
+- La transe de l'elfe et l'inspiration de l'humain, à ajouter à `srd/traits`.
 
 ## Lot 9 : la magie, le moteur
 
@@ -101,13 +105,13 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 ## Lot 15 : la campagne
 
 - Le groupe, les récompenses en expérience ou par étapes, les trésors.
-- Les activités entre deux aventures.
+- Les activités entre deux aventures, avec le train de vie, l'auberge, les services et les employés.
 - La sauvegarde et la reprise d'une partie, avec une version du format.
 - **L'épreuve finale** : une aventure courte jouée de bout en bout en test (création, exploration, dialogue, combats, repos, passage de niveau), et son tutoriel.
 
 ## Avant la release officielle : les règles à vérifier
 
-Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du SRD 5.2.1. Il est [en ligne](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary), dans les règles gratuites. Les règles ci-dessous sont écrites de mémoire, sauf mention contraire : les relire dans le [SRD officiel](https://www.dndbeyond.com/srd), corriger le code, les tests et les guides, puis retirer la ligne. Un lot qui écrit une autre règle sans son texte l'ajoute ici.
+Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du SRD 5.2.1, mais il est dans le [PDF officiel](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), que `pdftotext` lit bien. Les règles ci-dessous sont écrites de mémoire, sauf mention contraire : les relire dans le [SRD officiel](https://www.dndbeyond.com/srd), corriger le code, les tests et les guides, puis retirer la ligne. Un lot qui écrit une autre règle sans son texte l'ajoute ici.
 
 **Les actions** (`combat`)
 
@@ -150,6 +154,9 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 
 **Les choix d'interprétation**, où le texte est connu mais ne tranche pas
 
+- **Le grimoire** coûte le prix d'un livre : le SRD n'en donne pas.
+- **Un paiement** se fait avec les petites pièces d'abord, et la monnaie revient en or, argent et cuivre.
+- **Les matériaux d'un objet fabriqué** se paient en pièces, au moment de le faire.
 - **`nick`** ne compte que si la seconde arme, celle de l'attaque supplémentaire, a cette botte.
 - **Foncer** ajoute la vitesse de chaque mode utilisé, quand un tour en mêle plusieurs.
 - **La vision aveugle** annule aussi les effets de l'aveuglement sur les attaques, dans sa portée.

@@ -23,6 +23,8 @@ export interface Creature {
   /** The ids of the tools it is proficient with. */
   tools?: string[];
   languages?: string[];
+  /** How many sizes larger it counts as to carry things; 0 by default. */
+  carrySizes?: number;
 }
 
 export type HitDie = 6 | 8 | 10 | 12;
@@ -57,6 +59,7 @@ export type CharacterInput = Pick<Character, 'id' | 'abilities' | 'classes'> &
       | 'senses'
       | 'tools'
       | 'languages'
+      | 'carrySizes'
       | 'hitPointsPerLevel'
     >
   >;

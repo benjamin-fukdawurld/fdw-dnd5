@@ -11,11 +11,13 @@ import {
   type Grants,
   type Progression,
 } from '@fdw-dnd5/character';
+import { countOf, createInventory, purseValue } from '@fdw-dnd5/equipment';
 import * as fc from 'fast-check';
 import { BACKGROUNDS, BACKGROUND_NAMES } from './backgrounds.js';
 import { CATALOG } from './catalog.js';
 import { CLASSES, CLASS_NAMES } from './classes.js';
 import { FEATS, FEAT_NAMES } from './feats.js';
+import { ITEMS, type ItemId } from './items.js';
 import { LANGUAGE_NAMES } from './languages.js';
 import type { Name } from './lib/types.js';
 import { SPECIES, SPECIES_NAMES, TRAIT_NAMES } from './species.js';
@@ -170,7 +172,9 @@ describe('a character of the SRD', () => {
       ['common/languages', 'dwarvish', 'giant'],
       ['background/soldier/abilities', 'strength', 'strength', 'constitution'],
       ['background/soldier/gaming-set', 'dice'],
+      ['background/soldier/equipment', 'a'],
       ['class/fighter/1/skills', 'perception', 'survival'],
+      ['class/fighter/1/equipment', 'b'],
       ['class/fighter/1/fighting-style', 'defense'],
       ['class/fighter/4/feat', 'grappler'],
       ['class/fighter/4/feat/grappler/ability', 'strength'],
@@ -187,9 +191,70 @@ describe('a character of the SRD', () => {
       tools: ['dice'],
       resistances: ['poison'],
       senses: { darkvision: 120 },
+      items: { arrow: 40, quiver: 2, dice: 1, longbow: 1, shortbow: 1 },
+      money: 2500,
     });
     // 10 + 2, then three times 6 + 2, and 1 a level for a dwarf.
     expect(sheet && maxHitPoints(sheet)).toBe(12 + 24 + 4);
+  });
+
+  it('starts with the tool that it chose, and with a symbol', () => {
+    let build = createBuild({
+      id: 'li',
+      abilities: { method: 'standard-array', scores: array },
+      background: 'acolyte',
+      levels: [{ class: 'monk' }],
+    });
+    build = pick(build, 'class/monk/1/tool', 'flute');
+    build = pick(build, 'class/monk/1/equipment', 'a');
+    build = pick(build, 'background/acolyte/equipment', 'a');
+    build = pick(
+      build,
+      'background/acolyte/equipment/a/holy-symbol',
+      'reliquary',
+    );
+    const { sheet } = resolveBuild(build, CATALOG);
+    expect(sheet?.items).toMatchObject({ flute: 1, reliquary: 1, dagger: 5 });
+    expect(sheet?.money).toBe(1900);
+  });
+
+  // What each bundle of the class is worth, in gold pieces, the gold being the
+  // last one: the items and their price must agree, but for what is chosen.
+  it.each([
+    ['barbarian', 75, 75],
+    // And an instrument.
+    ['bard', 73, 90],
+    // And a holy symbol, of 5 gold pieces.
+    ['cleric', 105, 110],
+    ['druid', 50, 50],
+    ['fighter', 155, 155, 155],
+    // And a tool.
+    ['monk', 32, 50],
+    ['paladin', 145, 150],
+    ['ranger', 150, 150],
+    ['rogue', 100, 100],
+    ['sorcerer', 55, 50],
+    ['warlock', 115, 100],
+    // With a spellbook, of 25 gold pieces for us.
+    ['wizard', 80, 55],
+  ])('%s: starts with what it is worth', (id, ...expected) => {
+    const start = createBuild({
+      id: 'any',
+      abilities: { method: 'standard-array', scores: array },
+      levels: [{ class: id }],
+    });
+    const path = `class/${id}/1/equipment`;
+    const { choices } = resolveBuild(start, CATALOG);
+    const kit = choices.find((choice) => choice.path === path);
+    const values = kit?.options.map((option) => {
+      const { sheet } = resolveBuild(pick(start, path, option), CATALOG);
+      const worth = Object.entries(sheet?.items ?? {}).map(([item, count]) => {
+        const { cost, bundle = 1 } = ITEMS[item as ItemId];
+        return (cost * count) / bundle;
+      });
+      return worth.reduce((sum, cost) => sum + cost, sheet?.money ?? 0) / 100;
+    });
+    expect(values).toEqual(expected);
   });
 
   it('a human acolyte learns magic twice, from two lists', () => {
@@ -272,6 +337,14 @@ describe('a character at random', () => {
             expect(score).toBeGreaterThanOrEqual(13);
             expect(score).toBeLessThanOrEqual(count < 19 ? 20 : 30);
           }
+          const owned = createInventory(sheet, ITEMS);
+          expect(purseValue(owned.purse)).toBe(sheet.money);
+          for (const [id, amount] of Object.entries(sheet.items)) {
+            if (!ITEMS[id as ItemId].contents) {
+              expect(countOf(owned, id)).toBeGreaterThanOrEqual(amount);
+            }
+          }
+          expect(sheet.money).toBeGreaterThan(0);
           expect(maxHitPoints(sheet)).toBeGreaterThanOrEqual(count);
           expect(sheet.languages).toHaveLength(3);
           expect(sheet.saves).toHaveLength(2);

@@ -51,6 +51,8 @@ export default async function run(log: (line: string) => void) {
   borin = pick(borin, 'background/soldier/gaming-set', 'dice');
   borin = pick(borin, 'class/fighter/1/fighting-style', 'defense');
   borin = pick(borin, 'class/fighter/1/skills', 'athletics', 'perception');
+  borin = pick(borin, 'background/soldier/equipment', 'a');
+  borin = pick(borin, 'class/fighter/1/equipment', 'a');
   log('---');
   show(borin);
   borin = pick(borin, 'class/fighter/1/skills', 'survival', 'perception');

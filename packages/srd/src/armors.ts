@@ -26,18 +26,26 @@ export const ARMORS = {
     noisy: true,
   },
   'ring-mail': { id: 'ring-mail', category: 'heavy', base: 14, noisy: true },
-  'chain-mail': { id: 'chain-mail', category: 'heavy', base: 16, noisy: true },
+  'chain-mail': {
+    id: 'chain-mail',
+    category: 'heavy',
+    base: 16,
+    noisy: true,
+    strength: 13,
+  },
   'splint-armor': {
     id: 'splint-armor',
     category: 'heavy',
     base: 17,
     noisy: true,
+    strength: 15,
   },
   'plate-armor': {
     id: 'plate-armor',
     category: 'heavy',
     base: 18,
     noisy: true,
+    strength: 15,
   },
 } satisfies Record<string, Armor>;
 

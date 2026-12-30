@@ -99,13 +99,18 @@ export interface Combatant {
   underwater: boolean;
   /** In dim light or darkness, when no map says it. */
   shaded: boolean;
+  /** Moves more than it can carry: 5 feet at most. The game says so. */
+  overloaded: boolean;
   /** `null` on its own feet. */
   riding: Riding | null;
   /** How many attacks one Attack action gives. */
   attacksPerAction: number;
   /** The ids of the weapons in hand. */
   wielded: string[];
-  /** What is left to shoot, by id of weapon. */
+  /**
+   * What is left to shoot, by id of the ammunition of the weapon, or of the
+   * weapon itself when it names none.
+   */
   ammunition: Record<string, number>;
   /** Took the Dodge action, until the start of its next turn. */
   dodging: boolean;
@@ -125,6 +130,7 @@ export type CombatantInput = Pick<Combatant, 'creature'> &
       | 'speeds'
       | 'underwater'
       | 'shaded'
+      | 'overloaded'
       | 'riding'
       | 'attacksPerAction'
       | 'wielded'
@@ -470,6 +476,8 @@ export type CombatRefusal =
   | { code: 'combat.out-of-range'; detail: { distance: number; max: number } }
   | { code: 'combat.not-wielded'; detail: { weapon: string } }
   | { code: 'combat.no-free-hand'; detail: { weapon: string } }
+  /** It already holds a shield, or has none to put down. */
+  | { code: 'combat.shield'; detail: { id: string } }
   | { code: 'combat.no-ammunition'; detail: { weapon: string } }
   | { code: 'combat.no-resource'; detail: { resource: string; left: number } }
   | { code: 'combat.charmed'; detail: { by: string } }

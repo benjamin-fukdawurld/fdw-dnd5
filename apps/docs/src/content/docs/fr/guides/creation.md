@@ -88,6 +88,8 @@ const combatant = combatantOf(sheet, {
 
 `raised` retient les caractéristiques que chaque don a augmentées.
 
+`items` et `money` sont ce que le personnage possède au départ, selon les choix nommés `equipment` de son historique et de sa première classe. `createInventory(sheet, ITEMS)` en fait un [inventaire](/fdw-dnd5/fr/guides/inventory/). Dès le niveau 5, `startingMoney(level, roll)` donne l'argent que le meneur peut ajouter, d'après un d10.
+
 Pour que les traits et les dons agissent en combat, donnez aussi `traits: TRAITS` : voir [Les traits et les dons](/fdw-dnd5/fr/guides/traits/).
 
 ## Ajouter les siens

@@ -88,6 +88,8 @@ const combatant = combatantOf(sheet, {
 
 `raised` holds the abilities that each feat has raised.
 
+`items` and `money` are what the character starts with, from the choices named `equipment` of its background and of its first class. `createInventory(sheet, ITEMS)` makes an [inventory](/fdw-dnd5/guides/inventory/) of them. From level 5, `startingMoney(level, roll)` gives the money that the game master may add, from a d10.
+
 For the traits and the feats to act in a fight, give `traits: TRAITS` too: see [Traits and feats](/fdw-dnd5/guides/traits/).
 
 ## Add your own

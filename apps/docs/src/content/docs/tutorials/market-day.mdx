@@ -1,0 +1,19 @@
+---
+title: Market day
+description: A dwarf sells an armor too heavy for them, shares their load and has arrows made.
+---
+
+import Example from '../../../components/Example.astro';
+
+Bryn is a soldier who became a fighter. They leave with the equipment that both give, and soon find that the armor is the wrong one.
+
+<Example name="market" />
+
+1. **The sheet knows what Bryn starts with.** `createInventory` reads its `items` and its `money`, and opens the pack. The backpack stops at 30 pounds: the torches and the rope stay outside.
+2. **The mail asks for a strength of 13.** Bryn has 10: they lose 10 feet of speed.
+3. **The mail sells for half its price.** `buy` then pays for the leather with the coins of the purse.
+4. **`transfer` gives the javelins away.** Both inventories change; the friend's may as well be a mule, or the ground.
+5. **7 arrows were shot, 4 are lost.** A minute after the fight, half of them are found again, rounded down.
+6. **The friend makes 20 arrows.** They know how to use the tools, which Bryn paid for. The wood costs half the price of the arrows, and a day of work.
+
+Next: bags, coins and loads in the [inventory guide](/fdw-dnd5/guides/inventory/).

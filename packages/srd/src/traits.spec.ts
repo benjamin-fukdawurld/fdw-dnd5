@@ -81,6 +81,8 @@ const sheet = (id: string, more: Partial<Sheet> = {}): Sheet => ({
   feats: [],
   features: [],
   raised: {},
+  items: {},
+  money: 0,
   ...more,
 });
 
@@ -111,7 +113,7 @@ const having = (
       hitPoints: 40,
       gear: { weapons },
       wielded: ['longsword'],
-      ammunition: { shortbow: 9 },
+      ammunition: { arrow: 9 },
       ...extra,
       traits: TRAITS,
     },

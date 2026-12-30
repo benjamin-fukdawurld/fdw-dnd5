@@ -167,3 +167,5 @@ function swapInitiative(state, id, ally): state; // avant le premier tour
 - **`followUp`, dans le budget**, dit que l'action Attaquer a eu lieu à ce tour. Il reste vrai jusqu'à sa fin : que la suite vienne « juste après » est laissé au jeu.
 - **`swapInitiative` est une fonction sur l'état**, et non une question posée par `begin` : le joueur voit tout l'ordre avant de choisir.
 - **Une monture ou un cavalier dont la taille ne convient plus** se séparent.
+- **La vitesse compte l'armure et la charge** (lot 8) : 10 pieds de moins sans la force exigée, 5 pieds au plus en surcharge (`overloaded`).
+- **`changeShield` prend l'action Utiliser**, et une main libre. Changer d'armure prend des minutes : c'est hors d'un combat.

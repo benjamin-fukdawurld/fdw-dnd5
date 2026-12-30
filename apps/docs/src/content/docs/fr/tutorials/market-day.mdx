@@ -1,0 +1,19 @@
+---
+title: Jour de marché
+description: Un nain vend une armure trop lourde pour lui, partage sa charge et fait faire des flèches.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Bryn est un soldat devenu guerrier. Il part avec l'équipement que donnent les deux, et découvre vite que l'armure n'est pas pour lui.
+
+<Example name="market" />
+
+1. **La fiche sait avec quoi il commence.** `createInventory` lit ses `items` et son `money`, et ouvre le paquetage. Le sac à dos s'arrête à 30 livres : les torches et la corde restent dehors.
+2. **La cotte exige 13 en force.** Bryn a 10 : il perd 10 pieds de vitesse.
+3. **La cotte se vend à la moitié de son prix.** `buy` paie ensuite le cuir avec les pièces de la bourse.
+4. **`transfer` donne les javelines.** Les deux inventaires changent ; celui de l'ami pourrait être celui d'une mule, ou le sol.
+5. **7 flèches tirées, 4 perdues.** Une minute après le combat, on en retrouve la moitié, arrondie en dessous.
+6. **L'ami fabrique 20 flèches.** Il maîtrise les outils, que Bryn a payés. Le bois coûte la moitié du prix des flèches, et un jour de travail.
+
+Ensuite : les sacs, les pièces et la charge, dans le [guide de l'inventaire](/fdw-dnd5/fr/guides/inventory/).

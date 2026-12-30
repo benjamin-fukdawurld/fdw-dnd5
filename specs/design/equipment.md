@@ -1,10 +1,10 @@
 # `@fdw-dnd5/equipment`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lot 5, étape 1).
+Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lot 5, étape 1), puis le 30 décembre 2026 (lot 8, étape 1) par l'inventaire.
 
 Les armes et les armures : la classe d'armure, le jet d'attaque et les dégâts à lancer, d'après une créature de [`character`](character.md).
 
-**Hors périmètre** : lancer et appliquer les dégâts, la portée, les munitions, les mains occupées (`combat`) ; le poids, l'argent, l'inventaire ; la force exigée par une armure lourde, qui agit sur la vitesse ; un catalogue d'armes et d'armures ([`srd`](srd.md)).
+**Hors périmètre** : lancer et appliquer les dégâts, la portée, les munitions, les mains occupées (`combat`) ; ce que fait un objet quand on l'utilise (lot 8, étape 2) ; les objets magiques (lot 13) ; un catalogue ([`srd`](srd.md)).
 
 ## L'API
 
@@ -47,6 +47,45 @@ function improvisedWeapon(id, damageType, more?): Weapon;
 
 function gearEffect(creature: string, gear): MiddlewareConfig;
 function gearSource(creature: string): string;
+
+const ARMOR_MINUTES; // mettre et retirer, par catégorie
+function changeMinutes(from, to): number;
+function armorBurden(creature, gear): 0 | 10; // la force qui manque
+```
+
+L'inventaire :
+
+```ts
+interface Item {
+  id: string;
+  category: ItemCategory;
+  cost: number; // en pièces de cuivre
+  weight: number; // en livres
+  bundle?: number; // le prix et le poids sont ceux du lot
+  holds?: { pounds?; only?; cubicFeet?; pints? };
+  contents?: Record<string, number>; // un paquetage
+  valuable?: boolean;
+  usableAs?: string;
+  crafting?: { tools: string[]; days?: number };
+}
+interface Stack {
+  key: string;
+  item: string;
+  count: number;
+  in: string | null;
+}
+interface Inventory {
+  purse: Purse;
+  stacks: Stack[];
+}
+
+(createPurse, pay, addCoins, toCoins, purseValue, purseWeight);
+(priceOf, saleValue, weightOf, barding);
+(createInventory, addItem, removeItem, moveItem, transfer, unpack);
+(roomFor, stacksIn, countOf, stackWeight, inventoryWeight, inventoryLoad);
+(buy, sell, ammunitionOf, settleAmmunition);
+(carryingCapacity, loadOf, loadedSpeed, teamCapacity);
+(craftingOf, craft);
 ```
 
 ## Les décisions
@@ -64,3 +103,12 @@ function gearSource(creature: string): string;
 - **L'attaque à mains nues est une arme**, d'une catégorie à elle (`unarmed`) que tout le monde maîtrise. Un moine la remplace dans son équipement par une arme du même identifiant.
 - **`improvised` est aussi une catégorie** : personne ne la maîtrise, sauf un don qui l'ajoute à `training.weapons`.
 - **`heavy` se règle ici**, car il ne dépend que de la créature et de l'arme. `light`, `loading` et les bottes dépendent du tour : `combat` s'en charge.
+- **L'inventaire est à part de `Gear`** : l'un dit ce que l'on possède, l'autre ce que l'on porte et tient en combat. Les identifiants sont les mêmes.
+- **L'inventaire est ici, pas dans `fdw-tgk`** : les pièces, les livres, les lots et la charge sont ceux de D&D. Ce qui resterait de général (des piles dans des contenants) est trop peu pour un package.
+- **Il ne contient que des identifiants.** Le catalogue est donné à chaque fonction, comme à `resolveBuild` : une sauvegarde reste petite, et un objet magique est une entrée de plus.
+- **Tous les montants sont en pièces de cuivre**, donc entiers. Un lot garde son prix entier : une bille de fronde vaut un cinquième de pièce.
+- **Une pile a une clé**, car deux sacs à dos n'ont pas le même contenu. Les contenants ne s'empilent jamais.
+- **Le volume n'est pas vérifié** : le SRD donne celui des contenants, mais d'aucun objet. Un contenant pour un liquide ne prend pas d'objet.
+- **Une erreur, pas un refus** : hors d'un pipeline, comme pour `effects`. `roomFor`, `purseValue` et `craftingOf` répondent avant.
+- **Les munitions se comptent par objet**, et non plus par arme : deux arcs partagent leurs flèches. Une arme qui ne nomme pas sa munition garde son propre compte.
+- **`overloaded` est dit par le jeu**, comme `underwater` : un combat ne connaît pas l'inventaire.

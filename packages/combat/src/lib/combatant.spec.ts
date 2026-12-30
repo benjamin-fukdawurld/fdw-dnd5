@@ -87,6 +87,8 @@ describe('combatantOf', () => {
     feats: [],
     features: [],
     raised: {},
+    items: {},
+    money: 0,
   };
 
   it('reads what a fight needs on the sheet', () => {

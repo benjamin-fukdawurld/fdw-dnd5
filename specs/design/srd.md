@@ -1,10 +1,10 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète.
 
 Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`).
 
-**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, le prix, le poids et la force exigée par une armure lourde (lot 8), les munitions comme objets (lot 8), l'équipement de départ (lot 8), les capacités des classes (lot 11), les sorts des lignages et d'Initié à la magie (lot 9), Rappel de sort (lot 10), la transe de l'elfe et l'inspiration de l'humain (lot 8).
+**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, ce que fait le matériel et les poisons (lot 8, étape 2), les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), les sorts des lignages et d'Initié à la magie (lot 9), Rappel de sort (lot 10), la transe de l'elfe et l'inspiration de l'humain (lot 8).
 
 ## L'API
 
@@ -28,6 +28,13 @@ const TOOLS; // 37 outils, et toolsOf(category)
 
 // @fdw-dnd5/srd/languages
 (STANDARD_LANGUAGES, RARE_LANGUAGES, LANGUAGE_NAMES);
+
+// @fdw-dnd5/srd/items
+const ITEMS: Record<ItemId, Item>; // les armes, armures et outils compris
+const ITEM_NAMES;
+
+// @fdw-dnd5/srd/mounts
+(MOUNTS, LAND_VEHICLES, SHIPS, MOUNT_NAMES);
 
 // @fdw-dnd5/srd/catalog
 const CATALOG: Catalog; // le tout, pour resolveBuild
@@ -61,3 +68,7 @@ const ATTRIBUTION: string;
 - **Le dé de feu ou de froid du goliath s'ajoute aux dégâts de l'attaque**, au lieu d'en être d'autres : une cible à terre ne rate pas deux sauvegardes contre la mort pour un seul coup.
 - **Les téléportations se paient ici et se font sur la carte** : `srd` ne dépend pas de `space`.
 - **Savoir s'il y a de la pierre** sous un nain reste au jeu.
+- **`items` reprend les identifiants** de `weapons`, `armors` et `tools`, et leur donne un prix et un poids. `Weapon` et `Armor` n'en ont pas : un combat n'en a pas besoin.
+- **Une monture n'est pas un objet** : on la paie avec `pay`, mais on ne la met pas dans un sac.
+- **L'équipement de départ est un choix comme un autre** de l'historique et de la classe (`equipment`), avec ses propres choix quand le SRD laisse la variante ouverte.
+- **Le texte de référence est le PDF officiel du SRD 5.2.1.** Il corrige la copie locale : les jeux se testent avec la sagesse, l'herboriste fabrique aussi la bougie et la trousse de soins.

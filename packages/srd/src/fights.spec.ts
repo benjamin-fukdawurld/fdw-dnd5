@@ -78,6 +78,8 @@ const fighters = fc
         feats: traits.filter(isFeat),
         features: [dragon, ...traits.filter((id) => !isFeat(id))],
         raised: { 'boon-of-irresistible-offense': ['strength'] },
+        items: {},
+        money: 0,
       };
       return combatantOf(sheet, {
         ...input,
@@ -86,7 +88,7 @@ const fighters = fc
           armor: ARMORS['chain-mail'],
           weapons: [longsword, greatsword, shortsword, dagger, shortbow],
         },
-        ammunition: { shortbow: 20 },
+        ammunition: { arrow: 20 },
         attacksPerAction: 2,
       });
     }),

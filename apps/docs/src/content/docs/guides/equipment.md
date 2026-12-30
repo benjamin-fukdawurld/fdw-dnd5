@@ -66,6 +66,8 @@ A weapon made to be thrown, such as a handaxe, is not `ranged`. A bite or claws 
 - **`improvisedWeapon('chair', 'bludgeoning')`** gives an object to hit with or to throw: 1d4, without the proficiency unless `training.weapons` holds `improvised`.
 - **`extra: true`**, given to `weaponDamage`, leaves the ability out unless it is negative, as for a second light weapon.
 
+`ammunition` names the item that a weapon shoots: a shortbow and a longbow share their arrows. What a creature owns beyond its gear goes in an [inventory](/fdw-dnd5/guides/inventory/).
+
 `light`, `loading` and the `mastery` of a weapon act in a [fight](/fdw-dnd5/guides/combat/#attack).
 
 ## What an armor costs
@@ -74,6 +76,8 @@ A weapon made to be thrown, such as a handaxe, is not `ranged`. A bite or claws 
 
 - on strength and dexterity, in an armor without the training;
 - on stealth, in a `noisy` armor.
+
+An armor with a `strength` also takes 10 feet of speed from a weaker wearer: `armorBurden(creature, gear)`. In a fight, `combat` counts it.
 
 ```ts
 pipeline.use(gearEffect('doran', gear));

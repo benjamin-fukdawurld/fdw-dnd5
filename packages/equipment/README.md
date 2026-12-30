@@ -1,10 +1,11 @@
 # @fdw-dnd5/equipment
 
 The weapons and armors of D&D 5e: armor class, attack rolls, damage to roll, and
-what an armor costs.
+what an armor costs. The inventory: bags, coins, weight, trade and crafting.
 
-- Guide: `apps/docs/src/content/docs/guides/equipment.md`
-- Tutorial, with a live example: `apps/docs/src/content/docs/tutorials/equip-a-character.mdx`
+- Guides, in `apps/docs/src/content/docs/guides`: `equipment.md`, `inventory.md`
+- Tutorials, with live examples, in `apps/docs/src/content/docs/tutorials`:
+  `equip-a-character.mdx`, `market-day.mdx`
 - Design (French): `specs/design/equipment.md`
 
 ```sh

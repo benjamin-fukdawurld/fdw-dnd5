@@ -9,19 +9,21 @@ sidebar:
 
 Chaque domaine a son point d'entrée : un jeu ne charge que ce qu'il utilise.
 
-| Point d'entrée              | Contenu                                                                                       |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `@fdw-dnd5/srd/weapons`     | `WEAPONS`, les 38 armes, et `WEAPON_NAMES`                                                    |
-| `@fdw-dnd5/srd/armors`      | `ARMORS`, les 12 armures, `SHIELDS`, et `ARMOR_NAMES`                                         |
-| `@fdw-dnd5/srd/catalog`     | `CATALOG`, les six suivants réunis, pour [créer un personnage](/fdw-dnd5/fr/guides/creation/) |
-| `@fdw-dnd5/srd/species`     | `SPECIES`, les 9 espèces, `SPECIES_NAMES` et `TRAIT_NAMES`                                    |
-| `@fdw-dnd5/srd/backgrounds` | `BACKGROUNDS`, les 4 historiques, et `BACKGROUND_NAMES`                                       |
-| `@fdw-dnd5/srd/classes`     | `CLASSES`, les 12 classes, et `CLASS_NAMES`                                                   |
-| `@fdw-dnd5/srd/feats`       | `FEATS`, les 17 dons, et `FEAT_NAMES`                                                         |
-| `@fdw-dnd5/srd/traits`      | `TRAITS`, ce que font en combat les [traits et les dons](/fdw-dnd5/fr/guides/traits/)         |
-| `@fdw-dnd5/srd/tools`       | `TOOLS`, les 37 outils, `toolsOf(category)`, et `TOOL_NAMES`                                  |
-| `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, et `LANGUAGE_NAMES`                                   |
-| `@fdw-dnd5/srd`             | `ATTRIBUTION`, le texte que la licence demande                                                |
+| Point d'entrée              | Contenu                                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@fdw-dnd5/srd/weapons`     | `WEAPONS`, les 38 armes, et `WEAPON_NAMES`                                                                                                 |
+| `@fdw-dnd5/srd/armors`      | `ARMORS`, les 12 armures, `SHIELDS`, et `ARMOR_NAMES`                                                                                      |
+| `@fdw-dnd5/srd/catalog`     | `CATALOG`, les six suivants réunis, pour [créer un personnage](/fdw-dnd5/fr/guides/creation/)                                              |
+| `@fdw-dnd5/srd/species`     | `SPECIES`, les 9 espèces, `SPECIES_NAMES` et `TRAIT_NAMES`                                                                                 |
+| `@fdw-dnd5/srd/backgrounds` | `BACKGROUNDS`, les 4 historiques, et `BACKGROUND_NAMES`                                                                                    |
+| `@fdw-dnd5/srd/classes`     | `CLASSES`, les 12 classes, et `CLASS_NAMES`                                                                                                |
+| `@fdw-dnd5/srd/feats`       | `FEATS`, les 17 dons, et `FEAT_NAMES`                                                                                                      |
+| `@fdw-dnd5/srd/traits`      | `TRAITS`, ce que font en combat les [traits et les dons](/fdw-dnd5/fr/guides/traits/)                                                      |
+| `@fdw-dnd5/srd/tools`       | `TOOLS`, les 37 outils et la difficulté de leurs usages, `toolsOf(category)`, `TOOL_NAMES`, et `TOOL_USE_NAMES`                            |
+| `@fdw-dnd5/srd/items`       | `ITEMS`, tout ce que l'on peut posséder, avec son prix et son poids, pour un [inventaire](/fdw-dnd5/fr/guides/inventory/), et `ITEM_NAMES` |
+| `@fdw-dnd5/srd/mounts`      | `MOUNTS`, `LAND_VEHICLES`, `SHIPS`, et `MOUNT_NAMES`                                                                                       |
+| `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, et `LANGUAGE_NAMES`                                                                                |
+| `@fdw-dnd5/srd`             | `ATTRIBUTION`, le texte que la licence demande                                                                                             |
 
 ```ts
 import { ARMORS, SHIELDS } from '@fdw-dnd5/srd/armors';
@@ -41,7 +43,7 @@ Les identifiants sont en anglais, dans le type `WeaponId` ou `ArmorId`. Les noms
 
 N'y sont pas encore :
 
-- le prix et le poids, la force exigée par une armure lourde, l'équipement donné par un historique ou une classe ;
+- ce que font le matériel et les poisons en combat, les prix d'une auberge et d'un service ;
 - les capacités des classes, sauf les dons, le style de combat et le nom de leur magie ;
 - les sorts d'un lignage ou d'Initié à la magie.
 

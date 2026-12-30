@@ -43,11 +43,23 @@
       "import": "./dist/feats.js",
       "default": "./dist/feats.js"
     },
+    "./items": {
+      "@fdw-dnd5/source": "./src/items.ts",
+      "types": "./dist/items.d.ts",
+      "import": "./dist/items.js",
+      "default": "./dist/items.js"
+    },
     "./languages": {
       "@fdw-dnd5/source": "./src/languages.ts",
       "types": "./dist/languages.d.ts",
       "import": "./dist/languages.js",
       "default": "./dist/languages.js"
+    },
+    "./mounts": {
+      "@fdw-dnd5/source": "./src/mounts.ts",
+      "types": "./dist/mounts.d.ts",
+      "import": "./dist/mounts.js",
+      "default": "./dist/mounts.js"
     },
     "./species": {
       "@fdw-dnd5/source": "./src/species.ts",

@@ -141,6 +141,14 @@ describe('maxHitPoints', () => {
     );
   });
 
+  it('keeps how many sizes larger it carries', () => {
+    const goliath = createCharacter(input({ carrySizes: 1 }));
+    expect(levelUp(goliath, fighter).carrySizes).toBe(1);
+    expect(() => createCharacter(input({ carrySizes: 0.5 }))).toThrow(
+      'Invalid carrying size of "mira": 0.5',
+    );
+  });
+
   it('refuses the roll of a level that has none', () => {
     for (const at of [1, 5]) {
       const classes = [{ ...fighter, level: 4, rolls: { [at]: 3 } }];

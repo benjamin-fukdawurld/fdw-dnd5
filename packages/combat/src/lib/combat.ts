@@ -37,6 +37,7 @@ import {
   UNARMED_STRIKE,
   weaponDamage,
   weaponMastery,
+  type Shield,
   type Weapon,
 } from '@fdw-dnd5/equipment';
 import {
@@ -1406,6 +1407,33 @@ export class Combat<C extends CombatState = CombatState> {
   }
 
   /**
+   * Puts on a shield, or puts down its own with `null`, with the Utilize
+   * action. An armor takes minutes: see `ARMOR_MINUTES`.
+   */
+  changeShield(
+    ctx: Context<C>,
+    id: string,
+    shield: Shield | null,
+  ): Promise<Result<C>> {
+    return this.act(ctx, 'Change the shield', async (child) => {
+      this.pay(child, id, 'action');
+      const { gear } = findCombatant(child.value, id);
+      if ((gear.shield === null) === (shield === null)) {
+        child.refuse({ code: 'combat.shield', detail: { id } });
+      }
+      if (shield && handsLeft(child.value, id) < 1) {
+        child.refuse({
+          code: 'combat.no-free-hand',
+          detail: { weapon: shield.id },
+        });
+      }
+      this.edit(child, id, (combatant) => {
+        combatant.gear.shield = shield;
+      });
+    });
+  }
+
+  /**
    * The Ready action, until the start of its next turn. When the `trigger`
    * happens, the game calls `trigger`.
    */
@@ -1979,8 +2007,9 @@ export class Combat<C extends CombatState = CombatState> {
         }
 
         const shoots = weapon.properties.includes('ammunition');
-        const left = Object.hasOwn(attacker.ammunition, weapon.id)
-          ? attacker.ammunition[weapon.id]
+        const shot = weapon.ammunition ?? weapon.id;
+        const left = Object.hasOwn(attacker.ammunition, shot)
+          ? attacker.ammunition[shot]
           : 0;
         if (shoots && left < 1) {
           ctx.refuse({
@@ -1989,7 +2018,7 @@ export class Combat<C extends CombatState = CombatState> {
           });
         }
         this.edit(ctx, request.attacker, (combatant) => {
-          if (shoots) combatant.ammunition[weapon.id] = left - 1;
+          if (shoots) combatant.ammunition[shot] = left - 1;
           if (attack.thrown) {
             combatant.wielded = release(combatant.wielded, weapon.id);
           }

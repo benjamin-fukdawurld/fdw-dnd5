@@ -251,8 +251,61 @@ describe('a build, step by step', () => {
       feats: [],
       features: ['stubborn', 'style'],
       raised: {},
+      items: {},
+      money: 0,
     });
     expect(maxHitPoints(sheetOf(done))).toBe(10 + 2 + 1);
+  });
+
+  it('starts with what its origin and its first class give', () => {
+    const kit: Choice = {
+      id: 'equipment',
+      kind: 'option',
+      options: {
+        a: {
+          items: { rope: 1, dart: 5 },
+          itemsPicked: ['class/smith/1/tool'],
+          money: 300,
+        },
+        b: { money: 5000 },
+      },
+    };
+    const smith = {
+      id: 'smith',
+      hitDie: 8,
+      primary: [],
+      // Before the tool that it refers to.
+      choices: [kit, { id: 'tool', kind: 'tool' }],
+      multiclass: {},
+    } as const;
+    const rich: Catalog = {
+      ...catalog,
+      species: { porter: { id: 'porter', carrySizes: 1 } },
+      backgrounds: { sailor: { id: 'sailor', items: { rope: 2 }, money: 50 } },
+      classes: { ...catalog.classes, smith },
+      tools: ['hammer', 'dice'],
+    };
+    let mira = build({
+      species: 'porter',
+      background: 'sailor',
+      levels: levels('smith'),
+    });
+    mira = pick(mira, 'class/smith/1/equipment', 'a');
+    const before = sheetOf(resolveBuild(mira, rich));
+    expect(before).toMatchObject({ items: { rope: 3, dart: 5 }, money: 350 });
+    expect(before.items).not.toHaveProperty('hammer');
+    expect(before.carrySizes).toBe(1);
+
+    mira = pick(mira, 'class/smith/1/tool', 'hammer');
+    const { items } = sheetOf(resolveBuild(mira, rich));
+    expect(items).toEqual({ rope: 3, dart: 5, hammer: 1 });
+    mira = pick(mira, 'class/smith/1/equipment', 'b');
+    const gold = sheetOf(resolveBuild(mira, rich));
+    expect(gold).toMatchObject({ items: { rope: 2 }, money: 5050 });
+
+    // A second class gives none.
+    const second = build({ ...mira, levels: levels('warrior', 'smith') });
+    expect(sheetOf(resolveBuild(second, rich)).money).toBe(50);
   });
 
   it('changes neither the build nor the catalog', () => {

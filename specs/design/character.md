@@ -101,3 +101,5 @@ interface Catalog { common?; species; backgrounds; classes; feats; tools; langua
 - **`levelUp` reste pour une fiche écrite à la main.** Il ne propose aucun choix.
 - **Un trait qui n'agit qu'en combat n'est qu'un nom** dans `features` ou `feats`. Son effet est dans `@fdw-dnd5/srd/traits`, que `combat` fait agir.
 - **La fiche retient ce que chaque don a augmenté** (`raised`) : la Faveur d'assaut irrésistible compte avec cette caractéristique.
+- **L'équipement de départ est dans la fiche** (`items`, `money`), pas dans un inventaire : `character` ne connaît pas les objets. `itemsPicked` donne l'outil choisi ailleurs, comme le jeu du soldat.
+- **`carrySizes`** porte la forte carrure du goliath, que `equipment` lit pour sa charge.

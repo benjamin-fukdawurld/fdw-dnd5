@@ -4,6 +4,13 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 8, étape 1 : l'inventaire**, selon le [design](design/equipment.md) d'`equipment`. Ce que font les objets et les repos sont les étapes 2 et 3.
+  - `equipment` gagne les pièces, les objets, les contenants, le poids et la charge, l'achat, la vente, la fabrication et les munitions retrouvées après un combat.
+  - `srd` gagne `items`, tout ce qui s'achète et se porte, et `mounts`, les montures et les véhicules. Les outils ont la difficulté de leurs usages.
+  - La création propose l'équipement de départ de l'historique et de la classe, ou leur argent.
+  - `combat` compte la force exigée par une armure et la surcharge, et gagne `changeShield`. Les munitions se comptent par objet (`arrow`) et non plus par arme.
+  - Les données ont été comparées au tableau du SRD officiel, dont le PDF contient aussi le glossaire. Un défaut corrigé : trois jeux sur quatre se testaient avec une autre caractéristique que la sagesse.
+  - Un guide, un tutoriel, « Jour de marché », avec un exemple vivant, testé. Des inventaires reçoivent des actions tirées au hasard, sans jamais perdre ni créer un objet.
 - **Lot 7, étape 2 : les traits et les dons en combat.** Le lot 7 est terminé. Ce qui dépend d'un sort ou d'un repos est aux lots 8 à 10.
   - `srd` gagne `@fdw-dnd5/srd/traits` ([design](design/srd.md)) : les traits des neuf espèces, Vigilant, Agresseur sauvage, Lutteur, les quatre styles de combat et les faveurs épiques. Ce qui aide toujours agit tout seul, le reste se demande au joueur ou s'appelle à son tour.
   - `combatantOf` pose les effets et les ressources d'après la fiche, et `Combat` reçoit leurs définitions.

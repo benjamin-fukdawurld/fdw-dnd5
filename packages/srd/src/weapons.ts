@@ -118,6 +118,7 @@ export const WEAPONS = {
     damageType: 'piercing',
     properties: ['ammunition', 'loading', 'two-handed'],
     range: { normal: 80, long: 320 },
+    ammunition: 'bolt',
     mastery: 'slow',
   },
   shortbow: {
@@ -128,6 +129,7 @@ export const WEAPONS = {
     damageType: 'piercing',
     properties: ['ammunition', 'two-handed'],
     range: { normal: 80, long: 320 },
+    ammunition: 'arrow',
     mastery: 'vex',
   },
   sling: {
@@ -138,6 +140,7 @@ export const WEAPONS = {
     damageType: 'bludgeoning',
     properties: ['ammunition'],
     range: { normal: 30, long: 120 },
+    ammunition: 'sling-bullet',
     mastery: 'slow',
   },
   battleaxe: {
@@ -316,6 +319,7 @@ export const WEAPONS = {
     damageType: 'piercing',
     properties: ['ammunition', 'loading'],
     range: { normal: 25, long: 100 },
+    ammunition: 'needle',
     mastery: 'vex',
   },
   'hand-crossbow': {
@@ -326,6 +330,7 @@ export const WEAPONS = {
     damageType: 'piercing',
     properties: ['ammunition', 'light', 'loading'],
     range: { normal: 30, long: 120 },
+    ammunition: 'bolt',
     mastery: 'vex',
   },
   'heavy-crossbow': {
@@ -336,6 +341,7 @@ export const WEAPONS = {
     damageType: 'piercing',
     properties: ['ammunition', 'heavy', 'loading', 'two-handed'],
     range: { normal: 100, long: 400 },
+    ammunition: 'bolt',
     mastery: 'push',
   },
   longbow: {
@@ -346,6 +352,7 @@ export const WEAPONS = {
     damageType: 'piercing',
     properties: ['ammunition', 'heavy', 'two-handed'],
     range: { normal: 150, long: 600 },
+    ammunition: 'arrow',
     mastery: 'slow',
   },
   musket: {
@@ -356,6 +363,7 @@ export const WEAPONS = {
     damageType: 'piercing',
     properties: ['ammunition', 'loading', 'two-handed'],
     range: { normal: 40, long: 120 },
+    ammunition: 'firearm-bullet',
     mastery: 'slow',
   },
   pistol: {
@@ -366,6 +374,7 @@ export const WEAPONS = {
     damageType: 'piercing',
     properties: ['ammunition', 'loading'],
     range: { normal: 30, long: 90 },
+    ammunition: 'firearm-bullet',
     mastery: 'vex',
   },
 } satisfies Record<string, Weapon>;

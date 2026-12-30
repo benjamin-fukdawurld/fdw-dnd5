@@ -18,7 +18,7 @@ const doran = createCombatant({
   hitPoints: maxHitPoints(sheet),
   deathSaves: true, // without it, a creature dies at 0 hit points
   wielded: ['longsword'],
-  ammunition: { shortbow: 20 },
+  ammunition: { arrow: 20 },
 });
 
 const combat = new Combat(randomRoller());
@@ -77,6 +77,7 @@ They all take the context of a middleware on the state.
 | `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Gives advantage; stabilizes, or wakes up who was knocked out     |
 | `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Waits for something, then acts                                   |
 | `interact(ctx, id)`, `utilize(ctx, id)`                                     | Handles an object: once for free, then with the action           |
+| `changeShield(ctx, id, shield)`                                             | Puts on a shield, or puts down its own with `null`               |
 | `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                  |
 | `leaveReach(ctx, id, threats)`                                              | Offers the opportunity attacks                                   |
 | `spend(ctx, id, cost)`                                                      | Uses an action for what your game does itself                    |
@@ -104,6 +105,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 | `combat.out-of-range`                                     | Beyond the reach or the long range                                          |
 | `combat.not-wielded`, `combat.no-free-hand`               | The weapon is not in hand, or needs the other one                           |
 | `combat.no-ammunition`                                    | Nothing left to shoot                                                       |
+| `combat.shield`                                           | Already has a shield, or none to put down                                   |
 | `combat.loading`                                          | The weapon was already fired with this action                               |
 | `combat.no-extra`                                         | Nothing allows this extra attack, or no longer                              |
 | `combat.no-follow-up`                                     | Only after the Attack action, in the same turn                              |
@@ -220,6 +222,10 @@ The mount must be at least one size larger than its rider. Your game checks that
 - **An independent mount** keeps its turns and its actions: `{ controlled: false }`.
 - **A rider falls off**, prone, when they or their mount fall prone, or when the mount is pushed, unless they succeed on a saving throw. `shove`, the masteries, `fall`, `knockProne` and `push` ask for it. Call `unseat` when your game moves the mount against its will.
 - If one of the two dies or falls unconscious, or if the rider is pushed, they are apart at once, with a `combat.unseated` event.
+
+### A load too heavy
+
+`overloaded: true`, on a creature that moves more than it can carry, leaves it 5 feet of speed at most. Your game says so, from its [inventory](/fdw-dnd5/guides/inventory/#weight).
 
 ### Underwater
 

@@ -37,3 +37,22 @@ export function bonusFeatsFor(points: number): number {
   const extra = points - EXPERIENCE[MAX_LEVEL - 1];
   return Math.max(0, Math.floor(extra / BONUS_FEAT));
 }
+
+/** The first level, a fixed amount, and what the die is multiplied by. */
+const STARTING_MONEY = [
+  [17, 2_000_000, 25_000],
+  [11, 500_000, 25_000],
+  [5, 50_000, 2_500],
+] as const;
+
+/**
+ * What a character that starts at a higher level may have on top of its
+ * equipment, in copper pieces, from the roll of a d10.
+ */
+export function startingMoney(level: number, roll: number): number {
+  if (!Number.isInteger(roll) || roll < 1 || roll > 10) {
+    throw new Error(`Invalid roll of a d10: ${roll}`);
+  }
+  const row = STARTING_MONEY.find(([from]) => level >= from);
+  return row ? row[1] + roll * row[2] : 0;
+}

@@ -106,6 +106,7 @@ export const SPECIES = {
     size: 'medium',
     speed: 35,
     features: ['powerful-build'],
+    carrySizes: 1,
     choices: [
       {
         id: 'ancestry',

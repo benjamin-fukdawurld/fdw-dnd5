@@ -159,6 +159,38 @@ const swing: AttackRequest = {
   distance: 5,
 };
 
+describe('what slows a creature down', () => {
+  const plate = {
+    id: 'plate-armor',
+    category: 'heavy',
+    base: 18,
+    strength: 17,
+  } as const;
+  const wearing = (strength: number, more: Partial<CombatantInput> = {}) =>
+    createCombatant({
+      creature: creature('mira'),
+      gear: createGear({ armor: { ...plate, strength } }),
+      hitPoints: 10,
+      ...more,
+    });
+
+  it('an armor that asks for more strength takes 10 feet', () => {
+    expect(currentSpeed(wearing(16))).toBe(30);
+    expect(currentSpeed(wearing(17))).toBe(20);
+    expect(currentSpeed(wearing(17, { speeds: { climb: 20 } }), 'climb')).toBe(
+      10,
+    );
+    expect(currentSpeed(wearing(17, { speed: 5 }))).toBe(0);
+  });
+
+  it('an overload leaves 5 feet at most', () => {
+    const slow = wearing(17, { overloaded: true });
+    expect(currentSpeed(slow)).toBe(5);
+    expect(movementLeft(slow)).toBe(5);
+    expect(currentSpeed({ ...slow, exhaustion: 4 })).toBe(0);
+  });
+});
+
 describe('the special speeds', () => {
   const eagle = () => fighter('mira', { speed: 10, speeds: { fly: 60 } });
 

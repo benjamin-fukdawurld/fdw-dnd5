@@ -7,6 +7,7 @@ import fight from './fight.js';
 import gear from './gear.js';
 import hero from './hero.js';
 import initiative from './initiative.js';
+import market from './market.js';
 import ride from './ride.js';
 import skirmish from './skirmish.js';
 
@@ -81,7 +82,9 @@ describe('the live examples', () => {
       'common/languages: 2 to pick',
       'background/soldier/abilities: 3 to pick',
       'background/soldier/gaming-set: 1 to pick',
+      'background/soldier/equipment: 1 to pick',
       'class/fighter/1/skills: 2 to pick',
+      'class/fighter/1/equipment: 1 to pick',
       'class/fighter/1/fighting-style: 1 to pick',
       '---',
       'class/fighter/1/skills: 1 to pick',
@@ -147,6 +150,20 @@ describe('the live examples', () => {
       'pim: 13 HP left',
       'combat.damaged, combat.damaged, combat.damaged, combat.downed',
       'Breaths left: 2',
+    ]);
+  });
+
+  it('market: sells the mail, then makes arrows', async () => {
+    expect(await output(market)).toEqual([
+      '18 GP, 148.36 lb: free',
+      'In the backpack: 1 caltrops, 1 crowbar, 2 oil, 10 rations, 1 tinderbox',
+      'In chain mail: 20 feet',
+      '10.5 GP, 106.3 lb: free',
+      '10.5 GP, 90.3 lb: free',
+      'The friend: 16 lb',
+      'Arrows: 20, then 16',
+      'Arrow: 8 hours of work',
+      '9 GP, 95.98 lb: free',
     ]);
   });
 

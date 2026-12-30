@@ -1,4 +1,5 @@
 import type { Creature, Sense, Senses } from '@fdw-dnd5/character';
+import { armorBurden, loadedSpeed } from '@fdw-dnd5/equipment';
 import {
   CONDITIONS,
   addEffect,
@@ -54,18 +55,27 @@ export function ownSpeed(
 }
 
 /**
- * The speed, in feet, with what the effects and exhaustion change; 0 for a
- * movement that the creature has no speed for.
+ * The speed, in feet, with what the effects, the armor, the load and exhaustion
+ * change; 0 for a movement that the creature has no speed for.
  */
 export function currentSpeed(
-  combatant: Pick<Combatant, 'exhaustion' | 'speed' | 'speeds'> & Bearer,
+  combatant: Pick<
+    Combatant,
+    'creature' | 'gear' | 'exhaustion' | 'overloaded' | 'speed' | 'speeds'
+  > &
+    Bearer,
   movement: Movement = 'walk',
 ): number {
   if (hasCondition(combatant, ...MOTIONLESS)) return 0;
-  const { effects, exhaustion } = combatant;
+  const { creature, gear, effects, exhaustion, overloaded } = combatant;
   const speed = ownSpeed(combatant, movement);
   if (speed === 0) return 0;
-  return Math.max(0, speed + sumModifiers(effects, 'speed') - 5 * exhaustion);
+  const changed =
+    speed +
+    sumModifiers(effects, 'speed') -
+    armorBurden(creature, gear) -
+    5 * exhaustion;
+  return loadedSpeed(Math.max(0, changed), overloaded ? 'overloaded' : 'free');
 }
 
 /**

@@ -35,6 +35,7 @@ export function createCharacter({
   senses,
   tools,
   languages,
+  carrySizes,
   hitPointsPerLevel,
 }: CharacterInput): Character {
   for (const ability of ABILITIES) abilityModifier(abilities[ability]);
@@ -55,6 +56,9 @@ export function createCharacter({
     }
   }
 
+  if (carrySizes !== undefined && !Number.isInteger(carrySizes)) {
+    throw new Error(`Invalid carrying size of "${id}": ${carrySizes}`);
+  }
   if (hitPointsPerLevel !== undefined && !Number.isInteger(hitPointsPerLevel)) {
     throw new Error(`Invalid hit points of "${id}": ${hitPointsPerLevel}`);
   }
@@ -72,6 +76,7 @@ export function createCharacter({
     ...(senses && { senses: { ...senses } }),
     ...(tools && { tools: [...tools] }),
     ...(languages && { languages: [...languages] }),
+    ...(carrySizes !== undefined && { carrySizes }),
     ...(hitPointsPerLevel !== undefined && { hitPointsPerLevel }),
   };
 }

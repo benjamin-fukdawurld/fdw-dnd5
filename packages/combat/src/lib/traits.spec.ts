@@ -116,6 +116,8 @@ const sheet: Sheet = {
   feats: ['lucky', 'unknown'],
   features: ['rage', 'constructor'],
   raised: {},
+  items: {},
+  money: 0,
 };
 
 describe('the traits of a sheet', () => {

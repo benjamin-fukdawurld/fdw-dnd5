@@ -557,6 +557,85 @@ describe('two light weapons', () => {
   });
 });
 
+describe('the ammunition', () => {
+  it('is shared by the weapons that shoot the same', async () => {
+    const bow = (id: string) =>
+      weapon(id, {
+        ranged: true,
+        properties: ['ammunition'],
+        range,
+        ammunition: 'arrow',
+      });
+    const mira = fighter('mira', {
+      gear: { ...gear, weapons: [bow('shortbow'), bow('longbow')] },
+      wielded: ['shortbow'],
+      ammunition: { arrow: 1, longbow: 9 },
+      attacksPerAction: 2,
+    });
+    const shot = { ...swing, weapon: 'shortbow', distance: 15 };
+    await play(fight(mira, fighter('orc')), [2], async (combat, ctx) => {
+      await combat.attack(ctx, shot);
+      expect(ctx.value.combatants['mira'].ammunition).toMatchObject({
+        arrow: 0,
+      });
+      combat.change(ctx, 'mira', (value) => ({
+        ...value,
+        wielded: ['longbow'],
+      }));
+      expect(
+        await combat.attack(ctx, { ...shot, weapon: 'longbow' }),
+      ).toMatchObject(rejected('combat.no-ammunition', { weapon: 'longbow' }));
+    });
+  });
+});
+
+describe('a shield', () => {
+  const shield = { id: 'shield', bonus: 2 };
+
+  it('takes an action to put on, then to put down', async () => {
+    const { combatants } = await play(
+      fight(fighter('mira'), fighter('orc')),
+      [],
+      async (combat, ctx) => {
+        expect(codeOf(await combat.changeShield(ctx, 'mira', shield))).toBe(
+          'success',
+        );
+        expect(ctx.value.combatants['mira'].gear.shield).toEqual(shield);
+        expect(await combat.changeShield(ctx, 'mira', null)).toMatchObject(
+          rejected('combat.spent', { cost: 'action' }),
+        );
+        combat.change(ctx, 'mira', (value) => ({
+          ...value,
+          budget: { ...value.budget, action: true },
+        }));
+        await combat.changeShield(ctx, 'mira', null);
+      },
+    );
+    expect(combatants['mira'].gear.shield).toBeNull();
+    expect(combatants['mira'].budget.action).toBe(false);
+  });
+
+  it('needs a free hand, and is worn one at a time', async () => {
+    const full = fighter('mira', { wielded: ['sword', 'dagger'] });
+    await play(fight(full, fighter('orc')), [], async (combat, ctx) => {
+      expect(await combat.changeShield(ctx, 'mira', shield)).toMatchObject(
+        rejected('combat.no-free-hand', { weapon: 'shield' }),
+      );
+      expect(await combat.changeShield(ctx, 'mira', null)).toMatchObject(
+        rejected('combat.shield', { id: 'mira' }),
+      );
+      // Refused: the action is still there.
+      expect(ctx.value.combatants['mira'].budget.action).toBe(true);
+    });
+    const worn = fighter('mira', { gear: { ...gear, shield } });
+    await play(fight(worn, fighter('orc')), [], async (combat, ctx) => {
+      expect(await combat.changeShield(ctx, 'mira', shield)).toMatchObject(
+        rejected('combat.shield', { id: 'mira' }),
+      );
+    });
+  });
+});
+
 describe('a loading weapon', () => {
   it('fires once with an action, whatever the attacks', async () => {
     const mira = fighter('mira', {

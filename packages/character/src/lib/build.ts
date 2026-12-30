@@ -76,6 +76,10 @@ export interface Sheet extends Character {
   features: string[];
   /** By feat, the abilities it raised, once for each point. */
   raised: Record<string, Ability[]>;
+  /** What it starts with: how many of each item, before any purchase. */
+  items: Record<string, number>;
+  /** What it starts with, in copper pieces. */
+  money: number;
 }
 
 /** A choice of the character, made or not. */
@@ -198,6 +202,10 @@ class Resolver {
   private size: Grants['size'];
   private speed = 0;
   private hitPointsPerLevel = 0;
+  private carrySizes = 0;
+  private money = 0;
+  private readonly items: Record<string, number> = {};
+  private readonly itemsPicked: string[] = [];
   private readonly senses: Partial<Record<Sense, number>> = {};
   private readonly saves = new Set<Ability>();
   private readonly skills = new Set<Skill>();
@@ -347,6 +355,12 @@ class Resolver {
     this.size = grants.size ?? this.size;
     this.speed = Math.max(this.speed, grants.speed ?? 0);
     this.hitPointsPerLevel += grants.hitPointsPerLevel ?? 0;
+    this.carrySizes = Math.max(this.carrySizes, grants.carrySizes ?? 0);
+    this.money += grants.money ?? 0;
+    for (const [item, count] of Object.entries(grants.items ?? {})) {
+      this.own(item, count);
+    }
+    this.itemsPicked.push(...(grants.itemsPicked ?? []));
     for (const [sense, feet] of Object.entries(grants.senses ?? {})) {
       const known = this.senses[sense as Sense] ?? 0;
       this.senses[sense as Sense] = Math.max(known, feet);
@@ -366,6 +380,11 @@ class Resolver {
       if (Object.hasOwn(given, choice.id)) this.take(pending, given[choice.id]);
       else this.pending.push(pending);
     }
+  }
+
+  private own(item: string, count: number): void {
+    const { items } = this;
+    items[item] = (Object.hasOwn(items, item) ? items[item] : 0) + count;
   }
 
   private takeFeat(
@@ -546,6 +565,12 @@ class Resolver {
   private sheet(): Sheet | null {
     if (!this.scored || this.classes.length === 0) return null;
     const { id, species, background, alignment } = this.build;
+    // Now that every choice has been read.
+    for (const { path, picked } of this.choices) {
+      if (this.itemsPicked.includes(path)) {
+        for (const tool of picked) this.own(tool, 1);
+      }
+    }
     const character = createCharacter({
       id,
       abilities: this.scores,
@@ -557,6 +582,7 @@ class Resolver {
       size: this.size,
       senses: this.senses,
       hitPointsPerLevel: this.hitPointsPerLevel,
+      ...(this.carrySizes > 0 && { carrySizes: this.carrySizes }),
     });
     return {
       ...character,
@@ -572,6 +598,8 @@ class Resolver {
       feats: [...this.feats],
       features: [...this.features],
       raised: { ...this.raised },
+      items: { ...this.items },
+      money: this.money,
     };
   }
 }

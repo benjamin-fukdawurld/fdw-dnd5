@@ -3,12 +3,12 @@
 The content of the System Reference Document 5.2.1, as plain data for the other
 packages, named in English and in French. One entry point per domain:
 `@fdw-dnd5/srd/weapons`, `/armors`, `/species`, `/backgrounds`, `/classes`,
-`/feats`, `/tools`, `/languages`, `/catalog` for all that makes a character, and
+`/feats`, `/tools`, `/items`, `/mounts`, `/languages`, `/catalog` for all that makes a character, and
 `/traits` for what the species and the feats do in a fight, the only one with code.
 
-- Guides, in `apps/docs/src/content/docs/guides`: `srd.md`, `traits.md`
+- Guides, in `apps/docs/src/content/docs/guides`: `srd.md`, `traits.md`, `inventory.md`
 - Tutorials, with live examples, in `apps/docs/src/content/docs/tutorials`:
-  `bridge-charge.mdx`, `dragon-breath.mdx`
+  `bridge-charge.mdx`, `dragon-breath.mdx`, `market-day.mdx`
 - Design (French): `specs/design/srd.md`
 
 ```sh

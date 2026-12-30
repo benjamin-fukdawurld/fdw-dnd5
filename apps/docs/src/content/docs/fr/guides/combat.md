@@ -18,7 +18,7 @@ const doran = createCombatant({
   hitPoints: maxHitPoints(sheet),
   deathSaves: true, // sans quoi une créature meurt à 0 point de vie
   wielded: ['longsword'],
-  ammunition: { shortbow: 20 },
+  ammunition: { arrow: 20 },
 });
 
 const combat = new Combat(randomRoller());
@@ -77,6 +77,7 @@ Toutes prennent le contexte d'un middleware posé sur l'état.
 | `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé        |
 | `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Se tenir prêt, puis agir                                                 |
 | `interact(ctx, id)`, `utilize(ctx, id)`                                     | Manipule un objet : une fois gratuitement, puis avec l'action            |
+| `changeShield(ctx, id, shield)`                                             | Met un bouclier, ou pose le sien avec `null`                             |
 | `grapple`, `shove`, `escape`, `release`                                     | Voir [plus bas](#empoigner-et-bousculer)                                 |
 | `leaveReach(ctx, id, threats)`                                              | Propose les attaques d'opportunité                                       |
 | `spend(ctx, id, cost)`                                                      | Utilise une action pour ce que votre jeu fait lui-même                   |
@@ -104,6 +105,7 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 | `combat.out-of-range`                                     | Au-delà de l'allonge ou de la portée longue                                            |
 | `combat.not-wielded`, `combat.no-free-hand`               | L'arme n'est pas en main, ou demande aussi l'autre                                     |
 | `combat.no-ammunition`                                    | Plus rien à tirer                                                                      |
+| `combat.shield`                                           | Déjà un bouclier, ou aucun à poser                                                     |
 | `combat.loading`                                          | L'arme a déjà tiré avec cette action                                                   |
 | `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                                   |
 | `combat.no-follow-up`                                     | Ne se fait qu'après l'action Attaquer, au même tour                                    |
@@ -220,6 +222,10 @@ La monture doit avoir au moins une taille de plus que son cavalier. Votre jeu v�
 - **Une monture indépendante** garde ses tours et ses actions : `{ controlled: false }`.
 - **Un cavalier tombe**, à terre, quand lui ou sa monture se retrouve à terre, ou quand la monture est poussée, sauf s'il réussit une sauvegarde. `shove`, les bottes, `fall`, `knockProne` et `push` la demandent. Appelez `unseat` quand votre jeu déplace la monture malgré elle.
 - Si l'un des deux meurt ou tombe inconscient, ou si le cavalier est poussé, ils sont séparés aussitôt, avec un événement `combat.unseated`.
+
+### Une charge trop lourde
+
+`overloaded: true`, sur une créature qui déplace plus qu'elle ne peut porter, lui laisse 5 pieds de vitesse au plus. Votre jeu le dit, d'après son [inventaire](/fdw-dnd5/fr/guides/inventory/#le-poids).
 
 ### Sous l'eau
 

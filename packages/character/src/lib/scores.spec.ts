@@ -9,6 +9,7 @@ import {
   misplacedScores,
   pointCost,
   rollScores,
+  startingMoney,
 } from '../index.js';
 
 const scores = (...values: number[]): AbilityScores => ({
@@ -87,6 +88,20 @@ describe('the experience', () => {
     expect(bonusFeatsFor(384_999)).toBe(0);
     expect(bonusFeatsFor(385_000)).toBe(1);
     expect(bonusFeatsFor(420_000)).toBe(2);
+  });
+
+  it('gives money to who starts above level 4', () => {
+    const gold = (level: number, roll: number) =>
+      startingMoney(level, roll) / 100;
+    expect([1, 4, 5, 10].map((level) => gold(level, 2))).toEqual([
+      0, 0, 550, 550,
+    ]);
+    expect([11, 16, 17, 20].map((level) => gold(level, 10))).toEqual([
+      7500, 7500, 22_500, 22_500,
+    ]);
+    for (const roll of [0, 11, 1.5]) {
+      expect(() => startingMoney(5, roll)).toThrow('Invalid roll of a d10');
+    }
   });
 
   it('refuses what does not exist', () => {

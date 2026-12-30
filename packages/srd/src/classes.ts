@@ -7,6 +7,7 @@ import type {
 } from '@fdw-dnd5/character';
 import type { Weapon, WeaponProperty } from '@fdw-dnd5/equipment';
 import type { Name } from './lib/types.js';
+import { HOLY_SYMBOL, equipment, oneOf, outfit } from './lib/starting.js';
 import { toolsOf } from './tools.js';
 import { WEAPONS } from './weapons.js';
 
@@ -85,7 +86,8 @@ const ROGUE_SKILLS: Skill[] = [
 ];
 
 /**
- * The classes of the SRD: their proficiencies and the levels that give a feat.
+ * The classes of the SRD: their proficiencies, the equipment they let start
+ * with and the levels that give a feat.
  * Their other features are not there yet.
  */
 export const CLASSES = {
@@ -106,6 +108,10 @@ export const CLASSES = {
         'perception',
         'survival',
       ),
+      equipment(
+        outfit(15, { greataxe: 1, handaxe: 4, 'explorers-pack': 1 }),
+        outfit(75),
+      ),
     ],
     multiclass: { armor: ['shield'], weapons: ['martial'] },
     levels: levels(MOST),
@@ -117,7 +123,18 @@ export const CLASSES = {
     saves: ['dexterity', 'charisma'],
     armor: LIGHT,
     weapons: ['simple'],
-    choices: [skills(3), instruments(3)],
+    choices: [
+      skills(3),
+      instruments(3),
+      equipment(
+        outfit(
+          19,
+          { 'leather-armor': 1, dagger: 2, 'entertainers-pack': 1 },
+          { choices: [oneOf('instrument', toolsOf('musical-instrument'))] },
+        ),
+        outfit(90),
+      ),
+    ],
     multiclass: { armor: LIGHT, choices: [skills(1), instruments(1)] },
     levels: levels(MOST, casts),
   },
@@ -130,6 +147,14 @@ export const CLASSES = {
     weapons: ['simple'],
     choices: [
       skills(2, 'history', 'insight', 'medicine', 'persuasion', 'religion'),
+      equipment(
+        outfit(
+          7,
+          { 'chain-shirt': 1, shield: 1, mace: 1, 'priests-pack': 1 },
+          { choices: [HOLY_SYMBOL] },
+        ),
+        outfit(110),
+      ),
     ],
     multiclass: { armor: MEDIUM },
     levels: levels(MOST, casts),
@@ -154,6 +179,17 @@ export const CLASSES = {
         'religion',
         'survival',
       ),
+      equipment(
+        outfit(9, {
+          'leather-armor': 1,
+          shield: 1,
+          sickle: 1,
+          'wooden-staff': 1,
+          'explorers-pack': 1,
+          'herbalism-kit': 1,
+        }),
+        outfit(50),
+      ),
     ],
     multiclass: { armor: ['light', 'shield'] },
     levels: levels(MOST, casts),
@@ -177,6 +213,25 @@ export const CLASSES = {
         'perception',
         'persuasion',
         'survival',
+      ),
+      equipment(
+        outfit(4, {
+          'chain-mail': 1,
+          greatsword: 1,
+          flail: 1,
+          javelin: 8,
+          'dungeoneers-pack': 1,
+        }),
+        outfit(11, {
+          'studded-leather-armor': 1,
+          scimitar: 1,
+          shortsword: 1,
+          longbow: 1,
+          arrow: 20,
+          quiver: 1,
+          'dungeoneers-pack': 1,
+        }),
+        outfit(155),
       ),
     ],
     multiclass: { armor: MEDIUM, weapons: ['martial'] },
@@ -203,6 +258,14 @@ export const CLASSES = {
         kind: 'tool',
         from: [...toolsOf('artisan'), ...toolsOf('musical-instrument')],
       },
+      equipment(
+        outfit(
+          11,
+          { spear: 1, dagger: 5, 'explorers-pack': 1 },
+          { itemsPicked: ['class/monk/1/tool'] },
+        ),
+        outfit(50),
+      ),
     ],
     multiclass: {},
     levels: levels(MOST),
@@ -224,6 +287,20 @@ export const CLASSES = {
         'persuasion',
         'religion',
       ),
+      equipment(
+        outfit(
+          9,
+          {
+            'chain-mail': 1,
+            shield: 1,
+            longsword: 1,
+            javelin: 6,
+            'priests-pack': 1,
+          },
+          { choices: [HOLY_SYMBOL] },
+        ),
+        outfit(150),
+      ),
     ],
     multiclass: { armor: MEDIUM, weapons: ['martial'] },
     levels: levels(MOST, { ...casts, 2: STYLE }),
@@ -235,7 +312,22 @@ export const CLASSES = {
     saves: ['strength', 'dexterity'],
     armor: MEDIUM,
     weapons: ['simple', 'martial'],
-    choices: [skills(3, ...RANGER_SKILLS)],
+    choices: [
+      skills(3, ...RANGER_SKILLS),
+      equipment(
+        outfit(7, {
+          'studded-leather-armor': 1,
+          scimitar: 1,
+          shortsword: 1,
+          longbow: 1,
+          arrow: 20,
+          quiver: 1,
+          'sprig-of-mistletoe': 1,
+          'explorers-pack': 1,
+        }),
+        outfit(150),
+      ),
+    ],
     multiclass: {
       armor: MEDIUM,
       weapons: ['martial'],
@@ -251,7 +343,22 @@ export const CLASSES = {
     armor: LIGHT,
     weapons: ['simple', ...martialWith('finesse', 'light')],
     tools: ['thieves-tools'],
-    choices: [skills(4, ...ROGUE_SKILLS)],
+    choices: [
+      skills(4, ...ROGUE_SKILLS),
+      equipment(
+        outfit(8, {
+          'leather-armor': 1,
+          dagger: 2,
+          shortsword: 1,
+          shortbow: 1,
+          arrow: 20,
+          quiver: 1,
+          'thieves-tools': 1,
+          'burglars-pack': 1,
+        }),
+        outfit(100),
+      ),
+    ],
     multiclass: {
       armor: LIGHT,
       tools: ['thieves-tools'],
@@ -275,6 +382,15 @@ export const CLASSES = {
         'persuasion',
         'religion',
       ),
+      equipment(
+        outfit(28, {
+          spear: 1,
+          dagger: 2,
+          'arcane-crystal': 1,
+          'dungeoneers-pack': 1,
+        }),
+        outfit(50),
+      ),
     ],
     multiclass: {},
     levels: levels(MOST, casts),
@@ -297,6 +413,17 @@ export const CLASSES = {
         'nature',
         'religion',
       ),
+      equipment(
+        outfit(15, {
+          'leather-armor': 1,
+          sickle: 1,
+          dagger: 2,
+          'arcane-orb': 1,
+          book: 1,
+          'scholars-pack': 1,
+        }),
+        outfit(100),
+      ),
     ],
     multiclass: { armor: LIGHT },
     levels: levels(MOST, { 1: { features: ['pact-magic'] } }),
@@ -317,6 +444,16 @@ export const CLASSES = {
         'medicine',
         'nature',
         'religion',
+      ),
+      equipment(
+        outfit(5, {
+          dagger: 2,
+          'arcane-staff': 1,
+          robe: 1,
+          spellbook: 1,
+          'scholars-pack': 1,
+        }),
+        outfit(55),
       ),
     ],
     multiclass: {},

@@ -52,6 +52,14 @@ export interface Grants {
   weapons?: readonly string[];
   resistances?: readonly DamageType[];
   hitPointsPerLevel?: number;
+  /** How many sizes larger it counts as to carry things. */
+  carrySizes?: number;
+  /** What it starts with: how many of each item. */
+  items?: Readonly<Record<string, number>>;
+  /** The paths of choices of tools: one of each tool picked there. */
+  itemsPicked?: readonly string[];
+  /** What it starts with, in copper pieces. */
+  money?: number;
   /** The names of what the rules or the game must know of. */
   features?: readonly string[];
   /** Feats that are not chosen; `picks` answers their choices of options. */

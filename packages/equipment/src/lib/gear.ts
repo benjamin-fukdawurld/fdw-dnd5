@@ -26,6 +26,7 @@ export function createGear(gear: Partial<Gear> = {}): Gear {
   if (armor) {
     checkInteger(`armor class of ${armor.id}`, armor.base);
     checkInteger(`bonus of ${armor.id}`, armor.bonus ?? 0);
+    checkInteger(`strength of ${armor.id}`, armor.strength ?? 0);
   }
   if (shield) checkInteger(`bonus of ${shield.id}`, shield.bonus);
   checkInteger('armor class without armor', unarmored.base);
