@@ -17,7 +17,11 @@ export type DamageType =
   | 'slashing'
   | 'thunder';
 
-export type WeaponCategory = 'simple' | 'martial';
+/**
+ * Everyone is proficient with an unarmed strike; an improvised weapon needs a
+ * training of its own.
+ */
+export type WeaponCategory = 'simple' | 'martial' | 'improvised' | 'unarmed';
 
 export type WeaponProperty =
   | 'ammunition'
@@ -31,13 +35,17 @@ export type WeaponProperty =
   | 'thrown'
   | 'two-handed';
 
+/** What a weapon also does, for those who know how to use it. */
+export type Mastery =
+  'cleave' | 'graze' | 'nick' | 'push' | 'sap' | 'slow' | 'topple' | 'vex';
+
 export interface Weapon {
   /** The kind of weapon (`longsword`), which a training may name. */
   id: string;
   category: WeaponCategory;
   /** Made for shooting. A thrown axe is not: it is a melee weapon. */
   ranged: boolean;
-  /** In the notation of the dice: `1d8`. */
+  /** In the notation of the dice: `1d8`, or `1` for a fixed amount. */
   damage: string;
   damageType: DamageType;
   properties: WeaponProperty[];
@@ -45,6 +53,7 @@ export interface Weapon {
   versatile?: string;
   /** In feet, for what is shot or thrown. */
   range?: { normal: number; long: number };
+  mastery?: Mastery;
   /** Of a magic weapon: added to the attack and to the damage. */
   bonus?: number;
 }
@@ -77,6 +86,8 @@ export interface Gear {
     armor: (ArmorCategory | 'shield')[];
     /** Categories, or ids of weapons. */
     weapons: string[];
+    /** The ids of the weapons whose mastery it can use. */
+    masteries?: string[];
   };
   /** The armor class without armor: the base, and the abilities added. */
   unarmored: { base: number; abilities: Ability[] };

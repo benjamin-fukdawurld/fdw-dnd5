@@ -5,7 +5,7 @@ import {
   hasCondition,
   removeEffect,
   sumModifiers,
-  type ActiveCondition,
+  type ActiveEffect,
   type Bearer,
   type Condition,
   type EffectInput,
@@ -82,12 +82,18 @@ export function addCondition(
     condition,
     source = null,
     until = null,
-  }: Pick<ActiveCondition, 'condition'> & Partial<ActiveCondition>,
+    endsOn = [],
+    data = {},
+  }: { condition: Condition } & Partial<
+    Pick<ActiveEffect, 'source' | 'until' | 'endsOn' | 'data'>
+  >,
 ): Combatant {
   const affected = applyEffect(combatant, {
     id: condition,
     source,
     until,
+    endsOn,
+    data,
     conditions: [condition],
   });
   // Immune: an effect without its condition would be nothing.

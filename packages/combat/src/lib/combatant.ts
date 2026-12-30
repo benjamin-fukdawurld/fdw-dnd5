@@ -1,5 +1,5 @@
 import { isIncapacitated } from '@fdw-dnd5/effects';
-import { createGear, type Weapon } from '@fdw-dnd5/equipment';
+import { UNARMED_STRIKE, createGear, type Weapon } from '@fdw-dnd5/equipment';
 import { currentSpeed } from './conditions.js';
 import type { Budget, Combatant, CombatantInput, Status } from './types.js';
 
@@ -20,6 +20,11 @@ export function freshBudget(): Budget {
     attacks: 0,
     moved: 0,
     dashes: 0,
+    interaction: true,
+    fired: [],
+    light: [],
+    lightUsed: false,
+    cleave: null,
   };
 }
 
@@ -76,9 +81,13 @@ export function createCombatant({
   return wield(combatant, wielded);
 }
 
-/** One of the weapons of a combatant; throws if it has no such weapon. */
+/**
+ * One of the weapons of a combatant; throws if it has no such weapon. Everyone
+ * has an unarmed strike, which their gear may replace by a better one.
+ */
 export function findWeapon({ creature, gear }: Combatant, id: string): Weapon {
   const weapon = gear.weapons.find((other) => other.id === id);
+  if (!weapon && id === UNARMED_STRIKE.id) return UNARMED_STRIKE;
   if (!weapon) throw new Error(`"${creature.id}" has no weapon "${id}"`);
   return weapon;
 }

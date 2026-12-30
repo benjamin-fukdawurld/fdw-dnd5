@@ -1,7 +1,12 @@
-import type { Creature, SheetTest, Situation } from '@fdw-dnd5/character';
+import type {
+  Creature,
+  SheetTest,
+  Situation,
+  Skill,
+} from '@fdw-dnd5/character';
 import type { Ability, Bonus } from '@fdw-dnd5/core';
 import type { ActiveEffect, Condition, Resources } from '@fdw-dnd5/effects';
-import type { DamageType, Gear, Weapon } from '@fdw-dnd5/equipment';
+import type { DamageType, Gear, Mastery, Weapon } from '@fdw-dnd5/equipment';
 import type { Dice } from '@fdw-tgk/dice';
 import type { TurnEvents, TurnState } from '@fdw-tgk/turn';
 
@@ -37,6 +42,16 @@ export interface Budget {
   moved: number;
   /** Each one adds the speed to the movement. */
   dashes: number;
+  /** The object it may handle for free. */
+  interaction: boolean;
+  /** The `loading` weapons fired with the last Attack action. */
+  fired: string[];
+  /** The light weapons used with the Attack action, for one extra attack. */
+  light: { weapon: string; thrown: boolean }[];
+  /** Whether that extra attack was made. */
+  lightUsed: boolean;
+  /** The hit that allows a Cleave in the turn being played, by anyone. */
+  cleave: { weapon: string; target: string; used: boolean } | null;
 }
 
 export type Cost = 'action' | 'bonusAction' | 'reaction';
@@ -148,6 +163,8 @@ export interface Damage extends Spendable {
   bearers: { target: Status; attacker: Status | null };
   /** Twice the dice. */
   critical: boolean;
+  /** Nothing the attacker has may raise it, as for a Graze. */
+  fixed: boolean;
   parts: DamagePart[];
   /** What halves the damage, as a successful save. Each one does. */
   halved: string[];
@@ -162,6 +179,9 @@ export interface DamageRequest {
   target: string;
   attacker?: string | null;
   critical?: boolean;
+  fixed?: boolean;
+  /** Leaves the target unconscious at 1 hit point rather than at 0. */
+  knockOut?: boolean;
   halved?: string[];
   parts: {
     dice: Dice | string;
@@ -200,8 +220,18 @@ export interface AttackRequest {
   distance: number;
   /** An action by default; `null` for a free attack. */
   cost?: Cost | null;
+  /**
+   * An attack that another one allows, in place of `cost`. `light`: with a
+   * second light weapon, as a bonus action, or for free with the Nick mastery.
+   * `cleave`: on a second creature, next to the one just hit.
+   */
+  extra?: 'light' | 'cleave';
   /** With both hands, for a versatile weapon. */
   twoHands?: boolean;
+  /** `false` to do without the mastery of the weapon. */
+  mastery?: boolean;
+  /** Knocks out instead of killing; only for a melee attack. */
+  knockOut?: boolean;
   /** Replaces the usual ability of the weapon. */
   ability?: Ability;
   /** Its difficulty replaces the armor class, for a target under cover. */
@@ -213,10 +243,65 @@ export interface Attack {
   request: AttackRequest;
   /** Beyond the reach: the weapon leaves the hand. */
   thrown: boolean;
+  /** What the weapon also does, for this attacker. */
+  mastery: Mastery | null;
   test: CombatTest | null;
-  /** `null` until it hits. */
+  /** `null` until it hits, or grazes. */
   damage: Damage | null;
 }
+
+/** Someone whose reach a creature leaves, and what they would strike with. */
+export type Threat = Omit<
+  AttackRequest,
+  'target' | 'cost' | 'extra' | 'weapon' | 'distance'
+> & {
+  /** An unarmed strike by default. */
+  weapon?: string;
+  /** Before it leaves; 5 feet by default. */
+  distance?: number;
+};
+
+/** A grapple or a shove: an unarmed strike that a saving throw avoids. */
+export interface ManeuverRequest {
+  attacker: string;
+  target: string;
+  /** In feet. */
+  distance: number;
+  /** One of the attacks of the action by default; `null` for a free one. */
+  cost?: Cost | null;
+  /** The target chooses; its better one by default. */
+  save?: 'strength' | 'dexterity';
+  /** Of the saving throw. */
+  situation?: Omit<Situation, 'difficulty'>;
+}
+
+/** An action that is a check with a skill. */
+export interface SkillRequest<S extends Skill = Skill> {
+  skill: S;
+  /** An action by default. */
+  cost?: Cost;
+  /** Replaces the usual ability of the skill. */
+  ability?: Ability;
+  situation?: Situation;
+}
+
+/** The skills of the Search, Study and Influence actions. */
+export type SearchSkill = 'insight' | 'medicine' | 'perception' | 'survival';
+export type StudySkill =
+  'arcana' | 'history' | 'investigation' | 'nature' | 'religion';
+export type InfluenceSkill =
+  | 'animal-handling'
+  | 'deception'
+  | 'intimidation'
+  | 'performance'
+  | 'persuasion';
+
+/** What the Help action gives, until the next turn of the helper. */
+export type Aid =
+  /** Advantage to the next attack of one of the allies on an enemy. */
+  | { target: string; allies: string[] }
+  /** Advantage to the next check of an ally with a skill the helper knows. */
+  | { ally: string; skill: Skill };
 
 export type CombatEvents = TurnEvents & {
   'combat.damaged': { id: string; amount: number };
@@ -225,6 +310,10 @@ export type CombatEvents = TurnEvents & {
   /** Fell to 0 hit points without dying. */
   'combat.downed': { id: string };
   'combat.died': { id: string };
+  /** Left unconscious at 1 hit point. */
+  'combat.knocked-out': { id: string };
+  /** Pushed straight away from `by`, up to `feet`: the game moves it. */
+  'combat.pushed': { id: string; by: string; feet: number };
 };
 
 /** The state of a fight. Plain data; a game may add its own fields. */
@@ -244,7 +333,7 @@ export type CombatRefusal =
   | { code: 'combat.not-its-turn'; detail: { id: string } }
   | { code: 'combat.incapacitated'; detail: { id: string } }
   | { code: 'combat.dead'; detail: { id: string } }
-  | { code: 'combat.spent'; detail: { cost: Cost } }
+  | { code: 'combat.spent'; detail: { cost: Cost | 'interaction' } }
   | { code: 'combat.no-movement'; detail: { needed: number; left: number } }
   | { code: 'combat.out-of-range'; detail: { distance: number; max: number } }
   | { code: 'combat.not-wielded'; detail: { weapon: string } }
@@ -252,5 +341,13 @@ export type CombatRefusal =
   | { code: 'combat.no-ammunition'; detail: { weapon: string } }
   | { code: 'combat.no-resource'; detail: { resource: string; left: number } }
   | { code: 'combat.charmed'; detail: { by: string } }
+  /** A `loading` weapon was already fired with this action. */
+  | { code: 'combat.loading'; detail: { weapon: string } }
+  /** Nothing allows this extra attack, or no longer. */
+  | { code: 'combat.no-extra'; detail: { extra: 'light' | 'cleave' } }
+  /** Only a melee attack knocks out. */
+  | { code: 'combat.not-melee'; detail: { weapon: string } }
+  | { code: 'combat.not-grappled'; detail: { id: string } }
+  | { code: 'combat.untrained'; detail: { skill: Skill } }
   /** For the effects of the game. */
   | { code: 'combat.prevented'; detail: { by: string } };

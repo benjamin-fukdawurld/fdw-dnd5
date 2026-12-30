@@ -5,7 +5,56 @@ import {
 } from '@fdw-dnd5/character';
 import { createD20Test, type Ability } from '@fdw-dnd5/core';
 import { parseDice } from '@fdw-tgk/dice';
-import type { Gear, Weapon, WeaponAttack, WeaponDamage } from './types.js';
+import type {
+  DamageType,
+  Gear,
+  Mastery,
+  Weapon,
+  WeaponAttack,
+  WeaponDamage,
+} from './types.js';
+
+/** The strength, or the dexterity to shoot, that a heavy weapon asks for. */
+const HEAVY_SCORE = 13;
+
+/** What every creature can hit with. */
+export const UNARMED_STRIKE: Readonly<Weapon> = {
+  id: 'unarmed-strike',
+  category: 'unarmed',
+  ranged: false,
+  damage: '1',
+  damageType: 'bludgeoning',
+  properties: ['natural'],
+};
+
+/**
+ * An object used as a weapon, in hand or thrown. One close to a real weapon, as
+ * a table leg to a club, may be given as that weapon instead.
+ */
+export function improvisedWeapon(
+  id: string,
+  damageType: DamageType,
+  more: Partial<Omit<Weapon, 'id' | 'damageType' | 'category'>> = {},
+): Weapon {
+  return {
+    id,
+    category: 'improvised',
+    ranged: false,
+    damage: '1d4',
+    damageType,
+    properties: ['thrown'],
+    range: { normal: 20, long: 60 },
+    ...more,
+  };
+}
+
+/** The mastery of a weapon, for a creature trained to use it. */
+export function weaponMastery(
+  { training }: Pick<Gear, 'training'>,
+  { id, mastery }: Weapon,
+): Mastery | null {
+  return (mastery && training.masteries?.includes(id) && mastery) || null;
+}
 
 /**
  * The ability a weapon is used with: strength, dexterity for a ranged weapon,
@@ -34,6 +83,7 @@ export function weaponAttack(
 ): WeaponAttack {
   const bonuses = [abilityBonus(creature, ability)];
   if (
+    weapon.category === 'unarmed' ||
     training.weapons.includes(weapon.category) ||
     training.weapons.includes(weapon.id)
   ) {
@@ -42,6 +92,11 @@ export function weaponAttack(
   if (weapon.bonus)
     bonuses.push({ label: 'magic weapon', value: weapon.bonus });
 
+  const { strength, dexterity } = creature.abilities;
+  const tooHeavy =
+    weapon.properties.includes('heavy') &&
+    (weapon.ranged ? dexterity : strength) < HEAVY_SCORE;
+
   return {
     ...createD20Test({
       ...situation,
@@ -49,6 +104,10 @@ export function weaponAttack(
       creature: creature.id,
       ability,
       bonuses: [...bonuses, ...(situation.bonuses ?? [])],
+      disadvantage: [
+        ...(situation.disadvantage ?? []),
+        ...(tooHeavy ? ['heavy weapon'] : []),
+      ],
     }),
     skill: null,
     weapon,
@@ -58,6 +117,9 @@ export function weaponAttack(
 /**
  * The damage of a weapon, not rolled yet: a critical hit or an effect may
  * still change it. Give the ability of the attack if it was not the usual one.
+ * An `extra` attack, with a second light weapon or by a Cleave, only counts the
+ * ability when it lowers the damage. A fixed amount never does, except that of
+ * an unarmed strike.
  */
 export function weaponDamage(
   creature: Pick<Creature, 'abilities'>,
@@ -65,13 +127,17 @@ export function weaponDamage(
   {
     ability = weaponAbility(creature, weapon),
     twoHands = false,
-  }: { ability?: Ability; twoHands?: boolean } = {},
+    extra = false,
+  }: { ability?: Ability; twoHands?: boolean; extra?: boolean } = {},
 ): WeaponDamage {
-  const { damage, damageType, versatile, bonus } = weapon;
-  const bonuses = [abilityBonus(creature, ability)];
+  const { category, damage, damageType, versatile, bonus } = weapon;
+  const dice = parseDice(twoHands ? (versatile ?? damage) : damage);
+  const own = abilityBonus(creature, ability);
+  const fixed = dice.count === 0 && category !== 'unarmed';
+  const bonuses = fixed || (extra && own.value >= 0) ? [] : [own];
   if (bonus) bonuses.push({ label: 'magic weapon', value: bonus });
   return {
-    dice: parseDice(twoHands ? (versatile ?? damage) : damage),
+    dice,
     type: damageType,
     bonuses,
   };

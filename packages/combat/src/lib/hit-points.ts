@@ -5,6 +5,9 @@ import type { Combatant, DeathSaves } from './types.js';
 /** The source of the unconsciousness of a creature at 0 hit points. */
 export const DOWNED = '@fdw-dnd5/combat:downed';
 
+/** The source of the unconsciousness of a creature knocked out. */
+export const KNOCKED_OUT = '@fdw-dnd5/combat:knocked-out';
+
 const FATAL = 3;
 
 function die(combatant: Combatant): Combatant {
@@ -61,12 +64,16 @@ export function stabilize(combatant: Combatant): Combatant {
 /**
  * Takes damage, the temporary hit points first. At 0, the creature dies, or
  * falls unconscious if it makes death saving throws; it still dies at once if
- * what is left of the damage reaches its maximum.
+ * what is left of the damage reaches its maximum. With `knockOut`, it is left
+ * unconscious at 1 hit point instead, until the end of a short rest.
  */
 export function takeDamage(
   combatant: Combatant,
   amount: number,
-  { critical = false }: { critical?: boolean } = {},
+  {
+    critical = false,
+    knockOut = false,
+  }: { critical?: boolean; knockOut?: boolean } = {},
 ): Combatant {
   checkCount('damage', amount);
   if (combatant.dead || amount === 0) return combatant;
@@ -83,6 +90,16 @@ export function takeDamage(
     },
   };
   if (left < current) return hurt;
+  if (knockOut && current > 0) {
+    return addCondition(
+      { ...hurt, hitPoints: { ...hurt.hitPoints, current: 1 } },
+      {
+        condition: 'unconscious',
+        source: KNOCKED_OUT,
+        endsOn: ['short-rest'],
+      },
+    );
+  }
   if (!hurt.deathSaves || left - current >= max) return die(hurt);
   if (current > 0) {
     return addCondition(
@@ -91,6 +108,11 @@ export function takeDamage(
     );
   }
   return left === 0 ? hurt : failDeathSave(hurt, critical ? 2 : 1);
+}
+
+/** Wakes up who was knocked out, but not who is at 0 hit points. */
+export function wakeUp(combatant: Combatant): Combatant {
+  return removeCondition(combatant, 'unconscious', KNOCKED_OUT);
 }
 
 /** Regains hit points, up to the maximum, and wakes up. Not for the dead. */
@@ -105,9 +127,10 @@ export function regainHitPoints(
     ...combatant,
     hitPoints: { max, current: Math.min(max, current + amount), temporary },
   };
-  if (current > 0) return healed;
+  const awake = wakeUp(healed);
+  if (current > 0) return awake;
   return removeCondition(
-    { ...healed, deathSaves: healed.deathSaves && noSaves() },
+    { ...awake, deathSaves: awake.deathSaves && noSaves() },
     'unconscious',
     DOWNED,
   );

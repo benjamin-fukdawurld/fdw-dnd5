@@ -1,6 +1,6 @@
 # `@fdw-dnd5/equipment`
 
-Statut : implémenté le 29 décembre 2026 (lot 2).
+Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lot 5, étape 1).
 
 Les armes et les armures : la classe d'armure, le jet d'attaque et les dégâts à lancer, d'après une créature de [`character`](character.md).
 
@@ -13,7 +13,11 @@ interface Gear {
   armor: Armor | null;
   shield: Shield | null;
   weapons: Weapon[];
-  training: { armor: (ArmorCategory | 'shield')[]; weapons: string[] };
+  training: {
+    armor: (ArmorCategory | 'shield')[];
+    weapons: string[];
+    masteries?: string[]; // les armes dont la botte sert
+  };
   unarmored: { base: number; abilities: Ability[] }; // 10 et la dextérité
 }
 
@@ -31,7 +35,15 @@ function createGear(gear?: Partial<Gear>): Gear;
 function armorClass(creature, gear): { total: number; parts: Bonus[] };
 function weaponAbility(creature, weapon): Ability;
 function weaponAttack(creature, gear, weapon, situation?): WeaponAttack;
-function weaponDamage(creature, weapon, { ability, twoHands }?): WeaponDamage;
+function weaponDamage(
+  creature,
+  weapon,
+  { ability, twoHands, extra }?,
+): WeaponDamage;
+function weaponMastery(gear, weapon): Mastery | null;
+
+const UNARMED_STRIKE: Weapon;
+function improvisedWeapon(id, damageType, more?): Weapon;
 
 function gearEffect(creature: string, gear): MiddlewareConfig;
 function gearSource(creature: string): string;
@@ -47,4 +59,7 @@ function gearSource(creature: string): string;
 - **Un bouclier non maîtrisé ne compte pas** dans la classe d'armure. C'est la règle de 2024 ; celle de 2014 le compte, mais donne un désavantage comme une armure non maîtrisée.
 - **Une arme lancée reste une arme de corps à corps** (`ranged: false`) : la hachette se lance avec la force. La fléchette, elle, est `ranged` et `finesse`.
 - **`natural` est une propriété à nous** : une morsure ou des griffes n'occupent pas de main ([`combat`](combat.md)).
-- **Une arme sans dé** (la sarbacane, 1 dégât) n'est pas représentable.
+- **Une arme sans dé** (la sarbacane) se note `1`, un montant fixe de `@fdw-tgk/dice`. Il n'ajoute pas la caractéristique, selon le SRD, sauf à mains nues, dont la règle le dit.
+- **L'attaque à mains nues est une arme**, d'une catégorie à elle (`unarmed`) que tout le monde maîtrise. Un moine la remplace dans son équipement par une arme du même identifiant.
+- **`improvised` est aussi une catégorie** : personne ne la maîtrise, sauf un don qui l'ajoute à `training.weapons`.
+- **`heavy` se règle ici**, car il ne dépend que de la créature et de l'arme. `light`, `loading` et les bottes dépendent du tour : `combat` s'en charge.

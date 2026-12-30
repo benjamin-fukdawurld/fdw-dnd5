@@ -1,0 +1,18 @@
+---
+title: Two blades and a runaway
+description: A second light weapon, two masteries, an opportunity attack and a knockout.
+---
+
+import Example from '../../../components/Example.astro';
+
+Mira fights an orc with a shortsword and a scimitar. The orc runs away, and she wants it alive. The dice are loaded, so that the fight is always the same.
+
+<Example name="skirmish" />
+
+1. **The shortsword vexes.** It hits and hurts, so Mira has advantage on her next attack against the orc. The effect is in the state, on the orc, and the next attack uses it up.
+2. **The scimitar follows.** `extra: 'light'` is the attack that a first light weapon allows. It hits with the 14, and deals 3 damage: the die alone.
+3. **The bonus action is still there.** This extra attack usually costs it. The Nick mastery of the scimitar makes it free.
+4. **The orc leaves.** The game calls `leaveReach` before the move, and names who is close enough. `decide` answers for Mira, and her reaction is spent.
+5. **It is knocked out.** The 7 damage would kill the orc. With `knockOut`, it stays at 1 hit point, unconscious, and its move is refused.
+
+Next: all the actions, in the [guide to combat](/fdw-dnd5/guides/combat/).

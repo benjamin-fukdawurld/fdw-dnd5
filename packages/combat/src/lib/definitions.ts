@@ -11,14 +11,9 @@ import {
   type Order,
   type Pipeline,
 } from '@fdw-kit/pipeline';
-import {
-  attackOrder,
-  endOrder,
-  findCombatant,
-  startOrder,
-  type Combat,
-} from './combat.js';
+import { attackOrder, endOrder, startOrder, type Combat } from './combat.js';
 import { damageOrder, healingOrder } from './damage.js';
+import { findCombatant } from './state.js';
 import type {
   Attack,
   CombatRefusal,
@@ -50,7 +45,7 @@ export interface EffectDefinition<
   onTest?: EffectHook<CombatTest, C>;
   /** An attack is rolled against the bearer; before the roll. */
   onTargeted?: EffectHook<CombatTest, C>;
-  /** The bearer deals damage; before the roll. */
+  /** The bearer deals damage, unless it is `fixed`; before the roll. */
   onDamageDealt?: EffectHook<Damage, C>;
   /** The bearer takes damage; before it is resolved. */
   onDamageTaken?: EffectHook<Damage, C>;
@@ -112,7 +107,7 @@ export function registerEffect<C extends CombatState>(
     pipelines.damage,
     definition.onDamageDealt,
     before(damageOrder.roll),
-    ({ bearers }) => bearers.attacker?.effects ?? [],
+    ({ bearers, fixed }) => (!fixed && bearers.attacker?.effects) || [],
   );
   on(
     pipelines.damage,

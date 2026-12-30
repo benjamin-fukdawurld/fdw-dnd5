@@ -5,6 +5,7 @@ import {
   createResource,
   hasCondition,
   inspire,
+  isIncapacitated,
   resourceLeft,
   type Decide,
 } from '@fdw-dnd5/effects';
@@ -44,16 +45,19 @@ const weapon = (id: string, more: Partial<Weapon> = {}): Weapon => ({
   ...more,
 });
 const weapons = [
-  weapon('sword', { versatile: '1d10' }),
-  weapon('bite', { properties: ['natural'] }),
+  weapon('sword', { versatile: '1d10', mastery: 'cleave' }),
+  weapon('dagger', { properties: ['light'], mastery: 'nick' }),
+  weapon('bite', { properties: ['natural'], mastery: 'topple' }),
   weapon('axe', {
-    properties: ['thrown'],
+    properties: ['thrown', 'light'],
+    mastery: 'vex',
     range: { normal: 20, long: 60 },
   }),
   weapon('bow', {
     ranged: true,
     damageType: 'piercing',
-    properties: ['ammunition', 'two-handed'],
+    properties: ['ammunition', 'two-handed', 'loading'],
+    mastery: 'slow',
     range: { normal: 80, long: 320 },
   }),
 ];
@@ -85,6 +89,7 @@ const fighters = fc
         ['sword'],
         ['bow'],
         ['sword', 'axe'],
+        ['dagger', 'axe'],
       ),
       arrows: fc.integer({ min: 0, max: 3 }),
       resistances: fc.subarray(['slashing', 'piercing', 'fire'] as const),
@@ -109,7 +114,11 @@ const fighters = fc
           creature: creature(IDS[index], score),
           gear: createGear({
             weapons,
-            training: { armor: [], weapons: ['martial'] },
+            training: {
+              armor: [],
+              weapons: ['martial'],
+              masteries: weapons.map(({ id }) => id),
+            },
           }),
           ammunition: { bow: arrows },
           defenses: { resistances, immunities },
@@ -129,7 +138,16 @@ const action = fc.oneof(
       kind: fc.constant('attack' as const),
       attacker: who,
       target: who,
-      weapon: fc.constantFrom('sword', 'bite', 'axe', 'bow'),
+      weapon: fc.constantFrom(
+        'sword',
+        'bite',
+        'axe',
+        'bow',
+        'dagger',
+        'unarmed-strike',
+      ),
+      extra: fc.constantFrom(undefined, undefined, 'light', 'cleave'),
+      knockOut: fc.boolean(),
       distance: fc.constantFrom(5, 10, 30, 100, 400),
       cost: fc.option(cost),
       twoHands: fc.boolean(),
@@ -147,6 +165,31 @@ const action = fc.oneof(
     cost,
   }),
   fc.record({ kind: fc.constant('standUp' as const), id: who }),
+  fc.record({
+    kind: fc.constantFrom('grapple' as const, 'shove' as const),
+    attacker: who,
+    target: who,
+    distance: fc.constantFrom(5, 10),
+    cost: fc.option(cost),
+    effect: fc.constantFrom('prone' as const, 'push' as const),
+  }),
+  fc.record({
+    kind: fc.constantFrom(
+      'escape' as const,
+      'help' as const,
+      'firstAid' as const,
+      'hide' as const,
+      'search' as const,
+      'disengage' as const,
+      'interact' as const,
+      'ready' as const,
+      'trigger' as const,
+      'leave' as const,
+    ),
+    id: who,
+    target: who,
+    cost,
+  }),
   fc.record({
     kind: fc.constantFrom('hurt' as const, 'heal' as const),
     id: who,
@@ -194,8 +237,9 @@ const fight = fc.record({
   }),
 });
 
-/** Rerolls every low die it can. */
-const decide: Decide = (_kind, question) => {
+/** Uses every reaction, and rerolls every low die it can. */
+const decide: Decide = (kind, question) => {
+  if (kind === 'reaction') return true as never;
   if (!('dice' in question)) return null;
   const low = question.dice.findIndex(({ roll }) => roll < 8);
   return (low === -1 ? null : low) as never;
@@ -220,7 +264,7 @@ async function act(combat: Combat, ctx: Context, made: Action) {
 
   switch (made.kind) {
     case 'attack': {
-      const { kind: _kind, attacker, target, ...request } = made;
+      const { attacker, target, ...request } = made;
       return combat.attack(ctx, {
         ...request,
         attacker: id(attacker),
@@ -235,6 +279,48 @@ async function act(combat: Combat, ctx: Context, made: Action) {
       return combat[made.kind](ctx, id(made.id), made.cost);
     case 'standUp':
       return combat.standUp(ctx, id(made.id));
+    case 'grapple':
+    case 'shove':
+      return combat[made.kind](ctx, {
+        ...made,
+        attacker: id(made.attacker),
+        target: id(made.target),
+      });
+    case 'escape':
+    case 'hide':
+      return combat[made.kind](ctx, id(made.id), { cost: made.cost });
+    case 'firstAid':
+      return combat.firstAid(ctx, id(made.id), id(made.target), made);
+    case 'help':
+      return combat.help(
+        ctx,
+        id(made.id),
+        { target: id(made.target), allies: ids },
+        made.cost,
+      );
+    case 'search':
+      return combat.search(ctx, id(made.id), {
+        skill: 'perception',
+        target: id(made.target),
+        cost: made.cost,
+      });
+    case 'disengage':
+      return combat.disengage(ctx, id(made.id), made.cost);
+    case 'interact':
+      return combat.interact(ctx, id(made.id));
+    case 'ready':
+      return combat.ready(ctx, id(made.id), {
+        trigger: 'anything',
+        response: made.cost === 'action' ? 'action' : 'move',
+      });
+    case 'trigger':
+      await combat.trigger(ctx, id(made.id));
+      return null;
+    case 'leave':
+      await combat.leaveReach(ctx, id(made.id), [
+        { attacker: id(made.target), weapon: 'bite' },
+      ]);
+      return null;
     case 'hurt':
       return combat.damage(ctx, {
         target: id(made.id),
@@ -298,8 +384,13 @@ function checkState(state: CombatState): void {
     expect(resourceLeft(combatant.resources, 'breath')).toBeGreaterThanOrEqual(
       0,
     );
-    for (const { until } of combatant.effects) {
+    for (const { until, source, data } of combatant.effects) {
       if (until) expect(until).toHaveProperty('round');
+      // Who holds another is able to.
+      if (data['hand'] === true) {
+        const grappler = state.combatants[source as string];
+        expect(grappler.dead || isIncapacitated(grappler)).toBe(false);
+      }
     }
 
     // The dead, and only them, have left the turns.

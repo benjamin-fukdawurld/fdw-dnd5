@@ -43,9 +43,10 @@ export function createDamage(
   {
     attacker = null,
     critical = false,
+    fixed = false,
     halved = [],
     parts,
-  }: Omit<DamageRequest, 'target'>,
+  }: Omit<DamageRequest, 'target' | 'knockOut'>,
   dealer: Combatant | null = null,
 ): Damage {
   const { resistances, vulnerabilities, immunities } = target.defenses;
@@ -57,6 +58,7 @@ export function createDamage(
       attacker: dealer && statusOf(dealer),
     },
     critical,
+    fixed,
     parts: parts.map(({ dice, type, bonuses = [], rolls = [] }) => ({
       dice: read(dice),
       type,
@@ -84,7 +86,8 @@ export function resolveDamage({
 }: Readonly<Damage>): DamageResult {
   const rolled = new Map<DamageType, number>();
   for (const { dice, type, bonuses, rolls } of parts) {
-    if (rolls.length === 0) throw new Error('The damage has not been rolled');
+    if (rolls.length === 0 && dice.count > 0)
+      throw new Error('The damage has not been rolled');
     const amount = sum(rolls) + dice.modifier + sumBonuses(bonuses);
     rolled.set(type, (rolled.get(type) ?? 0) + amount);
   }

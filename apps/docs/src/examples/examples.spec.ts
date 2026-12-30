@@ -4,6 +4,7 @@ import effects from './effects.js';
 import fight from './fight.js';
 import gear from './gear.js';
 import initiative from './initiative.js';
+import skirmish from './skirmish.js';
 
 /** What the live examples of the tutorials print. */
 async function output(run: (log: (line: string) => void) => Promise<void>) {
@@ -68,6 +69,21 @@ describe('the live examples', () => {
       'critical: true, 12 damage',
       'Round 1, the orc is paralyzed',
       'Round 2, the orc is free',
+    ]);
+  });
+
+  it('skirmish: strikes twice, then knocks out who runs', async () => {
+    expect(await output(skirmish)).toEqual([
+      'advantage: mastery:vex, [5,14]',
+      '3 damage, without the dexterity',
+      'Bonus action left: true',
+      'combat.damaged {"id":"orc","amount":7}',
+      'combat.damaged {"id":"orc","amount":3}',
+      'mira, use a reaction for opportunity-attack? Yes',
+      'The orc: combat.no-movement',
+      'combat.damaged {"id":"orc","amount":7}',
+      'combat.knocked-out {"id":"orc"}',
+      'The orc: 1 hit point',
     ]);
   });
 

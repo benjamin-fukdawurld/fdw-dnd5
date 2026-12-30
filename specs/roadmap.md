@@ -30,18 +30,9 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 
 ## Lot 5 : le combat complet
 
-**Étape 1, les actions et les attaques**
-
-- Les actions qui manquent : aider, se cacher, se désengager, se tenir prêt, influencer, étudier, chercher, utiliser un objet.
-- L'attaque d'opportunité, par une décision d'`effects`.
-- L'attaque à mains nues : les dégâts, la lutte, la bousculade ; s'échapper d'une lutte et traîner une créature.
-- Le combat à deux armes, les propriétés `heavy`, `light` et `loading`, une arme sans dé (la sarbacane), les armes improvisées.
-- Les bottes d'arme de 2024 (`cleave`, `graze`, `nick`, `push`, `sap`, `slow`, `topple`, `vex`).
-- Assommer au lieu de tuer.
-
 **Étape 2, les créatures et leur milieu**
 
-- La taille, les sens et les autres vitesses : nager, grimper, voler, creuser.
+- La taille, les sens et les autres vitesses : nager, grimper, voler, creuser. La taille limite aussi l'empoignade, la bousculade et la botte `push`, ce que le jeu vérifie pour l'instant.
 - Le saut, la chute, le combat monté, le combat sous l'eau.
 - Les abris, donnés par le jeu avant le lot 6.
 - Le retour d'un mort dans les tours, d'abord dans `@fdw-tgk/turn`, où `leave` est définitif.

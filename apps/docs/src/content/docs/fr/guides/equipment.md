@@ -18,7 +18,7 @@ const gear = createGear({
 });
 ```
 
-Tout est facultatif. `training.weapons` contient des catégories (`simple`, `martial`) ou des identifiants d'armes. `createGear` lève une erreur sur des dés illisibles.
+Tout est facultatif. `training.weapons` contient des catégories (`simple`, `martial`) ou des identifiants d'armes. `training.masteries` contient les identifiants des armes dont la créature utilise la botte. `createGear` lève une erreur sur des dés illisibles.
 
 Un objet magique a un `bonus` ; pour un bouclier, c'est le bonus entier (3 pour un bouclier +1).
 
@@ -59,6 +59,14 @@ const damage = weaponDamage(doran, longsword, { twoHands: true });
 `weaponDamage` rend `{ dice, type, bonuses }`, sans rien lancer : un critique ou un effet peut encore les changer.
 
 Une arme faite pour être lancée, comme la hachette, n'est pas `ranged`. Une morsure ou des griffes ont la propriété `natural` : elles n'occupent pas de main.
+
+- **Des dégâts fixes**, comme `1` pour une sarbacane, ne lancent aucun dé et n'ajoutent pas de caractéristique.
+- **Une arme lourde** (`heavy`) donne un désavantage à moins de 13 en force, ou en dextérité si elle est à distance.
+- **`UNARMED_STRIKE`** est l'arme de ceux qui n'en ont pas : 1 dégât plus la force, toujours avec la maîtrise.
+- **`improvisedWeapon('chair', 'bludgeoning')`** donne un objet avec lequel frapper ou à lancer : 1d4, sans la maîtrise, sauf si `training.weapons` contient `improvised`.
+- **`extra: true`**, donné à `weaponDamage`, laisse la caractéristique de côté sauf si elle est négative, comme pour une seconde arme légère.
+
+`light`, `loading` et la botte (`mastery`) d'une arme agissent dans un [combat](/fdw-dnd5/fr/guides/combat/#attaquer).
 
 ## Ce qu'une armure coûte
 

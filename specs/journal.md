@@ -4,6 +4,12 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 29 décembre 2026
 
+- **Lot 5, étape 1 : les actions et les attaques**, selon le [design](design/combat.md) de `combat`.
+  - Toutes les actions de 2024 : se désengager, se cacher, chercher, étudier, influencer, aider (premiers secours compris), se tenir prêt, utiliser un objet.
+  - L'attaque d'opportunité (`leaveReach`), l'attaque à mains nues, l'empoignade, la bousculade, s'échapper et traîner.
+  - Le combat à deux armes, `heavy` et `loading`, les armes improvisées ou sans dé, les huit bottes d'arme, et assommer au lieu de tuer.
+  - `equipment` porte les armes et les bottes connues. `@fdw-tgk/dice` accepte un montant fixe (`1`), pour la sarbacane.
+  - Un tutoriel, « Deux lames et un fuyard », avec un exemple vivant, testé. Les combats tirés au hasard jouent aussi ces actions.
 - **Lot 4, `@fdw-dnd5/effects`** : le socle de tout ce qui dure, selon son [design](design/effects.md).
   - Les effets actifs sont dans l'état, sur la créature qui les porte. Leur comportement est une définition, enregistrée une fois (`Combat.register`).
   - Les durées en tours ou en secondes, la fin par une sauvegarde répétée ou un événement, le cumul des effets du même nom.

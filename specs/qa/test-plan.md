@@ -14,7 +14,7 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 ### `packages/equipment`
 
-- **Vérifié** : la classe d'armure de chaque catégorie, sans armure et avec un bouclier maîtrisé ou non, la caractéristique d'une arme, les bonus d'attaque et la maîtrise par catégorie ou par arme, les dégâts à une et deux mains, l'effet d'une armure sur chaque forme de test, son retrait, l'équipement invalide.
+- **Vérifié** : la classe d'armure de chaque catégorie, sans armure et avec un bouclier maîtrisé ou non, la caractéristique d'une arme, les bonus d'attaque et la maîtrise par catégorie ou par arme, les dégâts à une et deux mains, fixes, d'une attaque supplémentaire et à mains nues, une arme lourde ou improvisée, la botte de qui la connaît, l'effet d'une armure sur chaque forme de test, son retrait, l'équipement invalide.
 
 ### `packages/effects`
 
@@ -23,7 +23,7 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 ### `packages/combat`
 
-- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, chaque moment d'une définition, des sorts du SRD (Bénédiction, Bouclier, Immobilisation de personne, Invisibilité), les réactions et les ressources payées avec un jet, l'inspiration héroïque, les sauvegardes répétées, l'entrée et la sortie d'un combat, une attaque au milieu d'une autre, le journal rejoué.
+- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, chaque moment d'une définition, des sorts du SRD (Bénédiction, Bouclier, Immobilisation de personne, Invisibilité), les réactions et les ressources payées avec un jet, l'inspiration héroïque, les sauvegardes répétées, l'entrée et la sortie d'un combat, une attaque au milieu d'une autre, le journal rejoué ; chaque action du tour et chaque botte d'arme (`actions.spec.ts`), l'empoignade et ses fins, l'attaque d'opportunité et chaque cas où elle n'est pas proposée, les attaques supplémentaires, le rechargement, l'aide consommée par le bon jet, la cachette trouvée, le déplacement préparé, la cible assommée.
 - **Vérifié au hasard** : des combats entiers, de deux à quatre créatures (`fights.spec.ts`). Après chaque action, l'état respecte les règles et une action refusée n'a rien changé ; chaque mort est annoncée une fois ; le journal se rejoue ; l'état survit à une sauvegarde ; les mêmes dés donnent le même combat.
 
 ### `apps/docs`
@@ -47,7 +47,7 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 | ------------------ | ------: | -------: | --------: | ---------: |
 | apps/docs          | 100.0 % |   78.6 % |   100.0 % |    100.0 % |
 | packages/character | 100.0 % |   97.1 % |   100.0 % |    100.0 % |
-| packages/combat    | 100.0 % |   99.3 % |   100.0 % |    100.0 % |
+| packages/combat    | 100.0 % |   99.4 % |   100.0 % |    100.0 % |
 | packages/core      | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/effects   | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/equipment | 100.0 % |  100.0 % |   100.0 % |    100.0 % |

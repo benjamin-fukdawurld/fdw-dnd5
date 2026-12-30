@@ -51,4 +51,5 @@ function effectMiddleware(
 - **Un repos long vaut un repos court**, pour les effets comme pour les ressources.
 - **La recharge d'un monstre** (« 5–6 ») est une récupération au début du tour, avec un d6. Aucun dé n'est lancé pour une ressource pleine.
 - **Trois sortes de questions suffisent** : une réaction, un dé à relancer, un choix parmi des options. La liste est fermée, pour qu'une interface puisse toutes les traiter. `null` décline toujours ; une réponse qui n'était pas proposée plante.
+- **Une réaction peut nommer sa cible** (`target`), pour qu'une interface dise contre qui : une attaque d'opportunité le fait.
 - **Un nom sans définition n'est pas une erreur** : beaucoup d'effets ne sont que des données. Une faute de frappe passe donc inaperçue ; les catalogues de `srd` le vérifieront.

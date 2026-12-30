@@ -18,7 +18,7 @@ const gear = createGear({
 });
 ```
 
-Everything is optional. `training.weapons` holds categories (`simple`, `martial`) or ids of weapons. `createGear` throws on dice it cannot read.
+Everything is optional. `training.weapons` holds categories (`simple`, `martial`) or ids of weapons. `training.masteries` holds the ids of the weapons whose mastery the creature uses. `createGear` throws on dice it cannot read.
 
 A magic item has a `bonus`; for a shield, it is the whole bonus (3 for a +1 shield).
 
@@ -59,6 +59,14 @@ const damage = weaponDamage(doran, longsword, { twoHands: true });
 `weaponDamage` returns `{ dice, type, bonuses }`, not rolled: a critical hit or an effect may still change it.
 
 A weapon made to be thrown, such as a handaxe, is not `ranged`. A bite or claws have the `natural` property: they take no hand.
+
+- **A fixed damage**, such as `1` for a blowgun, is rolled by no die and takes no ability.
+- **A `heavy` weapon** gives disadvantage below 13 in strength, or in dexterity for a ranged one.
+- **`UNARMED_STRIKE`** is the weapon of those who have none: 1 damage plus strength, always with the proficiency.
+- **`improvisedWeapon('chair', 'bludgeoning')`** gives an object to hit with or to throw: 1d4, without the proficiency unless `training.weapons` holds `improvised`.
+- **`extra: true`**, given to `weaponDamage`, leaves the ability out unless it is negative, as for a second light weapon.
+
+`light`, `loading` and the `mastery` of a weapon act in a [fight](/fdw-dnd5/guides/combat/#attack).
 
 ## What an armor costs
 

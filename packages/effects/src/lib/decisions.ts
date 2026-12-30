@@ -7,7 +7,10 @@ interface Asked {
 }
 
 /** Whether to use a reaction. */
-export type ReactionQuestion = Asked;
+export interface ReactionQuestion extends Asked {
+  /** Whom it is used against, if anyone. */
+  target?: string;
+}
 
 /** Which of the dice just thrown to throw again. */
 export interface RerollQuestion extends Asked {

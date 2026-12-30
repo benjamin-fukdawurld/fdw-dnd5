@@ -1,0 +1,18 @@
+---
+title: Deux lames et un fuyard
+description: Une seconde arme légère, deux bottes, une attaque d'opportunité et un ennemi assommé.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Mira affronte un orc avec une épée courte et un cimeterre. L'orc s'enfuit, et elle le veut vivant. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="skirmish" />
+
+1. **L'épée courte harcèle** (`vex`). Elle touche et blesse : Mira a l'avantage à sa prochaine attaque contre l'orc. L'effet est dans l'état, sur l'orc, et l'attaque suivante le consomme.
+2. **Le cimeterre suit.** `extra: 'light'` est l'attaque que permet une première arme légère. Elle touche avec le 14 et inflige 3 dégâts : le dé seul.
+3. **L'action bonus est toujours là.** Cette attaque supplémentaire la coûte d'habitude. La botte `nick` du cimeterre la rend gratuite.
+4. **L'orc s'en va.** Le jeu appelle `leaveReach` avant le déplacement, et nomme qui est assez près. `decide` répond pour Mira, et sa réaction est dépensée.
+5. **Il est assommé.** Les 7 dégâts tueraient l'orc. Avec `knockOut`, il reste à 1 point de vie, inconscient, et son déplacement est refusé.
+
+Ensuite : toutes les actions, dans le [guide du combat](/fdw-dnd5/fr/guides/combat/).

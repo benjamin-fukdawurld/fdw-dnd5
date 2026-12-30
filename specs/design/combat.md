@@ -1,6 +1,6 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) le même jour (lot 4).
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par les actions et les attaques du lot 5, étape 1, le même jour.
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -8,8 +8,8 @@ L'état d'un combat et ce qui le change : les points de vie, les conditions, l'a
 
 - la carte et les positions (le jeu donne les distances), les camps, la fin du combat ;
 - les sorts et la concentration ;
-- l'attaque d'opportunité, l'aide, le désengagement, se cacher, se tenir prêt : le jeu les fait avec `spend`, `attack` et des effets ;
-- les propriétés `heavy`, `light` et `loading`, l'attaque à deux armes, l'attaque sans arme et le coup non mortel ;
+- la taille des créatures (lot 5, étape 2) : le jeu vérifie celle d'une cible empoignée, bousculée ou poussée ;
+- où se cacher, qui est assez près pour aider ou pour une attaque d'opportunité : le jeu connaît les positions ;
 - le retour d'un mort : `leave`, de `turn`, est définitif.
 
 ## L'API
@@ -37,7 +37,7 @@ class Combat<C extends CombatState> {
   spend(ctx, id, cost);
   dash(ctx, id, cost?);
   dodge(ctx, id, cost?);
-  move(ctx, id, feet, { difficult }?);
+  move(ctx, id, feet, { difficult, dragging }?);
   standUp(ctx, id);
   change(ctx, id, fn: (combatant) => Combatant): void;
   apply(ctx, id, effect): void;
@@ -45,6 +45,26 @@ class Combat<C extends CombatState> {
   use(ctx, id, resource, amount?);
   recover(ctx, id, event): void;
   react(ctx, id, source): Promise<boolean>;
+
+  // Les actions, qui rendent leur test quand elles en ont un :
+  disengage(ctx, id, cost?);
+  hide(ctx, id, { cost, situation }?);
+  search(ctx, id, { skill, target });
+  study(ctx, id, { skill });
+  influence(ctx, id, { skill, target });
+  help(ctx, id, { target, allies } | { ally, skill }, cost?);
+  firstAid(ctx, id, target, { cost, situation }?);
+  interact(ctx, id);
+  utilize(ctx, id, cost?);
+  ready(ctx, id, { trigger, response });
+  trigger(ctx, id): Promise<boolean>;
+
+  // Les attaques à mains nues et l'opportunité :
+  grapple(ctx, { attacker, target, distance, cost, save });
+  shove(ctx, { …, effect: 'prone' | 'push' });
+  escape(ctx, id, { grappler, skill, cost }?);
+  release(ctx, id, target): void;
+  leaveReach(ctx, id, threats): Promise<Attack[]>;
 }
 
 // Sur un combattant, sans état ni dés :
@@ -86,4 +106,17 @@ class Combat<C extends CombatState> {
 - **L'inspiration héroïque** se propose juste après le jet, avant qu'il soit tranché, pour les d20 et pour les dégâts. Pas pour les soins, dont le combat ne sait pas qui les lance, ni pour des dés lancés d'avance pour plusieurs cibles.
 - **Les sauvegardes répétées** se lancent avant que les effets finissent, à la même phase : un effet qui finit à ce tour laisse encore sa sauvegarde.
 - **Retirer une condition** à un effet qui en donne d'autres laisse l'effet continuer sans elle.
+- **Une attaque supplémentaire se demande** (`extra`), au lieu d'être donnée avec la première : le joueur voit le premier résultat avant de choisir la suite. Le budget du tour garde ce qui la permet.
+- **La botte `nick` est celle de la seconde arme**, qui fait l'attaque supplémentaire. Le SRD ne tranche pas quand seule la première l'a.
+- **Une botte agit sans être demandée**, sauf `mastery: false` : aucune ne nuit à qui l'utilise. `cleave` et `nick` passent par `extra`.
+- **Un effet « à la prochaine attaque »** (aide, `sap`, `vex`) est un effet ordinaire, que le jet concerné consomme. Une seule table (`masteries.ts`) dit quel jet, pour l'appliquer et pour le retirer.
+- **`fixed`** marque des dégâts que rien n'augmente (`graze`) : `onDamageDealt` ne s'y applique pas.
+- **Pousser est un événement** (`combat.pushed`) : `combat` ne connaît pas les positions.
+- **`leaveReach` est à part de `move`** : un déplacement refusé déferait les attaques d'opportunité qu'il a provoquées. Le jeu l'appelle avant, et `move` refuse ensuite de lui-même si la créature est tombée.
+- **La main qui empoigne est comptée d'après l'effet** posé sur la cible, sans autre champ à tenir à jour. L'empoignade d'un monstre, sans `hand`, n'en occupe pas.
+- **L'empoignade finit dans `change`** quand son auteur est neutralisé : c'est le seul passage pour ce qui peut l'être.
+- **La cible d'une empoignade prend sa meilleure sauvegarde**, sauf choix contraire (`save`).
+- **Être caché, c'est être invisible**, comme dans les règles de 2024, avec le total du test comme difficulté pour être trouvé.
+- **Assommer se décide avant le jet**, et non au moment de tomber à 0 : le résultat est le même, sans question de plus.
+- **Un déplacement préparé** donne un effet jusqu'à la fin du tour en cours, qui permet `move` hors de son tour.
 - **Un seul tour à la fois** : `turn.run` valide le tour entier. Le jeu attend le joueur dans son middleware.

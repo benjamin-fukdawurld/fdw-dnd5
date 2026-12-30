@@ -1,4 +1,10 @@
-import { savingThrow, type Situation } from '@fdw-dnd5/character';
+import {
+  savingThrow,
+  skillCheck,
+  type SheetTest,
+  type Situation,
+  type Skill,
+} from '@fdw-dnd5/character';
 import { d20Order, d20Pipeline } from '@fdw-dnd5/core';
 import {
   ask,
@@ -21,26 +27,29 @@ import {
   type EndingEvent,
   type Recovery,
 } from '@fdw-dnd5/effects';
-import { weaponDamage, type Weapon } from '@fdw-dnd5/equipment';
+import {
+  UNARMED_STRIKE,
+  weaponDamage,
+  weaponMastery,
+  type Weapon,
+} from '@fdw-dnd5/equipment';
 import {
   Pipeline,
   after,
   defineOrders,
-  type IMiddlewareContext,
   type Middleware,
-  type RunResult,
 } from '@fdw-kit/pipeline';
 import { rollDice, type Roller } from '@fdw-tgk/dice';
 import { Turn, createCursor, leave } from '@fdw-tgk/turn';
 import {
   checkCount,
   findWeapon,
-  freeHands,
   freshBudget,
   movementLeft,
   statusOf,
 } from './combatant.js';
 import {
+  addCondition,
   applyEffect,
   currentSpeed,
   endEffect,
@@ -55,14 +64,38 @@ import {
 } from './damage.js';
 import { registerEffect, type EffectDefinition } from './definitions.js';
 import {
+  KNOCKED_OUT,
   failDeathSave,
   isDying,
   passDeathSave,
   regainHitPoints,
+  stabilize,
   takeDamage,
+  wakeUp,
 } from './hit-points.js';
+import {
+  betterTest,
+  escapeDifficulty,
+  grappleOn,
+  handsLeft,
+  strikeDifficulty,
+} from './maneuvers.js';
+import {
+  COMBAT_EFFECTS,
+  applyMastery,
+  nextRollDefinitions,
+  withoutUsed,
+} from './masteries.js';
 import { offerInspiration, pay } from './offers.js';
 import {
+  findCombatant,
+  nextRoundOf,
+  valueOf,
+  type Context,
+  type Result,
+} from './state.js';
+import {
+  ADJACENT,
   COMBAT_RULES,
   attackTest,
   combatTest,
@@ -72,6 +105,7 @@ import {
   weaponReach,
 } from './tests.js';
 import type {
+  Aid,
   Attack,
   AttackRequest,
   CombatEvents,
@@ -84,11 +118,20 @@ import type {
   DamageRequest,
   Healing,
   HealingRequest,
+  InfluenceSkill,
+  ManeuverRequest,
+  SearchSkill,
+  SkillRequest,
   Spendable,
+  StudySkill,
+  Threat,
 } from './types.js';
 
-/** The steps of an attack: may it be made, does it hit, what does it do. */
-export const attackOrder = defineOrders(['check', 'roll', 'damage']);
+/**
+ * The steps of an attack: may it be made, does it hit, what does it do, what
+ * does the mastery of the weapon add.
+ */
+export const attackOrder = defineOrders(['check', 'roll', 'damage', 'mastery']);
 
 /** What the rules do in the phases of a turn, to place an effect around. */
 export const startOrder = defineOrders(['refresh', 'saves', 'death-save']);
@@ -96,27 +139,24 @@ export const endOrder = defineOrders(['saves', 'expire']);
 
 const actionOrder = defineOrders(['action']);
 
-type Context<C extends CombatState> = IMiddlewareContext<C, CombatRefusal>;
-type Result<T> = RunResult<T, CombatRefusal>;
+const HIDE_DIFFICULTY = 15;
+const FIRST_AID_DIFFICULTY = 10;
+const INFLUENCE_DIFFICULTY = 15;
+const SHOVE = 5;
 
-/** A combatant of a fight; throws on an unknown id. */
-export function findCombatant(
-  { combatants }: Pick<CombatState, 'combatants'>,
-  id: string,
-): Combatant {
-  if (!Object.hasOwn(combatants, id)) {
-    throw new Error(`"${id}" is not in the fight`);
-  }
-  return combatants[id];
-}
+const isOut = (combatant: Combatant) =>
+  combatant.dead || isIncapacitated(combatant);
 
-/** The value of a run, whose refusal becomes that of the current one. */
-function valueOf<T>(
-  ctx: { refuse(reason: CombatRefusal): never },
-  run: Result<T>,
-): T {
-  return run.status === 'failure' ? ctx.refuse(run.reason) : run.value;
-}
+const isKnockedOut = (combatant: Combatant) =>
+  conditionsOf(combatant).some(({ source }) => source === KNOCKED_OUT);
+
+const isCharmedBy = (combatant: Combatant, id: string) =>
+  conditionsOf(combatant).some(
+    ({ condition, source }) => condition === 'charmed' && source === id,
+  );
+
+const hasEffect = ({ effects }: Combatant, id: string) =>
+  effects.some((effect) => effect.id === id);
 
 /**
  * The combatants once the fight is over: what they have left is counted in
@@ -198,6 +238,7 @@ export class Combat<C extends CombatState = CombatState> {
       attack: new Pipeline<C, CombatRefusal>(),
     };
     this.registerAttack();
+    for (const next of nextRollDefinitions<C>()) this.register(next);
     this.registerTurn();
   }
 
@@ -288,7 +329,8 @@ export class Combat<C extends CombatState = CombatState> {
 
   /**
    * Changes a combatant with one of the functions on combatants, and records
-   * what follows: it falls, or dies and leaves the turns.
+   * what follows: it falls, or dies and leaves the turns, or lets go of whom
+   * it grapples.
    */
   change(
     ctx: Context<C>,
@@ -307,8 +349,15 @@ export class Combat<C extends CombatState = CombatState> {
         state.events.push({ name: 'combat.died', data: { id } });
       } else if (changed.hitPoints.current === 0 && old.hitPoints.current > 0) {
         state.events.push({ name: 'combat.downed', data: { id } });
+      } else if (isKnockedOut(changed) && !isKnockedOut(old)) {
+        state.events.push({ name: 'combat.knocked-out', data: { id } });
       }
     });
+    if (isOut(changed) && !isOut(old)) {
+      for (const other of Object.keys(ctx.value.combatants)) {
+        this.free(ctx, other, id);
+      }
+    }
   }
 
   /** Runs a d20 test, such as a saving throw made with `combatTest`. */
@@ -318,7 +367,10 @@ export class Combat<C extends CombatState = CombatState> {
         this.pipelines.test,
         ({ pending }) => pending.test as CombatTest,
       );
-      if (run.status === 'success') this.settle(child, run.value);
+      if (run.status === 'success') {
+        this.settle(child, run.value);
+        this.useUp(child, run.value);
+      }
       return run;
     });
   }
@@ -326,7 +378,7 @@ export class Combat<C extends CombatState = CombatState> {
   /** Rolls damage and applies it to its target. */
   damage(
     ctx: Context<C>,
-    { target, ...request }: DamageRequest,
+    { target, knockOut = false, ...request }: DamageRequest,
   ): Promise<Result<Damage>> {
     const { attacker = null } = request;
     const { combatants } = ctx.value;
@@ -355,7 +407,7 @@ export class Combat<C extends CombatState = CombatState> {
           data: { id: target, amount: result.total },
         });
         this.change(child, target, (combatant) =>
-          takeDamage(combatant, result.total, { critical }),
+          takeDamage(combatant, result.total, { critical, knockOut }),
         );
         this.endOn(child, target, 'takes-damage');
         if (dealer) this.endOn(child, dealer.creature.id, 'deals-damage');
@@ -391,13 +443,16 @@ export class Combat<C extends CombatState = CombatState> {
     const { attacker, weapon: id, target, distance } = request;
     checkCount('distance', distance);
     findCombatant(ctx.value, target);
-    const weapon = findWeapon(findCombatant(ctx.value, attacker), id);
+    const striker = findCombatant(ctx.value, attacker);
+    const weapon = findWeapon(striker, id);
     const attack: Attack = {
       request,
       thrown:
         !weapon.ranged &&
         weapon.properties.includes('thrown') &&
         distance > weaponReach(weapon),
+      mastery:
+        request.mastery === false ? null : weaponMastery(striker.gear, weapon),
       test: null,
       damage: null,
     };
@@ -475,7 +530,7 @@ export class Combat<C extends CombatState = CombatState> {
 
   /**
    * Uses an action, a bonus action or a reaction, for what the game does
-   * itself: a spell, Hide, Help…
+   * itself: a spell, a feature…
    */
   spend(ctx: Context<C>, id: string, cost: Cost): Promise<Result<C>> {
     return this.act(ctx, 'Spend', async (child) => {
@@ -509,18 +564,30 @@ export class Combat<C extends CombatState = CombatState> {
 
   /**
    * Uses movement, in feet. A difficult terrain costs one more foot for each
-   * one, and so does crawling when prone.
+   * one, and so do crawling when prone and `dragging` a creature it grapples,
+   * which the game moves along.
    */
   move(
     ctx: Context<C>,
     id: string,
     feet: number,
-    { difficult = false }: { difficult?: boolean } = {},
+    {
+      difficult = false,
+      dragging,
+    }: { difficult?: boolean; dragging?: string } = {},
   ): Promise<Result<C>> {
     checkCount('movement', feet);
     return this.act(ctx, 'Move', async (child) => {
       const prone = hasCondition(findCombatant(child.value, id), 'prone');
-      this.walk(child, id, feet * (1 + Number(difficult) + Number(prone)));
+      if (dragging !== undefined && !grappleOn(child.value, dragging, id)) {
+        child.refuse({
+          code: 'combat.not-grappled',
+          detail: { id: dragging },
+        });
+      }
+      const extra =
+        Number(difficult) + Number(prone) + Number(dragging !== undefined);
+      this.walk(child, id, feet * (1 + extra));
     });
   }
 
@@ -539,6 +606,400 @@ export class Combat<C extends CombatState = CombatState> {
       this.walk(child, id, Math.floor(speed / 2));
       this.change(child, id, (value) => removeCondition(value, 'prone'));
     });
+  }
+
+  /** The Disengage action: provokes no opportunity attack this turn. */
+  disengage(
+    ctx: Context<C>,
+    id: string,
+    cost: Cost = 'action',
+  ): Promise<Result<C>> {
+    return this.act(ctx, 'Disengage', async (child) => {
+      this.pay(child, id, cost);
+      this.apply(child, id, {
+        id: COMBAT_EFFECTS.disengaged,
+        until: this.untilTurnEnds(child),
+      });
+    });
+  }
+
+  /**
+   * To be called right before a creature leaves the reach of others by its own
+   * movement, action or reaction: offers each of them an opportunity attack,
+   * and gives those made. They stop once the creature cannot move any more.
+   */
+  async leaveReach(
+    ctx: Context<C>,
+    id: string,
+    threats: readonly Threat[],
+  ): Promise<Attack[]> {
+    const made: Attack[] = [];
+    for (const threat of threats) {
+      const mover = findCombatant(ctx.value, id);
+      if (
+        mover.dead ||
+        currentSpeed(mover) === 0 ||
+        hasEffect(mover, COMBAT_EFFECTS.disengaged)
+      ) {
+        break;
+      }
+      const {
+        attacker,
+        weapon = UNARMED_STRIKE.id,
+        distance = ADJACENT,
+      } = threat;
+      const watcher = findCombatant(ctx.value, attacker);
+      const used = findWeapon(watcher, weapon);
+      if (
+        !statusOf(watcher).reaction ||
+        used.ranged ||
+        distance > weaponReach(used) ||
+        isCharmedBy(watcher, id) ||
+        // It must see the creature.
+        hasCondition(watcher, 'blinded') ||
+        hasCondition(mover, 'invisible')
+      ) {
+        continue;
+      }
+      const question = {
+        creature: attacker,
+        source: 'opportunity-attack',
+        target: id,
+      };
+      if (!(await ask(this.decide, 'reaction', question, ctx.signal))) continue;
+      const run = await this.attack(ctx, {
+        ...threat,
+        target: id,
+        weapon,
+        distance,
+        cost: 'reaction',
+      });
+      if (run.status === 'success') made.push(run.value);
+    }
+    return made;
+  }
+
+  /**
+   * Grapples with a free hand, in place of an attack. The target is grappled
+   * if the saving throw given back fails; its size is up to the game.
+   */
+  grapple(
+    ctx: Context<C>,
+    request: ManeuverRequest,
+  ): Promise<Result<CombatTest>> {
+    const { attacker, target } = request;
+    return this.make(ctx, 'Grapple', async (child) => {
+      if (handsLeft(child.value, attacker) < 1) {
+        child.refuse({
+          code: 'combat.no-free-hand',
+          detail: { weapon: UNARMED_STRIKE.id },
+        });
+      }
+      return this.overpower(child, request, (difficulty) => {
+        this.change(child, target, (value) =>
+          addCondition(value, {
+            condition: 'grappled',
+            source: attacker,
+            data: { difficulty, hand: true },
+          }),
+        );
+      });
+    });
+  }
+
+  /**
+   * Shoves in place of an attack: the target falls prone, or is pushed 5 feet
+   * away, if the saving throw given back fails. Its size is up to the game.
+   */
+  shove(
+    ctx: Context<C>,
+    { effect, ...request }: ManeuverRequest & { effect: 'prone' | 'push' },
+  ): Promise<Result<CombatTest>> {
+    const { attacker, target } = request;
+    return this.make(ctx, 'Shove', (child) =>
+      this.overpower(child, request, () => {
+        if (effect === 'push') {
+          this.record(child, {
+            name: 'combat.pushed',
+            data: { id: target, by: attacker, feet: SHOVE },
+          });
+          return;
+        }
+        this.change(child, target, (value) =>
+          addCondition(value, { condition: 'prone', source: attacker }),
+        );
+      }),
+    );
+  }
+
+  /**
+   * Tries to escape a grapple, the first one unless `grappler` is given, with
+   * the better of athletics and acrobatics unless `skill` is.
+   */
+  escape(
+    ctx: Context<C>,
+    id: string,
+    {
+      grappler,
+      skill,
+      cost = 'action',
+      situation,
+    }: {
+      grappler?: string;
+      skill?: 'athletics' | 'acrobatics';
+      cost?: Cost;
+      situation?: Omit<Situation, 'difficulty'>;
+    } = {},
+  ): Promise<Result<CombatTest>> {
+    return this.make(ctx, 'Escape', async (child) => {
+      const grapple = grappleOn(child.value, id, grappler);
+      if (!grapple) {
+        return child.refuse({ code: 'combat.not-grappled', detail: { id } });
+      }
+      this.pay(child, id, cost);
+      const difficulty = escapeDifficulty(child.value, grapple);
+      const combatant = findCombatant(child.value, id);
+      const test = (used: Skill) =>
+        skillCheck(combatant.creature, used, { ...situation, difficulty });
+      const made = await this.roll(
+        child,
+        combatant,
+        skill ? test(skill) : betterTest(test('athletics'), test('acrobatics')),
+      );
+      if (made.result?.success) this.free(child, id, grapple.source);
+      return made;
+    });
+  }
+
+  /** Lets go of a grappled creature, at any time. */
+  release(ctx: Context<C>, id: string, target: string): void {
+    this.free(ctx, target, id);
+  }
+
+  /**
+   * The Help action. For first aid, see `firstAid`. Being close enough is up
+   * to the game.
+   */
+  help(
+    ctx: Context<C>,
+    id: string,
+    aid: Aid,
+    cost: Cost = 'action',
+  ): Promise<Result<C>> {
+    return this.act(ctx, 'Help', async (child) => {
+      this.pay(child, id, cost);
+      const until = this.untilNext(child, id);
+      if ('target' in aid) {
+        this.apply(child, aid.target, {
+          id: COMBAT_EFFECTS.helpAttack,
+          source: id,
+          until,
+          data: { allies: aid.allies },
+        });
+        return;
+      }
+      const { skill, ally } = aid;
+      if (!findCombatant(child.value, id).creature.skills[skill]) {
+        child.refuse({ code: 'combat.untrained', detail: { skill } });
+      }
+      this.apply(child, ally, {
+        id: COMBAT_EFFECTS.helpCheck,
+        source: id,
+        until,
+        data: { skill },
+      });
+    });
+  }
+
+  /**
+   * Stabilizes a dying creature, or wakes up one that was knocked out, with a
+   * check of medicine.
+   */
+  firstAid(
+    ctx: Context<C>,
+    id: string,
+    target: string,
+    { cost, situation }: { cost?: Cost; situation?: Situation } = {},
+  ): Promise<Result<CombatTest>> {
+    return this.make(ctx, 'First aid', async (child) => {
+      const made = await this.check(child, id, {
+        skill: 'medicine',
+        cost,
+        situation: { difficulty: FIRST_AID_DIFFICULTY, ...situation },
+      });
+      if (made.result?.success) {
+        this.change(child, target, (value) =>
+          isKnockedOut(value) ? wakeUp(value) : stabilize(value),
+        );
+      }
+      return made;
+    });
+  }
+
+  /**
+   * The Hide action: invisible on a success, until it attacks or is found. The
+   * total is what it takes to find it. Whether there is somewhere to hide is up
+   * to the game, and so is what else gives it away, as a noise.
+   */
+  hide(
+    ctx: Context<C>,
+    id: string,
+    { cost, situation }: { cost?: Cost; situation?: Situation } = {},
+  ): Promise<Result<CombatTest>> {
+    return this.make(ctx, 'Hide', async (child) => {
+      const made = await this.check(child, id, {
+        skill: 'stealth',
+        cost,
+        situation: { difficulty: HIDE_DIFFICULTY, ...situation },
+      });
+      if (made.result?.success) {
+        this.apply(child, id, {
+          id: COMBAT_EFFECTS.hidden,
+          endsOn: ['attacks'],
+          conditions: ['invisible'],
+          data: { difficulty: made.result.total ?? HIDE_DIFFICULTY },
+        });
+      }
+      return made;
+    });
+  }
+
+  /**
+   * The Search action. With perception, `target` is a hidden creature to find:
+   * its difficulty is known, and it is no longer hidden once found.
+   */
+  search(
+    ctx: Context<C>,
+    id: string,
+    { target, ...request }: SkillRequest<SearchSkill> & { target?: string },
+  ): Promise<Result<CombatTest>> {
+    return this.make(ctx, 'Search', async (child) => {
+      const hidden =
+        target !== undefined && request.skill === 'perception'
+          ? findCombatant(child.value, target).effects.find(
+              (effect) => effect.id === COMBAT_EFFECTS.hidden,
+            )
+          : undefined;
+      const made = await this.check(child, id, {
+        ...request,
+        situation: {
+          ...(hidden && { difficulty: hidden.data['difficulty'] as number }),
+          ...request.situation,
+        },
+      });
+      if (target !== undefined && hidden && made.result?.success) {
+        this.change(child, target, (value) => endEffect(value, hidden.id));
+      }
+      return made;
+    });
+  }
+
+  /** The Study action: what the check teaches is up to the game. */
+  study(
+    ctx: Context<C>,
+    id: string,
+    request: SkillRequest<StudySkill>,
+  ): Promise<Result<CombatTest>> {
+    return this.make(ctx, 'Study', (child) => this.check(child, id, request));
+  }
+
+  /**
+   * The Influence action, on a creature that hesitates. The difficulty is its
+   * intelligence, 15 at least. What it then does is up to the game.
+   */
+  influence(
+    ctx: Context<C>,
+    id: string,
+    { target, ...request }: SkillRequest<InfluenceSkill> & { target: string },
+  ): Promise<Result<CombatTest>> {
+    return this.make(ctx, 'Influence', (child) => {
+      const listener = findCombatant(child.value, target);
+      const { situation } = request;
+      const { intelligence } = listener.creature.abilities;
+      return this.check(child, id, {
+        ...request,
+        situation: {
+          difficulty: Math.max(INFLUENCE_DIFFICULTY, intelligence),
+          ...situation,
+          advantage: [
+            ...(situation?.advantage ?? []),
+            ...(isCharmedBy(listener, id) ? ['target charmed'] : []),
+          ],
+        },
+      });
+    });
+  }
+
+  /** Handles an object for free, once per turn; then, it takes `utilize`. */
+  interact(ctx: Context<C>, id: string): Promise<Result<C>> {
+    return this.act(ctx, 'Interact', async (child) => {
+      const { budget } = this.checkAble(child, id);
+      this.checkTurn(child, id);
+      if (!budget.interaction) {
+        child.refuse({
+          code: 'combat.spent',
+          detail: { cost: 'interaction' },
+        });
+      }
+      this.edit(child, id, (combatant) => {
+        combatant.budget.interaction = false;
+      });
+    });
+  }
+
+  /** The Utilize action: what the object does is up to the game. */
+  utilize(
+    ctx: Context<C>,
+    id: string,
+    cost: Cost = 'action',
+  ): Promise<Result<C>> {
+    return this.act(ctx, 'Utilize', async (child) => {
+      this.pay(child, id, cost);
+    });
+  }
+
+  /**
+   * The Ready action, until the start of its next turn. When the `trigger`
+   * happens, the game calls `trigger`.
+   */
+  ready(
+    ctx: Context<C>,
+    id: string,
+    { trigger, response }: { trigger: string; response: 'action' | 'move' },
+  ): Promise<Result<C>> {
+    return this.act(ctx, 'Ready', async (child) => {
+      this.pay(child, id, 'action');
+      this.apply(child, id, {
+        id: COMBAT_EFFECTS.ready,
+        until: this.untilNext(child, id),
+        data: { trigger, response },
+      });
+    });
+  }
+
+  /**
+   * Offers its reaction to a creature that was ready; whether it was used. The
+   * game then does the action, with a `cost` of `null`; for a move, its speed
+   * is there for `move` until the turn being played ends.
+   */
+  async trigger(ctx: Context<C>, id: string): Promise<boolean> {
+    const ready = findCombatant(ctx.value, id).effects.find(
+      (effect) => effect.id === COMBAT_EFFECTS.ready,
+    );
+    if (!ready || !(await this.react(ctx, id, ready.id))) return false;
+    this.change(ctx, id, (value) => endEffect(value, ready.id));
+    if (ready.data['response'] === 'move') {
+      const own = ctx.value.turn.current === id;
+      this.edit(ctx, id, ({ budget }) => {
+        if (own) budget.dashes += 1;
+        else Object.assign(budget, { moved: 0, dashes: 0 });
+      });
+      this.apply(ctx, id, {
+        id: COMBAT_EFFECTS.readiedMove,
+        until: this.untilTurnEnds(ctx),
+      });
+    }
+    return true;
   }
 
   /** Runs an action as one step: a refusal undoes it, and only it. */
@@ -583,6 +1044,111 @@ export class Combat<C extends CombatState = CombatState> {
     // The journal of the whole, with what was applied.
     if (done.status === 'failure') return done as Result<T>;
     return { ...(resolved as Result<T>), journal: done.journal };
+  }
+
+  /** Runs an action that gives something. */
+  private async make<T>(
+    ctx: Context<C>,
+    label: string,
+    fn: (child: Context<C>) => Promise<T>,
+  ): Promise<Result<T>> {
+    let value: T | undefined;
+    const done = await this.act(ctx, label, async (child) => {
+      value = await fn(child);
+    });
+    if (done.status === 'failure') return done as Result<T>;
+    return { ...done, value: value as T };
+  }
+
+  /** Rolls a test of the sheet, whose refusal becomes that of the action. */
+  private async roll(
+    ctx: Context<C>,
+    combatant: Combatant,
+    test: SheetTest,
+  ): Promise<CombatTest> {
+    return valueOf(ctx, await this.test(ctx, combatTest(combatant, test)));
+  }
+
+  /** Pays for an action, then makes the check it asks for. */
+  private async check(
+    ctx: Context<C>,
+    id: string,
+    { skill, cost = 'action', ability, situation }: SkillRequest,
+  ): Promise<CombatTest> {
+    this.pay(ctx, id, cost);
+    const combatant = findCombatant(ctx.value, id);
+    const test = skillCheck(combatant.creature, skill, {
+      ...situation,
+      ...(ability && { ability }),
+    });
+    return this.roll(ctx, combatant, test);
+  }
+
+  /** An unarmed strike that the target avoids with a saving throw. */
+  private async overpower(
+    ctx: Context<C>,
+    request: ManeuverRequest,
+    fn: (difficulty: number) => void,
+  ): Promise<CombatTest> {
+    const { attacker, target, distance, cost = 'action' } = request;
+    checkCount('distance', distance);
+    const { creature } = findCombatant(ctx.value, attacker);
+    const victim = findCombatant(ctx.value, target);
+    this.checkTarget(ctx, attacker, target);
+    if (distance > ADJACENT) {
+      ctx.refuse({
+        code: 'combat.out-of-range',
+        detail: { distance, max: ADJACENT },
+      });
+    }
+    this.payAttack(ctx, attacker, cost);
+    const difficulty = strikeDifficulty(creature);
+    const situation = { ...request.situation, difficulty };
+    const strength = savingThrow(victim.creature, 'strength', situation);
+    const dexterity = savingThrow(victim.creature, 'dexterity', situation);
+    const chosen = { strength, dexterity };
+    const save = await this.roll(
+      ctx,
+      victim,
+      request.save ? chosen[request.save] : betterTest(strength, dexterity),
+    );
+    if (!save.result?.success) fn(difficulty);
+    return save;
+  }
+
+  /** Until the start of the next turn of a creature. */
+  private untilNext(ctx: Context<C>, id: string) {
+    return { id, round: nextRoundOf(ctx.value, id), phase: 'start' as const };
+  }
+
+  /** Until the end of the turn being played. */
+  private untilTurnEnds(ctx: Context<C>) {
+    const { current, round } = ctx.value.turn;
+    return { id: current as string, round, phase: 'end' as const };
+  }
+
+  /** Ends the grapple of a creature on another, if there is one. */
+  private free(ctx: Context<C>, id: string, grappler: string | null): void {
+    this.change(ctx, id, (value) =>
+      conditionsOf(value).some(
+        ({ condition, source }) =>
+          condition === 'grappled' && source === grappler,
+      )
+        ? removeCondition(value, 'grappled', grappler)
+        : value,
+    );
+  }
+
+  /** Ends the effects on the next roll that this one used up. */
+  private useUp(ctx: Context<C>, test: CombatTest): void {
+    for (const side of ['roller', 'target'] as const) {
+      const id = test[side]?.id;
+      if (id === undefined || !Object.hasOwn(ctx.value.combatants, id))
+        continue;
+      this.change(ctx, id, (value) =>
+        withEffects(value, withoutUsed(test, side, value.effects)),
+      );
+    }
   }
 
   /** Pays what was used up while a roll was being resolved. */
@@ -651,6 +1217,15 @@ export class Combat<C extends CombatState = CombatState> {
     return combatant;
   }
 
+  private checkTarget(ctx: Context<C>, attacker: string, target: string): void {
+    if (findCombatant(ctx.value, target).dead) {
+      ctx.refuse({ code: 'combat.dead', detail: { id: target } });
+    }
+    if (isCharmedBy(findCombatant(ctx.value, attacker), target)) {
+      ctx.refuse({ code: 'combat.charmed', detail: { by: target } });
+    }
+  }
+
   private checkTurn(ctx: Context<C>, id: string): void {
     if (ctx.value.turn.current !== id) {
       ctx.refuse({ code: 'combat.not-its-turn', detail: { id } });
@@ -675,16 +1250,83 @@ export class Combat<C extends CombatState = CombatState> {
     const more = budget.attacks > 0;
     if (!more) this.pay(ctx, id, cost);
     this.edit(ctx, id, (combatant) => {
+      if (!more) combatant.budget.fired = [];
       combatant.budget.attacks = more
         ? budget.attacks - 1
         : attacksPerAction - 1;
     });
   }
 
+  /** What an attack with the Attack action leaves for the next ones. */
+  private track(ctx: Context<C>, { request, thrown }: Attack): void {
+    const { attacker, weapon: id } = request;
+    const combatant = findCombatant(ctx.value, attacker);
+    const { properties } = findWeapon(combatant, id);
+    if (properties.includes('loading')) {
+      if (combatant.budget.fired.includes(id)) {
+        ctx.refuse({ code: 'combat.loading', detail: { weapon: id } });
+      }
+      this.edit(ctx, attacker, ({ budget }) => {
+        budget.fired.push(id);
+      });
+    }
+    if (properties.includes('light')) {
+      this.edit(ctx, attacker, ({ budget }) => {
+        budget.light.push({ weapon: id, thrown });
+      });
+    }
+  }
+
+  /** Pays for an attack that another one allows. */
+  private payExtra(
+    ctx: Context<C>,
+    { request, mastery, thrown }: Attack,
+    extra: 'light' | 'cleave',
+  ): void {
+    const { attacker, target, weapon: id } = request;
+    const combatant = this.checkAble(ctx, attacker);
+    const { budget, wielded } = combatant;
+    const refusal = { code: 'combat.no-extra', detail: { extra } } as const;
+
+    if (extra === 'cleave') {
+      const { cleave } = budget;
+      if (
+        !cleave ||
+        cleave.used ||
+        cleave.weapon !== id ||
+        cleave.target === target ||
+        thrown
+      ) {
+        return ctx.refuse(refusal);
+      }
+      this.edit(ctx, attacker, (draft) => {
+        draft.budget.cleave = { ...cleave, used: true };
+      });
+      return;
+    }
+
+    this.checkTurn(ctx, attacker);
+    // Two weapons of one kind have the same id.
+    const pair = wielded.filter((other) => other === id).length > 1;
+    if (
+      budget.lightUsed ||
+      !findWeapon(combatant, id).properties.includes('light') ||
+      !budget.light.some((used) => used.weapon !== id || used.thrown || pair)
+    ) {
+      ctx.refuse(refusal);
+    }
+    if (mastery !== 'nick') this.pay(ctx, attacker, 'bonusAction');
+    this.edit(ctx, attacker, (draft) => {
+      draft.budget.lightUsed = true;
+    });
+  }
+
   private walk(ctx: Context<C>, id: string, needed: number): void {
     const combatant = findCombatant(ctx.value, id);
     if (combatant.dead) ctx.refuse({ code: 'combat.dead', detail: { id } });
-    this.checkTurn(ctx, id);
+    if (!hasEffect(combatant, COMBAT_EFFECTS.readiedMove)) {
+      this.checkTurn(ctx, id);
+    }
     const left = movementLeft(combatant);
     if (needed > left) {
       ctx.refuse({ code: 'combat.no-movement', detail: { needed, left } });
@@ -723,7 +1365,7 @@ export class Combat<C extends CombatState = CombatState> {
       twoHands ||
       properties.includes('two-handed') ||
       properties.includes('ammunition');
-    if (both && freeHands(attacker) < 1) {
+    if (both && handsLeft(ctx.value, attacker.creature.id) < 1) {
       ctx.refuse({ code: 'combat.no-free-hand', detail });
     }
   }
@@ -746,25 +1388,22 @@ export class Combat<C extends CombatState = CombatState> {
       source,
       order: attackOrder.check,
       middleware: async (ctx) => {
-        const { attack, request, attacker, target, weapon } = read(ctx);
-        const { cost = 'action', twoHands = false } = request;
-        if (target.dead) {
-          ctx.refuse({ code: 'combat.dead', detail: { id: request.target } });
-        }
-        if (
-          conditionsOf(attacker).some(
-            ({ condition, source: by }) =>
-              condition === 'charmed' && by === request.target,
-          )
-        ) {
+        const { attack, request, attacker, weapon } = read(ctx);
+        const { cost = 'action', extra, twoHands = false } = request;
+        this.checkTarget(ctx, request.attacker, request.target);
+        if (request.knockOut && (weapon.ranged || attack.thrown)) {
           ctx.refuse({
-            code: 'combat.charmed',
-            detail: { by: request.target },
+            code: 'combat.not-melee',
+            detail: { weapon: weapon.id },
           });
         }
         this.checkRange(ctx, weapon, attack);
         this.checkHands(ctx, attacker, weapon, twoHands);
-        this.payAttack(ctx, request.attacker, cost);
+        if (extra) this.payExtra(ctx, attack, extra);
+        else {
+          this.payAttack(ctx, request.attacker, cost);
+          if (cost === 'action') this.track(ctx, attack);
+        }
 
         const shoots = weapon.properties.includes('ammunition');
         const left = Object.hasOwn(attacker.ammunition, weapon.id)
@@ -815,11 +1454,13 @@ export class Combat<C extends CombatState = CombatState> {
             target: request.target,
             attacker: request.attacker,
             critical: result.critical,
+            knockOut: request.knockOut,
             parts: [
               weaponDamage(attacker.creature, weapon, {
                 ability: attack.test?.ability,
                 twoHands:
                   request.twoHands || weapon.properties.includes('two-handed'),
+                extra: request.extra !== undefined,
               }),
             ],
           });
@@ -828,6 +1469,16 @@ export class Combat<C extends CombatState = CombatState> {
             ((draft as CombatState).pending.attack as Attack).damage = value;
           });
         }
+        await ctx.next();
+      },
+    });
+
+    pipeline.use({
+      label: 'Use the mastery',
+      source,
+      order: attackOrder.mastery,
+      middleware: async (ctx) => {
+        await applyMastery(this, ctx);
         await ctx.next();
       },
     });
@@ -856,6 +1507,15 @@ export class Combat<C extends CombatState = CombatState> {
           Object.assign(combatant.budget, freshBudget());
           combatant.dodging = false;
         });
+        // Once per turn, whoever plays it.
+        for (const [other, { budget }] of Object.entries(
+          ctx.value.combatants,
+        )) {
+          if (!budget.cleave) continue;
+          this.edit(ctx, other, (combatant) => {
+            combatant.budget.cleave = null;
+          });
+        }
         if (!findCombatant(ctx.value, id).dead) {
           this.recover(ctx, id, 'turn-start');
         }

@@ -54,27 +54,37 @@ const result = await combat.turn.run(state);
 
 The start of a turn gives back the actions, the reaction and the movement, then rolls the death saving throw of a dying creature. Conditions end at the start or the end of a turn.
 
-`result.value.events` holds what happened: `combat.damaged`, `combat.healed`, `combat.downed`, `combat.died` and `turn.ended`. Empty the list before the next turn.
+`result.value.events` holds what happened: `combat.damaged`, `combat.healed`, `combat.downed`, `combat.knocked-out`, `combat.died`, `combat.pushed` and `turn.ended`. Empty the list before the next turn.
 
 ## The actions
 
 They all take the context of a middleware on the state.
 
-| Method                                       | Effect                                            |
-| -------------------------------------------- | ------------------------------------------------- |
-| `attack(ctx, request)`                       | Checks, rolls, then applies the damage            |
-| `move(ctx, id, feet, { difficult })`         | Uses movement; twice as much when prone           |
-| `standUp(ctx, id)`                           | Costs half of the speed                           |
-| `dash(ctx, id)`, `dodge(ctx, id)`            | The actions of the same name                      |
-| `spend(ctx, id, cost)`                       | Uses an action for what your game does itself     |
-| `test(ctx, test)`                            | A saving throw or a check, made with `combatTest` |
-| `damage(ctx, request)`, `heal(ctx, request)` | Rolls, then applies                               |
-| `change(ctx, id, fn)`                        | Applies one of the functions below to a combatant |
-| `apply(ctx, id, effect)`                     | Puts an effect on a combatant                     |
-| `endOn(ctx, id, event)`                      | Ends the effects that an event ends               |
-| `use(ctx, id, resource, amount)`             | Uses up a resource                                |
-| `recover(ctx, id, event)`                    | Gives back the resources that an event does       |
-| `react(ctx, id, source)`                     | Offers a reaction; whether it was used            |
+| Method                                                               | Effect                                                                                    |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `attack(ctx, request)`                                               | Checks, rolls, then applies the damage                                                    |
+| `move(ctx, id, feet, { difficult, dragging })`                       | Uses movement; one more foot for each when prone, and when `dragging` a grappled creature |
+| `standUp(ctx, id)`                                                   | Costs half of the speed                                                                   |
+| `dash(ctx, id)`, `dodge(ctx, id)`                                    | The actions of the same name                                                              |
+| `disengage(ctx, id)`                                                 | Provokes no opportunity attack this turn                                                  |
+| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                | Hides, or finds who is hidden                                                             |
+| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })` | The check of the action; your game decides what follows                                   |
+| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                    | Gives advantage; stabilizes, or wakes up who was knocked out                              |
+| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`          | Waits for something, then acts                                                            |
+| `interact(ctx, id)`, `utilize(ctx, id)`                              | Handles an object: once for free, then with the action                                    |
+| `grapple`, `shove`, `escape`, `release`                              | See [below](#grapple-and-shove)                                                           |
+| `leaveReach(ctx, id, threats)`                                       | Offers the opportunity attacks                                                            |
+| `spend(ctx, id, cost)`                                               | Uses an action for what your game does itself                                             |
+| `test(ctx, test)`                                                    | A saving throw or a check, made with `combatTest`                                         |
+| `damage(ctx, request)`, `heal(ctx, request)`                         | Rolls, then applies                                                                       |
+| `change(ctx, id, fn)`                                                | Applies one of the functions below to a combatant                                         |
+| `apply(ctx, id, effect)`                                             | Puts an effect on a combatant                                                             |
+| `endOn(ctx, id, event)`                                              | Ends the effects that an event ends                                                       |
+| `use(ctx, id, resource, amount)`                                     | Uses up a resource                                                                        |
+| `recover(ctx, id, event)`                                            | Gives back the resources that an event does                                               |
+| `react(ctx, id, source)`                                             | Offers a reaction; whether it was used                                                    |
+
+Most of them take a `cost`, for a feature that makes the action a bonus action, and those that roll take a `situation`.
 
 A refused action changes nothing and costs nothing, and the turn goes on. The reason has a `code`:
 
@@ -86,6 +96,11 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 | `combat.out-of-range`                                   | Beyond the reach or the long range                 |
 | `combat.not-wielded`, `combat.no-free-hand`             | The weapon is not in hand, or needs the other one  |
 | `combat.no-ammunition`                                  | Nothing left to shoot                              |
+| `combat.loading`                                        | The weapon was already fired with this action      |
+| `combat.no-extra`                                       | Nothing allows this extra attack, or no longer     |
+| `combat.not-melee`                                      | Only a melee attack knocks out                     |
+| `combat.not-grappled`                                   | There is no grapple to escape, or to drag with     |
+| `combat.untrained`                                      | Helping with a skill takes a proficiency           |
 | `combat.no-resource`                                    | Not enough of a resource                           |
 | `combat.prevented`                                      | For the effects of your game                       |
 
@@ -95,9 +110,66 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 
 - `cost`: `'action'` by default, `'bonusAction'`, `'reaction'`, or `null` for a free attack. One action pays for `attacksPerAction` attacks.
 - `twoHands`: with both hands, for a versatile weapon.
+- `extra`: an attack that another one allows, in place of `cost` (see below).
+- `mastery`: `false` to do without the mastery of the weapon.
+- `knockOut`: a melee attack that would bring the target to 0 leaves it unconscious at 1 hit point, until a short rest, some healing or `firstAid`.
 - `situation`: advantage, bonuses… Its `difficulty` replaces the armor class, for a target under cover: add the cover to `currentArmorClass(target)`.
 
-`wield(combatant, ids)` takes weapons in hand. A shield takes one hand; a weapon with the `natural` property, such as a bite, takes none.
+`wield(combatant, ids)` takes weapons in hand. A shield takes one hand; a weapon with the `natural` property, such as a bite, takes none. Everyone may attack with `unarmed-strike`, which needs no gear.
+
+### Extra attacks
+
+- `extra: 'light'`: after an attack with a light weapon, one more with another light weapon, for the bonus action. The Nick mastery of this second weapon makes it free.
+- `extra: 'cleave'`: after a hit with a Cleave weapon, one more on a second creature. Your game checks that it stands next to the first.
+
+They do not add the ability to the damage, unless it is negative. Each one is made once per turn.
+
+### The masteries
+
+The `mastery` of a weapon acts by itself, for a creature that has its id in `gear.training.masteries`:
+
+| Mastery          | What happens                                                                   |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `cleave`, `nick` | See above                                                                      |
+| `graze`          | A miss deals the ability modifier, which nothing raises                        |
+| `push`           | A `combat.pushed` event: your game moves the target, if it is Large or smaller |
+| `sap`            | Disadvantage on the next attack of the target                                  |
+| `slow`           | 10 feet less, until your next turn                                             |
+| `topple`         | A constitution save, or prone                                                  |
+| `vex`            | Advantage on your next attack against the target                               |
+
+### Opportunity attacks
+
+Your game knows the positions: it calls `leaveReach` right before the move, with who is close enough and their weapon.
+
+```ts
+await combat.leaveReach(ctx, 'goblin', [
+  { attacker: 'doran', weapon: 'longsword' },
+]);
+await combat.move(ctx, 'goblin', 30); // refused if it fell
+```
+
+`decide` is asked for each one that has a reaction and sees the creature. Nothing is offered after `disengage`. Do not call it for a creature that is pushed or teleported.
+
+### Grapple and shove
+
+```ts
+const doran = { attacker: 'doran', target: 'goblin', distance: 5 };
+const { value: save } = await combat.grapple(ctx, doran);
+await combat.shove(ctx, { ...doran, effect: 'prone' }); // or 'push'
+```
+
+Each one takes the place of an attack, and gives the saving throw of the target back. A grapple needs a free hand, and keeps it busy. It ends with `escape`, with `release`, or when the grappler is incapacitated.
+
+For the grapple of a monster, add the condition with the difficulty of its stat block: `data: { difficulty: 14 }`.
+
+The target must be at most one size larger: your game checks it.
+
+## Hide, help, be ready
+
+- **`hide`** makes invisible on a success, until the creature attacks. The total becomes the difficulty for `search` to find it. Your game says when hiding is possible, and ends the effect when a noise gives the creature away: `endEffect(value, 'hidden')`.
+- **`help`** takes `{ target, allies }`, for the next attack of one of the allies against an enemy, or `{ ally, skill }`, for their next check. It lasts until the next turn of the helper.
+- **`ready`** keeps the `trigger` as a text. When it happens, your game calls `combat.trigger(ctx, id)`, which offers the reaction. If it returns `true`, do the action with `cost: null`, or `move` for a `response` of `'move'`.
 
 ## Damage
 
@@ -132,7 +204,7 @@ The conditions act on the tests, the speed and the actions by themselves. Three 
 
 - a blinded or deafened creature fails the checks that need the sense it lost;
 - a frightened creature is taken to see what frightens it;
-- a grapple does not end when the two move apart.
+- a grapple does not end when the two move apart: call `release`.
 
 A condition is an effect of its name, which may last until it is removed or end as any [effect](/fdw-dnd5/guides/effects/) does. `change` also takes `removeCondition`, `applyEffect`, `endEffect`, `exhaust`, `grantTemporary`, `stabilize` and `wield`.
 
@@ -177,12 +249,12 @@ On the state, `combat.react(ctx, id, name)` offers a reaction. The pipeline of a
 
 What belongs to no creature goes straight on a pipeline, between two steps:
 
-| Pipeline                   | Steps                                    | On                                         |
-| -------------------------- | ---------------------------------------- | ------------------------------------------ |
-| `combat.pipelines.test`    | `d20Order`: `roll`, `resolve`            | Every d20 test, with `roller` and `target` |
-| `combat.pipelines.damage`  | `damageOrder`: `roll`, `resolve`         | The damage                                 |
-| `combat.pipelines.healing` | `healingOrder`: `roll`, `resolve`        | The healing                                |
-| `combat.pipelines.attack`  | `attackOrder`: `check`, `roll`, `damage` | The whole state, with `pending.attack`     |
+| Pipeline                   | Steps                                               | On                                         |
+| -------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| `combat.pipelines.test`    | `d20Order`: `roll`, `resolve`                       | Every d20 test, with `roller` and `target` |
+| `combat.pipelines.damage`  | `damageOrder`: `roll`, `resolve`                    | The damage                                 |
+| `combat.pipelines.healing` | `healingOrder`: `roll`, `resolve`                   | The healing                                |
+| `combat.pipelines.attack`  | `attackOrder`: `check`, `roll`, `damage`, `mastery` | The whole state, with `pending.attack`     |
 
 ```ts
 combat.pipelines.test.use({

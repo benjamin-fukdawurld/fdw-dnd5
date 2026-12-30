@@ -7,13 +7,16 @@ import {
 import { d20Pipeline } from '@fdw-dnd5/core';
 import { loadedRoller } from '@fdw-tgk/dice';
 import {
+  UNARMED_STRIKE,
   armorClass,
   createGear,
   gearEffect,
   gearSource,
+  improvisedWeapon,
   weaponAbility,
   weaponAttack,
   weaponDamage,
+  weaponMastery,
   type Armor,
   type Gear,
   type Weapon,
@@ -193,6 +196,49 @@ describe('a weapon attack', () => {
   });
 });
 
+describe('the kinds of weapons', () => {
+  const gear = createGear({ training: trained });
+  const labels = (weapon: Weapon) =>
+    weaponAttack(creature(16, 12), gear, weapon).bonuses.map(
+      ({ label }) => label,
+    );
+
+  it('trains everyone in unarmed strikes, no one in improvised weapons', () => {
+    const chair = improvisedWeapon('chair', 'bludgeoning');
+    expect(labels(UNARMED_STRIKE)).toContain('proficiency');
+    expect(labels(chair)).not.toContain('proficiency');
+    expect(chair).toMatchObject({ damage: '1d4', range: { long: 60 } });
+    expect(improvisedWeapon('table', 'bludgeoning', { damage: '1d6' })).toEqual(
+      { ...chair, id: 'table', damage: '1d6' },
+    );
+  });
+
+  it.each([
+    ['a melee one asks for strength', false, 12, 18, ['fog', 'heavy weapon']],
+    ['13 is enough', false, 13, 8, ['fog']],
+    ['a ranged one asks for dexterity', true, 18, 12, ['fog', 'heavy weapon']],
+    ['13 is enough there too', true, 8, 13, ['fog']],
+  ])('heavy: %s', (_, ranged, strength, dexterity, disadvantage) => {
+    const heavy: Weapon = { ...longsword, ranged, properties: ['heavy'] };
+    const situation = { disadvantage: ['fog'] };
+    expect(
+      weaponAttack(creature(strength, dexterity), gear, heavy, situation)
+        .disadvantage,
+    ).toEqual(disadvantage);
+  });
+
+  it('gives a mastery to who knows it only', () => {
+    const sapping: Weapon = { ...longsword, mastery: 'sap' };
+    const knows = (...masteries: string[]) => ({
+      training: { ...trained, masteries },
+    });
+    expect(weaponMastery(knows('longsword'), sapping)).toBe('sap');
+    expect(weaponMastery(knows('rapier'), sapping)).toBeNull();
+    expect(weaponMastery(knows('longsword'), longsword)).toBeNull();
+    expect(weaponMastery({ training: trained }, sapping)).toBeNull();
+  });
+});
+
 describe('the damage', () => {
   const mira = creature(16, 12);
 
@@ -208,6 +254,27 @@ describe('the damage', () => {
     const twoHands = true;
     expect(weaponDamage(mira, longsword, { twoHands }).dice.faces).toBe(10);
     expect(weaponDamage(mira, bow, { twoHands }).dice.faces).toBe(6);
+  });
+
+  it('has no ability when it is fixed, except an unarmed strike', () => {
+    const blowgun: Weapon = { ...bow, id: 'blowgun', damage: '1' };
+    expect(weaponDamage(mira, blowgun)).toMatchObject({
+      dice: { count: 0, modifier: 1 },
+      bonuses: [],
+    });
+    expect(weaponDamage(mira, UNARMED_STRIKE)).toEqual({
+      dice: { count: 0, faces: 0, modifier: 1 },
+      type: 'bludgeoning',
+      bonuses: [{ label: 'strength', value: 3 }],
+    });
+  });
+
+  it('of an extra attack only counts an ability that lowers it', () => {
+    const extra = true;
+    expect(weaponDamage(mira, longsword, { extra }).bonuses).toEqual([]);
+    expect(weaponDamage(creature(8, 8), longsword, { extra }).bonuses).toEqual([
+      { label: 'strength', value: -1 },
+    ]);
   });
 
   it('counts the magic', () => {
@@ -267,8 +334,8 @@ describe('the effect of the armor', () => {
 
 describe('createGear', () => {
   it.each([
-    ['Invalid dice: "8"', { weapons: [{ ...longsword, damage: '8' }] }],
-    ['Invalid dice: "10"', { weapons: [{ ...longsword, versatile: '10' }] }],
+    ['Invalid dice: "d"', { weapons: [{ ...longsword, damage: 'd' }] }],
+    ['Invalid dice: "2d"', { weapons: [{ ...longsword, versatile: '2d' }] }],
     ['bonus of longsword', { weapons: [{ ...longsword, bonus: NaN }] }],
     ['armor class of plate', { armor: { ...plate, base: 17.5 } }],
     ['bonus of plate', { armor: { ...plate, bonus: 0.5 } }],
