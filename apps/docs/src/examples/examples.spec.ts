@@ -3,6 +3,7 @@ import camp from './camp.js';
 import character from './character.js';
 import crypt from './crypt.js';
 import dragon from './dragon.js';
+import duel from './duel.js';
 import effects from './effects.js';
 import fight from './fight.js';
 import gear from './gear.js';
@@ -229,6 +230,22 @@ describe('the live examples', () => {
       'Moonbeam moves: success, ghoul 18, brute 30',
       'The turn of the ghoul ends: ghoul 13, brute 30',
       'Without the concentration: grease:isha',
+    ]);
+  });
+
+  it('duel: shields, counters, holds a bolt and dispels', async () => {
+    expect(await output(duel)).toEqual([
+      'varro, reaction for shield: true',
+      'varro, choice for shield: spell-slot:1',
+      'magic-missile: 0 damage',
+      'iris, reaction for counterspell: true',
+      'hold-person: countered by iris',
+      'Slots of varro: 3/4, 3/3, 2/2',
+      'iris, reaction for fire-bolt: true',
+      'varro, reaction for shield: no',
+      'fire-bolt: 7',
+      'dispel-magic: invisibility ends',
+      'varro: 23 hit points, 0 effect',
     ]);
   });
 

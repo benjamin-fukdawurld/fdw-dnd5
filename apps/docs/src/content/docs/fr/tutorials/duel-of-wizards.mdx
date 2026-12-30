@@ -1,0 +1,18 @@
+---
+title: Le duel de magiciens
+description: Bouclier, Contresort, un sort préparé et Dissipation de la magie, dans un même combat.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Iris et Varro, deux magiciens, règlent une vieille querelle. Chacun peut répondre aux sorts de l'autre par une réaction. Les dés et les réponses sont écrits d'avance, pour que le duel soit toujours le même.
+
+<Example name="duel" />
+
+1. **Un bouclier contre les projectiles.** Projectile magique touche sans jet, mais Bouclier l'arrête. `Magic` propose la réaction, puis demande à Varro quel emplacement dépenser : il en a de trois niveaux.
+2. **Un contresort.** Varro lance Immobilisation de personne. Iris répond par son Contresort, et il rate sa sauvegarde de constitution. Le sort ne fait rien.
+3. **Les emplacements.** Varro a dépensé un emplacement de niveau 1, pour le bouclier. Celui de niveau 2 est épargné : un sort contré ne perd que l'action.
+4. **Un trait retenu.** `ready` garde le Trait de feu jusqu'à ce que Varro quitte son pilier. `release` propose alors la réaction à Iris. Le trait touche, et Varro pourrait lever de nouveau son bouclier, mais il refuse.
+5. **Invisible, mais pas longtemps.** Varro se rend invisible. Dissipation de la magie, de niveau 3, met fin sans test à un sort de niveau 2.
+
+Ensuite : ce qu'un lanceur peut faire d'autre, dans le [guide de la magie](/fdw-dnd5/fr/guides/magic/#les-réactions).

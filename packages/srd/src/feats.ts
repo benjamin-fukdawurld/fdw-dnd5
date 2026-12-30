@@ -1,5 +1,5 @@
-import type { Feat } from '@fdw-dnd5/character';
-import { SPELLCASTING_ABILITY } from './lib/choices.js';
+import type { Feat, Grants } from '@fdw-dnd5/character';
+import { spellcastingAbility } from './lib/choices.js';
 import type { Name } from './lib/types.js';
 
 const raised = { id: 'ability', kind: 'ability', max: 30 } as const;
@@ -17,6 +17,18 @@ const style = <Id extends string>(id: Id) => ({
   requires: { feature: 'fighting-style' },
 });
 
+/** Two cantrips and a spell of level 1, from the list of a class. */
+const initiate = (list: string) => {
+  const to = `magic-initiate-${list}`;
+  return {
+    choices: [
+      spellcastingAbility(to),
+      { id: 'cantrips', kind: 'spell', to, list, level: 0, count: 2 },
+      { id: 'spell', kind: 'spell', to, list, level: 1, uses: 1 },
+    ],
+  } as const satisfies Grants;
+};
+
 /**
  * The feats of the SRD, by category: who can take them, and what they change
  * on the sheet.
@@ -31,9 +43,12 @@ export const FEATS = {
       {
         id: 'spell-list',
         kind: 'option',
-        options: { cleric: {}, druid: {}, wizard: {} },
+        options: {
+          cleric: initiate('cleric'),
+          druid: initiate('druid'),
+          wizard: initiate('wizard'),
+        },
       },
-      SPELLCASTING_ABILITY,
     ],
   },
   'savage-attacker': { id: 'savage-attacker', category: 'origin' },

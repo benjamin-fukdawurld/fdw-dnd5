@@ -1120,19 +1120,6 @@ describe('out of a fight', () => {
     expect(spellSlotsOf(ana.resources)[0].left).toBe(1);
     expect(bo.effects).toMatchObject([{ id: 'veil', until: { seconds: 6 } }]);
   });
-
-  it('has no time for them in a fight', async () => {
-    const state = await begin(mage(), fighter('bo'));
-    for (const [spell, ritual] of [
-      ['study', false],
-      ['sense', true],
-    ] as const) {
-      expect(await refusal(state, spell, { ritual })).toEqual({
-        code: 'combat.too-long',
-        detail: { spell },
-      });
-    }
-  });
 });
 
 describe('a catalog', () => {

@@ -2,7 +2,10 @@ import type { CreatureType } from '@fdw-dnd5/character';
 import type { Ability, DamageType } from '@fdw-dnd5/core';
 import type {
   Casting,
+  CombatState,
+  Context,
   Cost,
+  Dispelled,
   EffectDefinition,
   SpellTarget,
 } from '@fdw-dnd5/combat';
@@ -42,8 +45,10 @@ export interface Spell {
   school: School;
   /** The ids of the classes that have it on their list. */
   classes: readonly string[];
-  /** An action by default; a minute or more is not for a fight. */
+  /** An action by default; a minute or more takes one on each turn. */
   time?: Cost | Duration;
+  /** When a spell cast with a reaction is offered; else, the game says when. */
+  trigger?: Trigger;
   ritual?: boolean;
   /** In feet. */
   range: number | 'self' | 'touch';
@@ -102,6 +107,10 @@ export interface Spell {
   /** With `ability`, that of the caster is added. */
   healing?: SpellDice & { ability?: boolean };
   temporary?: SpellDice;
+  /** The casting that it reacts to fails, if it affects the caster. */
+  counters?: boolean;
+  /** Ends the spells that go on on its targets, by their level. */
+  dispels?: boolean;
   /** Who it affects falls prone. */
   prone?: boolean;
   /** What lasts on who is affected, under the id of the spell. */
@@ -111,6 +120,17 @@ export interface Spell {
   >;
   /** What the effect does, moment by moment. */
   definition?: Omit<EffectDefinition, 'id'>;
+}
+
+/** What lets a creature cast a spell with its reaction. */
+export interface Trigger {
+  /**
+   * An attack roll `hit` it; it was `hurt` by someone, who the spell is cast
+   * at; someone else is `casting` a spell with components, and is its target.
+   */
+  on: 'hit' | 'hurt' | 'casting';
+  /** For `hit`: the spells that need no roll to count, by id. */
+  spells?: readonly string[];
 }
 
 /** An area that stays, and what it does meanwhile. */
@@ -158,9 +178,58 @@ export interface CastRequest {
   free?: boolean;
   /** The caster has the materials of the spell, not only a focus. */
   materials?: boolean;
+  /**
+   * The key of an area of the map, in place of the targets, for a spell that
+   * `dispels`.
+   */
+  aimedAt?: string;
 }
 
+/** How a spell is readied: whom it is cast at comes when it is released. */
+export interface ReadyRequest extends Pick<
+  CastRequest,
+  'source' | 'slot' | 'free' | 'materials'
+> {
+  /** What the caster waits for, for the game to read. */
+  trigger: string;
+}
+
+/** What a readied spell is released at. */
+export type ReleaseRequest = Pick<
+  CastRequest,
+  'targets' | 'distance' | 'aimedAt'
+>;
+
 /** What is known of a casting before its targets. */
-export type CastingPlan = Omit<Casting, 'targets' | 'outcomes'>;
+export type CastingPlan = Pick<
+  Casting,
+  | 'spell'
+  | 'caster'
+  | 'source'
+  | 'level'
+  | 'way'
+  | 'resource'
+  | 'ability'
+  | 'difficulty'
+>;
+
+/** What a map tells the spells: see `MapMagic`. */
+export interface MagicMap<C extends CombatState = CombatState> {
+  /** From a creature to another; `null` for a creature off the map. */
+  line(
+    state: Readonly<C>,
+    from: string,
+    to: string,
+  ): Pick<SpellTarget, 'cover' | 'distance' | 'unseen'> | null;
+  /** The keys of the areas of spells that move with a creature. */
+  around(state: Readonly<C>, id: string): string[];
+  /** The spell that an area comes from; `null` if it is no spell, or gone. */
+  spellOf(
+    state: Readonly<C>,
+    key: string,
+  ): Pick<Dispelled, 'spell' | 'source' | 'level'> | null;
+  /** Ends an area. */
+  end(ctx: Context<C>, key: string): void;
+}
 
 export type { Casting };

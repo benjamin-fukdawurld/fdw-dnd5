@@ -21,17 +21,18 @@ const holdPerson = createEffect({
 
 Seul `id` est obligatoire.
 
-| Champ        | Rôle                                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------- |
-| `source`     | L'identifiant d'une créature, ou un nom                                                                 |
-| `until`      | Quand il finit ; `null` : quand on le retire                                                            |
-| `endsOn`     | Les événements qui y mettent fin plus tôt                                                               |
-| `save`       | Un jet de sauvegarde refait à chaque tour, qui y met fin                                                |
-| `conditions` | Ce que le porteur subit tant qu'il dure                                                                 |
-| `modifiers`  | Ce qu'il change chez le porteur, voir plus bas                                                          |
-| `potency`    | De deux effets du même nom, le plus haut compte                                                         |
-| `heldBy`     | Qui se [concentre](/fdw-dnd5/fr/guides/magic/#la-concentration) dessus ; il finit avec la concentration |
-| `data`       | Pour sa définition : le dé d'une capacité, un type choisi…                                              |
+| Champ        | Rôle                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `source`     | L'identifiant d'une créature, ou un nom                                                                                                    |
+| `until`      | Quand il finit ; `null` : quand on le retire                                                                                               |
+| `endsOn`     | Les événements qui y mettent fin plus tôt                                                                                                  |
+| `save`       | Un jet de sauvegarde refait à chaque tour, qui y met fin                                                                                   |
+| `conditions` | Ce que le porteur subit tant qu'il dure                                                                                                    |
+| `modifiers`  | Ce qu'il change chez le porteur, voir plus bas                                                                                             |
+| `potency`    | De deux effets du même nom, le plus haut compte                                                                                            |
+| `heldBy`     | Qui se [concentre](/fdw-dnd5/fr/guides/magic/#la-concentration) dessus ; il finit avec la concentration                                    |
+| `level`      | Celui du sort qui l'a posé, 0 pour un sort mineur : ce que regarde [Dissipation de la magie](/fdw-dnd5/fr/guides/magic/#dissiper-la-magie) |
+| `data`       | Pour sa définition : le dé d'une capacité, un type choisi…                                                                                 |
 
 Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a aussi une [définition](/fdw-dnd5/fr/guides/combat/#les-effets), enregistrée une fois sous son `id`. Un effet dont le nom n'a pas de définition ne fait que ce que disent ses données : vérifiez l'orthographe.
 

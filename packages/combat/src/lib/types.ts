@@ -445,13 +445,27 @@ export interface SpellTarget {
 
 /** What a spell did to one target. */
 export interface SpellOutcome {
+  /** Of the creature, or the key of the area it was aimed at. */
   id: string;
   /** Whether it did what it does: it hit, the save failed… */
   affected: boolean;
+  /** For a spell that `dispels`: those that were going on, one by one. */
+  dispelled?: Dispelled[];
   /** The attack roll or the saving throw. */
   test: CombatTest | null;
   damage: Damage | null;
   healing: Healing | null;
+}
+
+/** A spell that went on, and that another one tried to end. */
+export interface Dispelled {
+  spell: string;
+  /** Who had cast it. */
+  source: string | null;
+  level: number;
+  /** `null` when it needs no check. */
+  test: CombatTest | null;
+  ended: boolean;
 }
 
 /** A spell being cast. Plain data; the rules are in `@fdw-dnd5/magic`. */
@@ -468,6 +482,14 @@ export interface Casting {
   ability: Ability;
   /** Of the saving throws against it. */
   difficulty: number;
+  /** What it is ready for: it is only held for now. */
+  readied?: string;
+  /** How many more Magic actions it takes, one a turn, before it acts. */
+  left?: number;
+  /** The id of who made it fail with a Counterspell or the like. */
+  counteredBy?: string;
+  /** The key of the area of a map that it aims at, in place of creatures. */
+  aimedAt?: string;
   /** One by one: the same creature may be there twice. */
   targets: SpellTarget[];
   /** Empty until it is resolved. */
@@ -593,8 +615,8 @@ export type CombatRefusal =
       code: 'combat.no-component';
       detail: { component: 'verbal' | 'somatic' | 'material' };
     }
-  /** It takes a minute or more: not in a fight. */
-  | { code: 'combat.too-long'; detail: { spell: string } }
+  /** Only a spell cast with an action is held for later. */
+  | { code: 'combat.not-readied'; detail: { spell: string } }
   | { code: 'combat.too-many-targets'; detail: { count: number; max: number } }
   /** On a map: nothing of this spell is left there. */
   | { code: 'combat.no-area'; detail: { spell: string } }

@@ -77,6 +77,7 @@ They all take the context of a middleware on the state.
 | `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | The check of the action; your game decides what follows                                 |
 | `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Gives advantage; stabilizes, or wakes up who was knocked out                            |
 | `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Waits for something, then acts                                                          |
+| `strike(ctx, test)`                                                         | An attack roll of your own, which the target may react to                               |
 | `interact(ctx, id)`, `utilize(ctx, id)`                                     | Handles an object: once for free, then with the action                                  |
 | `changeShield(ctx, id, shield)`                                             | Puts on a shield, or puts down its own with `null`                                      |
 | `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                                         |
@@ -250,7 +251,7 @@ The `senses` of the [sheet](/fdw-dnd5/guides/character/#size-and-senses) act on 
 
 - **`hide`** makes invisible on a success, until the creature attacks or says the words of a spell. The total becomes the difficulty for `search` to find it. Your game says when hiding is possible, and ends the effect when a noise gives the creature away: `endEffect(value, 'hidden')`.
 - **`help`** takes `{ target, allies }`, for the next attack of one of the allies against an enemy, or `{ ally, skill }`, for their next check. It lasts until the next turn of the helper.
-- **`ready`** keeps the `trigger` as a text. When it happens, your game calls `combat.trigger(ctx, id)`, which offers the reaction. If it returns `true`, do the action with `cost: null`, or `move` for a `response` of `'move'`.
+- **`ready`** keeps the `trigger` as a text. When it happens, your game calls `combat.trigger(ctx, id)`, which offers the reaction. If it returns `true`, do the action with `cost: null`, or `move` for a `response` of `'move'`. For a spell, use [`magic.ready`](/fdw-dnd5/guides/magic/#ready-a-spell).
 
 ## Damage
 
@@ -313,19 +314,19 @@ const uncannyDodge: EffectDefinition = {
 combat.register(uncannyDodge);
 ```
 
-| Moment                     | When                                                  | On          |
-| -------------------------- | ----------------------------------------------------- | ----------- |
-| `onTest`                   | The bearer rolls a d20 test, before the roll          | The test    |
-| `onTargeted`               | An attack is rolled against the bearer                | The test    |
-| `onWitnessed`              | Someone rolled a d20 test, before it is applied       | The test    |
-| `onDamageDealt`            | The bearer deals damage, before the roll              | The damage  |
-| `onDamageTaken`            | The bearer takes damage, before it is resolved        | The damage  |
-| `onHurt`                   | The bearer has lost hit points                        | The state   |
-| `onHealed`                 | The bearer is healed, before the roll                 | The healing |
-| `onAttack`                 | The bearer attacks, before the roll                   | The state   |
-| `onAttacked`               | The bearer is attacked: rolled, not yet the damage    | The state   |
-| `onTurnStart`, `onTurnEnd` | The turn of the bearer                                | The state   |
-| `onEvent`                  | `combat.happen` tells the bearer of an event, by name | The state   |
+| Moment                     | When                                                                                     | On          |
+| -------------------------- | ---------------------------------------------------------------------------------------- | ----------- |
+| `onTest`                   | The bearer rolls a d20 test, before the roll                                             | The test    |
+| `onTargeted`               | An attack is rolled against the bearer                                                   | The test    |
+| `onWitnessed`              | Someone rolled a d20 test, before it is applied                                          | The test    |
+| `onDamageDealt`            | The bearer deals damage, before the roll                                                 | The damage  |
+| `onDamageTaken`            | The bearer takes damage, before it is resolved                                           | The damage  |
+| `onHurt`                   | The bearer has lost hit points                                                           | The state   |
+| `onHealed`                 | The bearer is healed, before the roll                                                    | The healing |
+| `onAttack`                 | The bearer attacks, before the roll                                                      | The state   |
+| `onAttacked`               | An attack is rolled against the bearer, by weapon or spell; it may change `pending.test` | The state   |
+| `onTurnStart`, `onTurnEnd` | The turn of the bearer                                                                   | The state   |
+| `onEvent`                  | `combat.happen` tells the bearer of an event, by name                                    | The state   |
 
 `order` moves a moment elsewhere in its pipeline.
 
@@ -335,13 +336,14 @@ On the state, `combat.react(ctx, id, name)` offers a reaction. The pipeline of a
 
 What belongs to no creature goes straight on a pipeline, between two steps:
 
-| Pipeline                   | Steps                                               | On                                         |
-| -------------------------- | --------------------------------------------------- | ------------------------------------------ |
-| `combat.pipelines.test`    | `d20Order`: `roll`, `resolve`                       | Every d20 test, with `roller` and `target` |
-| `combat.pipelines.damage`  | `damageOrder`: `roll`, `resolve`                    | The damage                                 |
-| `combat.pipelines.hurt`    | `hurtOrder`: `react`                                | The whole state, with `pending.damage`     |
-| `combat.pipelines.healing` | `healingOrder`: `roll`, `resolve`                   | The healing                                |
-| `combat.pipelines.attack`  | `attackOrder`: `check`, `roll`, `damage`, `mastery` | The whole state, with `pending.attack`     |
+| Pipeline                    | Steps                                               | On                                               |
+| --------------------------- | --------------------------------------------------- | ------------------------------------------------ |
+| `combat.pipelines.test`     | `d20Order`: `roll`, `resolve`                       | Every d20 test, with `roller` and `target`       |
+| `combat.pipelines.damage`   | `damageOrder`: `roll`, `resolve`                    | The damage                                       |
+| `combat.pipelines.hurt`     | `hurtOrder`: `react`                                | The whole state, with `pending.damage`           |
+| `combat.pipelines.healing`  | `healingOrder`: `roll`, `resolve`                   | The healing                                      |
+| `combat.pipelines.attack`   | `attackOrder`: `check`, `roll`, `damage`, `mastery` | The whole state, with `pending.attack`           |
+| `combat.pipelines.attacked` | `attackedOrder`: `react`                            | The whole state, with the roll in `pending.test` |
 
 ```ts
 combat.pipelines.test.use({

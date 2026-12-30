@@ -21,17 +21,18 @@ const holdPerson = createEffect({
 
 Only `id` is required.
 
-| Field        | Role                                                                                            |
-| ------------ | ----------------------------------------------------------------------------------------------- |
-| `source`     | The id of a creature, or a name                                                                 |
-| `until`      | When it ends; `null` until it is removed                                                        |
-| `endsOn`     | The events that end it early                                                                    |
-| `save`       | A saving throw made again each turn, which ends it                                              |
-| `conditions` | What the bearer has as long as it lasts                                                         |
-| `modifiers`  | What it changes on the bearer, see below                                                        |
-| `potency`    | Of two effects of one name, the higher one counts                                               |
-| `heldBy`     | Who [concentrates](/fdw-dnd5/guides/magic/#concentration) on it; it ends with the concentration |
-| `data`       | For its definition: the die of a feature, a chosen type…                                        |
+| Field        | Role                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `source`     | The id of a creature, or a name                                                                               |
+| `until`      | When it ends; `null` until it is removed                                                                      |
+| `endsOn`     | The events that end it early                                                                                  |
+| `save`       | A saving throw made again each turn, which ends it                                                            |
+| `conditions` | What the bearer has as long as it lasts                                                                       |
+| `modifiers`  | What it changes on the bearer, see below                                                                      |
+| `potency`    | Of two effects of one name, the higher one counts                                                             |
+| `heldBy`     | Who [concentrates](/fdw-dnd5/guides/magic/#concentration) on it; it ends with the concentration               |
+| `level`      | Of the spell that put it, 0 for a cantrip: what [Dispel Magic](/fdw-dnd5/guides/magic/#dispel-magic) looks at |
+| `data`       | For its definition: the die of a feature, a chosen type…                                                      |
 
 Many effects need nothing more. One that changes rolls also has a [definition](/fdw-dnd5/guides/combat/#effects), registered once by its `id`. An effect whose name has no definition does only what its data says: check the spelling.
 

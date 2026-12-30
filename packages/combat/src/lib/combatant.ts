@@ -119,7 +119,8 @@ export function createCombatant({
  * The combatant of a character, from its sheet: its maximum hit points, its
  * speed, its resistances, its training, its hit dice, and death saving throws.
  * What is given replaces it, the gear and the defenses one by one. The features and the feats
- * found in `traits` give their effects and their resources.
+ * found in `traits` give their effects and their resources, and so do the
+ * spells that it casts without a slot.
  */
 export function combatantOf(
   sheet: Sheet,
@@ -158,6 +159,15 @@ export function combatantOf(
         ),
       ),
       ...hitDiceOf(sheet.classes),
+      ...Object.fromEntries(
+        Object.entries(sheet.spellUses).map(([id, max]) => [
+          id,
+          createResource({
+            max,
+            recovers: [{ on: 'long-rest', amount: 'all' }],
+          }),
+        ]),
+      ),
       ...resources,
     },
     creature: sheet,

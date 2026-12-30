@@ -1,10 +1,10 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 (étape 1) y ajoute `spells`, les 14 premiers sorts.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 y ajoute `spells`, les 25 premiers sorts, et ceux des lignages et d'Initié à la magie.
 
 Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`, `gear`, `contagions`).
 
-**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), les sorts des lignages et d'Initié à la magie (lot 9, étape 3), Rappel de sort (lot 10).
+**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), Rappel de sort (lot 10).
 
 ## L'API
 
@@ -98,3 +98,5 @@ const ATTRIBUTION: string;
 - **L'inspiration de l'humain agit à `long-rest`.** S'il l'a déjà, il peut la donner à un autre personnage (qui a des classes) présent dans `outside`.
 - **Les malédictions et la possession démoniaque ne sont pas ici** : elles dépendent d'objets magiques et de sorts (lots 10 et 13).
 - **Les premiers sorts couvrent chacun un mécanisme** : une attaque, une sauvegarde, une zone, des projectiles, un soin, un effet avec ou sans concentration, un rituel, un sort mineur qui progresse. Le lot 10 complète le catalogue.
+- **Les lignages nomment déjà tous leurs sorts**, dont 15 ne sont pas encore dans `SPELLS`. Un test en tient la liste, que le lot 10 doit vider.
+- **Le sort mineur que le haut-elfe change après un repos long** est laissé au jeu.

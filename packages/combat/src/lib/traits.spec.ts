@@ -117,6 +117,7 @@ const sheet: Sheet = {
   feats: ['lucky', 'unknown'],
   features: ['rage', 'constructor'],
   raised: {},
+  spellUses: {},
   items: {},
   money: 0,
 };

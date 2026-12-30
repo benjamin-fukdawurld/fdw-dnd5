@@ -78,6 +78,7 @@ const fighters = fc
         feats: traits.filter(isFeat),
         features: [dragon, ...traits.filter((id) => !isFeat(id))],
         raised: { 'boon-of-irresistible-offense': ['strength'] },
+        spellUses: {},
         items: {},
         money: 0,
       };

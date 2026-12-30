@@ -1,6 +1,6 @@
 # `@fdw-dnd5/effects`
 
-Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 (étape 1) y ajoute `heldBy`, `mute` et trois événements.
+Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 y ajoute `heldBy`, `mute` et trois événements (étape 1), puis `level` (étape 3).
 
 Le socle de tout ce qui dure : les effets actifs, les conditions, les durées, les ressources, et les décisions que les règles demandent au jeu. [`combat`](combat.md) les fait agir.
 
@@ -78,3 +78,4 @@ function effectMiddleware(
 - **`effects` dépend de `character`**, pour les types de la taille et des sens.
 - **Un effet suspendu reste dans la liste** (`suppresses`), sa durée continue, et il reprend si l'autre finit avant. C'est l'onguent contre la pourriture oculaire.
 - **Ce que rien ne guérit tant qu'un effet dure est un `modifier`** (`exhaustion`, `wounds`) : la créature garde son compte ordinaire, et l'effet dit seulement jusqu'où il ne peut pas redescendre.
+- **`level` est le niveau du sort qui a posé l'effet**, 0 pour un sort mineur. Sans lui, l'effet n'est pas un sort, et rien ne le dissipe.

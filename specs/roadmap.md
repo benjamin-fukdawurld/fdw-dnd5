@@ -14,8 +14,7 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 | Lot | Sujet                                      | Packages           | Dépend de |
 | --- | ------------------------------------------ | ------------------ | --------- |
-| 9   | La magie : le moteur (étape 3)             | `magic`            |           |
-| 10  | La magie : les sorts                       | `srd`              | 9         |
+| 10  | La magie : les sorts                       | `srd`              |           |
 | 11  | Les classes                                | `classes`, `srd`   | 10        |
 | 12  | Les monstres et les rencontres             | `monsters`, `srd`  | 10        |
 | 13  | Les objets magiques                        | `equipment`, `srd` | 10        |
@@ -23,17 +22,6 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 | 15  | La campagne                                | `campaign`         | tous      |
 
 Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
-
-## Lot 9 : la magie, le moteur
-
-Les étapes 1 et 2 sont faites ([design](design/magic.md)).
-
-**Étape 3, les réactions et le choix des sorts**
-
-- Les réactions magiques (Bouclier, Contresort). Une attaque de sort ne déclenche pas encore `onAttacked`, dont Bouclier a besoin.
-- La dissipation.
-- En combat : une incantation d'une minute ou plus, ou un rituel, avec une action Magie par tour (refusée pour l'instant) ; se tenir prêt à lancer un sort.
-- Dans la création : le choix des sorts, ceux des lignages (elfe, gnome, tieffelin) et d'Initié à la magie.
 
 ## Lot 10 : la magie, les sorts
 
@@ -44,12 +32,15 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 - Les zones que le moteur ne sait pas encore faire : un mur en anneau ou d'une autre forme, une zone qui se déplace seule (Nuage mortel), celle qui part d'un objet (Ténèbres, Lumière du jour), le silence.
 - La lumière d'un sort posée sur une créature ou un objet (Lumière), que Ténèbres dissipe.
 - Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12.
+- Les 15 sorts que les lignages nomment déjà (la liste est dans `characters.spec.ts`).
+- Les autres sorts lancés en réaction, et leur déclencheur (Chute de plume).
 - La Faveur de rappel de sort, dans `srd/traits`.
 - Un test vérifie que le catalogue est complet, et liste les sorts sans automatisme.
 
 ## Lot 11 : les classes
 
 - Le moteur : les tables de progression, les capacités par niveau, la sous-classe, les choix à faire et à refaire. Les maîtrises, les dons et le style de combat de chaque classe sont déjà dans `srd/classes`.
+- Les sorts de chaque classe à la création, avec le choix `spell` qui existe déjà : combien, de quel niveau, et quand en changer.
 - Les choix à ajouter à la création : l'expertise, les bottes d'arme, changer de style de combat, les sorts mineurs à la place d'un style (paladin, rôdeur).
 - **Étape 1, les martiaux** : barbare, guerrier, moine, roublard.
 - **Étape 2, les demi-lanceurs et le soutien** : paladin, rôdeur, barde, clerc.
@@ -167,7 +158,12 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 - **La magie** (`magic`, `combat`) :
   - les demi-niveaux du paladin et du rôdeur s'additionnent, puis s'arrondissent une seule fois au supérieur ;
   - les projectiles qui touchent une même créature sont une seule blessure, donc une seule sauvegarde de concentration ;
-  - la concentration finit avec le dernier effet qu'elle tenait sur une créature.
+  - la concentration finit avec le dernier effet qu'elle tenait sur une créature ;
+  - un sort contré perd son utilisation gratuite, la règle n'épargnant que l'emplacement ;
+  - une incantation longue ne peut être contrée qu'à sa dernière action ;
+  - un lanceur dont le sort est contré ne peut pas contrer en retour avec un emplacement, le sien étant déjà engagé ;
+  - la dissipation met fin au sort sur sa seule cible, et à la zone qui suit cette cible ;
+  - un rituel en combat prend 100 actions Magie.
 - **La magie sur la carte** (`space`, `magic`, `srd`) :
   - l'obscurité magique cache des deux côtés, comme une brume, et arrête aussi la lumière qui en part ;
   - une zone que l'on déplace entre dans l'espace de tous ceux qu'elle traverse, en ligne droite ;

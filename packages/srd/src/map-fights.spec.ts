@@ -10,6 +10,7 @@ import {
 import type { Decide } from '@fdw-dnd5/effects';
 import {
   MapMagic,
+  readiedOf,
   spellSlots,
   type CastRequest,
   type MapCastRequest,
@@ -65,14 +66,16 @@ const caster = (id: string, more: Partial<Creature> = {}): Creature => ({
   ...more,
 });
 
-function setUp(seed: number) {
+function setUp(seed: number, { reacts = false } = {}) {
   // A small generator of its own, to play the same fight again.
   let last = seed;
   const roller = randomRoller(() => {
     last = (last * 48271) % (2 ** 31 - 1);
     return last / (2 ** 31 - 1);
   });
-  const decide: Decide = (kind) => (kind === 'reaction' ? true : null) as never;
+  // Half of the time, when it may.
+  const decide: Decide = (kind) =>
+    (kind === 'reaction' && reacts && roller(2) === 1 ? true : null) as never;
   const combat = new Combat<SpaceState>(roller, { decide });
   const space = new Space(combat);
   for (const one of SPILLS) space.areas.register(one);
@@ -242,6 +245,22 @@ const action = fc.oneof(
     to: cell,
     who,
   }),
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      do: fc.constantFrom('ready' as const),
+      spell: fc.constantFrom(...IDS),
+      to: cell,
+    }),
+  },
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      do: fc.constantFrom('release', 'dispel'),
+      to: cell,
+      who,
+    }),
+  },
   fc.record({
     do: fc.constantFrom('spill' as const),
     what: fc.constantFrom<SpillId>('caltrops', 'ball-bearings', 'oil'),
@@ -309,7 +328,7 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
       fc.constantFrom('bright', 'dark'),
       fc.integer({ min: 1, max: 2 ** 31 - 2 }),
       async (tiles, setups, actions, ambient, seed) => {
-        const { combat, space, magic } = setUp(seed);
+        const { combat, space, magic } = setUp(seed, { reacts: true });
         const all = setups.map(({ size, hitPoints }, index) =>
           createCombatant({
             creature: caster(`c${index}`, { size }),
@@ -361,6 +380,38 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
                 toward: { x: SIDE + 1, y: SIDE + 1 },
               };
               return magic.cast(ctx, id, spell, request);
+            }
+            case 'ready':
+              return magic.ready(ctx, id, spell, {
+                trigger: 'any',
+                materials: true,
+              });
+            case 'release': {
+              const held = readiedOf(ctx.value.combatants[other]);
+              if (!held) return null;
+              const { area, range } = SPELLS[held.spell as SpellId];
+              const run = await magic.release(ctx, other, {
+                ...(area
+                  ? { at: point }
+                  : range !== 'self' && { targets: [id] }),
+                toward: { x: SIDE + 1, y: SIDE + 1 },
+              });
+              if (run.status === 'success' && run.value) done.add('released');
+              return run;
+            }
+            case 'dispel': {
+              const [key] = Object.keys(ctx.value.space.areas);
+              if (key === undefined) return null;
+              const run = await magic.cast(ctx, id, 'dispel-magic', {
+                aimedAt: key,
+              });
+              if (run.status === 'success' && !run.value.counteredBy) {
+                const [{ affected }] = run.value.outcomes;
+                expect(Object.hasOwn(ctx.value.space.areas, key)).toBe(
+                  !affected,
+                );
+              }
+              return run;
             }
             case 'move': {
               const route = findRoute(ctx.value, id, to);
@@ -419,5 +470,8 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
     { numRuns: 200 },
   );
   for (const spell of LASTING) expect(done).toContain(spell);
+  for (const one of ['ready', 'released', 'dispel']) {
+    expect(done).toContain(one);
+  }
   expect(refused).toContain('combat.no-area');
 }, 60_000);

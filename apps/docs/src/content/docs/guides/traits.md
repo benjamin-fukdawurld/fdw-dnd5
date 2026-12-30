@@ -139,4 +139,4 @@ The moments are those of the [effects](/fdw-dnd5/guides/combat/#effects).
 
 ## Not there yet
 
-The spells of a lineage and of Magic Initiate, and the Boon of Spell Recall, wait for the choice of the spells in the creation of a character.
+The Boon of Spell Recall. The spells of a lineage and of Magic Initiate are in the [`spellcasting`](/fdw-dnd5/guides/creation/#the-spells) of the sheet.

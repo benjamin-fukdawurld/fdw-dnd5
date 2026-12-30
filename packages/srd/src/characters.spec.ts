@@ -11,6 +11,7 @@ import {
   type Grants,
   type Progression,
 } from '@fdw-dnd5/character';
+import { combatantOf } from '@fdw-dnd5/combat';
 import { countOf, createInventory, purseValue } from '@fdw-dnd5/equipment';
 import * as fc from 'fast-check';
 import { BACKGROUNDS, BACKGROUND_NAMES } from './backgrounds.js';
@@ -21,6 +22,7 @@ import { ITEMS, type ItemId } from './items.js';
 import { LANGUAGE_NAMES } from './languages.js';
 import type { Name } from './lib/types.js';
 import { SPECIES, SPECIES_NAMES, TRAIT_NAMES } from './species.js';
+import { SPELLS } from './spells.js';
 import { TOOLS, TOOL_NAMES, toolsOf } from './tools.js';
 import { WEAPONS } from './weapons.js';
 
@@ -269,6 +271,73 @@ describe('a character of the SRD', () => {
       (choice) => choice.path === `${path}/magic-initiate/spell-list`,
     );
     expect(list?.options).toEqual(['druid', 'wizard']);
+    const spells = `${path}/magic-initiate/spell-list/wizard`;
+    const wizard = resolveBuild(
+      pick(build, `${path}/magic-initiate/spell-list`, 'wizard'),
+      CATALOG,
+    );
+    const options = (id: string) =>
+      wizard.choices.find((choice) => choice.path === `${spells}/${id}`)
+        ?.options;
+    expect(options('cantrips')).toEqual(['fire-bolt']);
+    expect(options('spell')).toContain('shield');
+  });
+
+  it('a tiefling of level 5 casts the spells of its legacy', () => {
+    const build = createBuild({
+      id: 'zev',
+      abilities: { method: 'standard-array', scores: array },
+      species: 'tiefling',
+      levels: Array.from({ length: 5 }, () => ({ class: 'fighter' })),
+      picks: {
+        'species/tiefling/legacy': ['infernal'],
+        'species/tiefling/spellcasting-ability': ['charisma'],
+      },
+    });
+    const { sheet } = resolveBuild(build, CATALOG);
+    expect(sheet?.spellcasting).toEqual([
+      {
+        id: 'tiefling',
+        ability: 'charisma',
+        cantrips: ['thaumaturgy', 'fire-bolt'],
+        prepared: ['hellish-rebuke', 'darkness'],
+        free: {
+          'hellish-rebuke': 'tiefling:hellish-rebuke',
+          darkness: 'tiefling:darkness',
+        },
+      },
+    ]);
+    expect(sheet && combatantOf(sheet).resources).toMatchObject({
+      'tiefling:hellish-rebuke': { current: 1, max: 1 },
+    });
+  });
+
+  it('knows the spells of the species, but those of lot 10', () => {
+    const given = Object.values(SPECIES)
+      .flatMap(everything)
+      .flatMap(({ spells }) =>
+        spells
+          ? [...(spells.cantrips ?? []), ...Object.keys(spells.prepared ?? {})]
+          : [],
+      );
+    const missing = given.filter((id) => !Object.hasOwn(SPELLS, id));
+    expect([...new Set(missing)].sort()).toEqual([
+      'chill-touch',
+      'dancing-lights',
+      'druidcraft',
+      'faerie-fire',
+      'longstrider',
+      'mending',
+      'minor-illusion',
+      'misty-step',
+      'pass-without-trace',
+      'poison-spray',
+      'prestidigitation',
+      'ray-of-enfeeblement',
+      'ray-of-sickness',
+      'speak-with-animals',
+      'thaumaturgy',
+    ]);
   });
 });
 
@@ -348,6 +417,10 @@ describe('a character at random', () => {
           expect(maxHitPoints(sheet)).toBeGreaterThanOrEqual(count);
           expect(sheet.languages).toHaveLength(3);
           expect(sheet.saves).toHaveLength(2);
+          const casting = sheet.spellcasting ?? [];
+          expect(
+            casting.flatMap(({ free = {} }) => Object.values(free)).sort(),
+          ).toEqual(Object.keys(sheet.spellUses).sort());
           expect(new Set(choices.map(({ path }) => path)).size).toBe(
             choices.length,
           );

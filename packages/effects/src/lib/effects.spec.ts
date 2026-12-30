@@ -54,6 +54,8 @@ describe('an effect', () => {
       { save: { ability: 'wisdom', difficulty: NaN, phase: 'end' } },
     ],
     ['potency', { potency: Infinity }],
+    ['level', { level: -1 }],
+    ['level', { level: 1.5 }],
     ['condition', { conditions: ['sleepy' as 'prone'] }],
     ['speed', { modifiers: { speed: 2.5 } }],
   ])('refuses: %s', (what, input) => {
@@ -162,6 +164,11 @@ describe('the conditions', () => {
     const prone = from('prone', 'bo', { conditions: ['prone'] });
     expect(isIncapacitated({ effects: [prone] })).toBe(false);
   });
+});
+
+it('keeps the level of the spell that it comes from', () => {
+  expect(createEffect({ id: 'light', level: 0 }).level).toBe(0);
+  expect(createEffect({ id: 'rage' })).not.toHaveProperty('level');
 });
 
 describe('a duration', () => {

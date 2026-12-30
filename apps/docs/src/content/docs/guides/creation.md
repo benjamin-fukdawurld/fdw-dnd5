@@ -73,6 +73,21 @@ borin = { ...borin, levels: [...borin.levels, { class: 'fighter', roll: 9 }] };
 
 `levelUp`, in the [guide to characters](/fdw-dnd5/guides/character/), is for a sheet written by hand. It gives no choice: with a build, add the level there.
 
+## The spells
+
+The lineages of the elf, the gnome and the tiefling give spells, some of them at levels 3 and 5. Magic Initiate asks for a list, then for an ability, two cantrips and a spell of level 1. The sage has the list of the wizard already:
+
+```ts
+const at = 'background/sage/magic-initiate/spell-list/wizard';
+mira = pick(mira, `${at}/spellcasting-ability`, 'intelligence');
+mira = pick(mira, `${at}/cantrips`, 'fire-bolt');
+mira = pick(mira, `${at}/spell`, 'shield');
+```
+
+The options of a choice of kind `spell` come from the `spells` of the catalog; when there are fewer than it asks for, it asks for fewer. A spell already known from the same source is refused, with `already-known`.
+
+They go to the `spellcasting` of the sheet, once their ability is chosen. `spellUses` says how many times each one is cast without a slot between two long rests; `combatantOf` makes resources of it, for a [casting](/fdw-dnd5/guides/magic/#casting) with `free: true`. The spells of the classes are not chosen here yet: add them to `spellcasting`.
+
 ## The sheet
 
 A `Sheet` is a `Character`, for all the [tests](/fdw-dnd5/guides/character/#the-tests), with its species, its languages, its tools, its speed, its resistances, its training, its `feats` and its `features`.
@@ -116,4 +131,17 @@ const catalog: Catalog = {
 };
 ```
 
-Everything gives the same `Grants`: proficiencies, senses, a speed, features, feats, and choices. A choice of kind `option` gives grants of its own, which may hold other choices.
+Everything gives the same `Grants`: proficiencies, senses, a speed, features, feats, and choices. A choice of kind `option` gives grants of its own, which may hold other choices. With `levels`, an option or a feat gives more at a later level of the character.
+
+To give spells, fill in `spells`:
+
+```ts
+const gift: Grants = {
+  spells: {
+    id: 'catfolk',
+    ability: 'charisma',
+    cantrips: ['sacred-flame'],
+    prepared: { invisibility: 1 }, // one use without a slot
+  },
+};
+```

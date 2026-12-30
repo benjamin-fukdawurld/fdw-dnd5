@@ -1,6 +1,6 @@
 import type { Choice, Grants, Species } from '@fdw-dnd5/character';
 import type { DamageType } from '@fdw-dnd5/core';
-import { SPELLCASTING_ABILITY } from './lib/choices.js';
+import { spellcastingAbility } from './lib/choices.js';
 import type { Name } from './lib/types.js';
 
 /** An option that is a trait of its own, named after it. */
@@ -16,6 +16,22 @@ const traits = <Id extends string>(
 
 const dragon = (type: DamageType): Grants => ({ resistances: [type] });
 
+/** A cantrip, then a spell at level 3 and another one at level 5. */
+const lineage = (
+  id: string,
+  cantrip: string,
+  third: string,
+  fifth: string,
+  grants: Grants = {},
+): Grants => ({
+  ...grants,
+  spells: { id, cantrips: [cantrip] },
+  levels: {
+    3: { spells: { id, prepared: { [third]: 1 } } },
+    5: { spells: { id, prepared: { [fifth]: 1 } } },
+  },
+});
+
 const mediumOrSmall: Choice = {
   id: 'size',
   kind: 'option',
@@ -24,7 +40,8 @@ const mediumOrSmall: Choice = {
 
 /**
  * The species of the SRD: what they change on the sheet, and the names of
- * their other traits. The spells of a lineage are not there yet.
+ * their other traits. Their spells are named, though some are not in `SPELLS`
+ * yet. The cantrip that a high elf changes after a long rest is up to the game.
  */
 export const SPECIES = {
   dragonborn: {
@@ -73,12 +90,25 @@ export const SPECIES = {
         id: 'lineage',
         kind: 'option',
         options: traits({
-          drow: { senses: { darkvision: 120 } },
-          'high-elf': {},
-          'wood-elf': { speed: 35 },
+          drow: lineage('elf', 'dancing-lights', 'faerie-fire', 'darkness', {
+            senses: { darkvision: 120 },
+          }),
+          'high-elf': lineage(
+            'elf',
+            'prestidigitation',
+            'detect-magic',
+            'misty-step',
+          ),
+          'wood-elf': lineage(
+            'elf',
+            'druidcraft',
+            'longstrider',
+            'pass-without-trace',
+            { speed: 35 },
+          ),
         }),
       },
-      SPELLCASTING_ABILITY,
+      spellcastingAbility('elf'),
       {
         id: 'keen-senses',
         kind: 'skill',
@@ -96,9 +126,20 @@ export const SPECIES = {
       {
         id: 'lineage',
         kind: 'option',
-        options: traits({ 'forest-gnome': {}, 'rock-gnome': {} }),
+        options: traits({
+          'forest-gnome': {
+            spells: {
+              id: 'gnome',
+              cantrips: ['minor-illusion'],
+              prepared: { 'speak-with-animals': 'proficiency-bonus' },
+            },
+          },
+          'rock-gnome': {
+            spells: { id: 'gnome', cantrips: ['mending', 'prestidigitation'] },
+          },
+        }),
       },
-      SPELLCASTING_ABILITY,
+      spellcastingAbility('gnome'),
     ],
   },
   goliath: {
@@ -151,18 +192,37 @@ export const SPECIES = {
     speed: 30,
     senses: { darkvision: 60 },
     features: ['otherworldly-presence'],
+    spells: { id: 'tiefling', cantrips: ['thaumaturgy'] },
     choices: [
       mediumOrSmall,
       {
         id: 'legacy',
         kind: 'option',
         options: traits({
-          abyssal: { resistances: ['poison'] },
-          chthonic: { resistances: ['necrotic'] },
-          infernal: { resistances: ['fire'] },
+          abyssal: lineage(
+            'tiefling',
+            'poison-spray',
+            'ray-of-sickness',
+            'hold-person',
+            { resistances: ['poison'] },
+          ),
+          chthonic: lineage(
+            'tiefling',
+            'chill-touch',
+            'false-life',
+            'ray-of-enfeeblement',
+            { resistances: ['necrotic'] },
+          ),
+          infernal: lineage(
+            'tiefling',
+            'fire-bolt',
+            'hellish-rebuke',
+            'darkness',
+            { resistances: ['fire'] },
+          ),
         }),
       },
-      SPELLCASTING_ABILITY,
+      spellcastingAbility('tiefling'),
     ],
   },
 } satisfies Record<string, Species>;

@@ -178,6 +178,9 @@ export const attackOrder = defineOrders(['check', 'roll', 'damage', 'mastery']);
 export const startOrder = defineOrders(['refresh', 'saves', 'death-save']);
 export const endOrder = defineOrders(['saves', 'expire']);
 
+/** What an attack roll allows its target, before the damage. */
+export const attackedOrder = defineOrders(['react']);
+
 /** What follows from damage already taken. */
 export const hurtOrder = defineOrders(['react']);
 
@@ -321,6 +324,11 @@ export class Combat<C extends CombatState = CombatState> {
     readonly healing: Pipeline<Healing, CombatRefusal>;
     /** On the whole state, after the damage in `pending.damage` was taken. */
     readonly hurt: Pipeline<C, CombatRefusal>;
+    /**
+     * On the whole state, once an attack is rolled, with a weapon or a spell:
+     * the roll is in `pending.test`, and may still change.
+     */
+    readonly attacked: Pipeline<C, CombatRefusal>;
     /** On the whole state; the attack is in `pending.attack`. */
     readonly attack: Pipeline<C, CombatRefusal>;
   };
@@ -369,6 +377,7 @@ export class Combat<C extends CombatState = CombatState> {
       damage: damagePipeline(roller, decide),
       healing: healingPipeline(roller),
       hurt: new Pipeline<C, CombatRefusal>(),
+      attacked: new Pipeline<C, CombatRefusal>(),
       attack: new Pipeline<C, CombatRefusal>(),
     };
     this.registerAttack();
@@ -408,12 +417,13 @@ export class Combat<C extends CombatState = CombatState> {
 
   /** Removes what a source registered, in the pipelines and the turn. */
   removeBySource(source: unknown): number {
-    const { test, damage, healing, hurt, attack } = this.pipelines;
+    const { test, damage, healing, hurt, attacked, attack } = this.pipelines;
     return (
       test.removeBySource(source) +
       damage.removeBySource(source) +
       healing.removeBySource(source) +
       hurt.removeBySource(source) +
+      attacked.removeBySource(source) +
       attack.removeBySource(source) +
       this.turn.removeBySource(source)
     );
@@ -618,6 +628,31 @@ export class Combat<C extends CombatState = CombatState> {
         this.useUp(child, run.value);
       }
       return run;
+    });
+  }
+
+  /**
+   * Rolls an attack, then lets its target react to it: what is given back may
+   * no longer hit. `attack` does it; for the attack of a spell or of the game.
+   */
+  strike(ctx: Context<C>, test: CombatTest): Promise<Result<CombatTest>> {
+    return this.action(ctx, 'Strike', async (child) => {
+      const rolled = valueOf(child, await this.test(child, test));
+      if (!rolled.target) throw new Error('An attack needs a target');
+      const run = await this.resolve(
+        child,
+        'test',
+        rolled,
+        async (inner): Promise<Result<CombatTest>> => {
+          const done = (await inner.run(
+            this.pipelines.attacked,
+            (value) => value,
+          )) as Result<C>;
+          if (done.status === 'failure') return done;
+          return { ...done, value: done.value.pending.test as CombatTest };
+        },
+      );
+      return valueOf(child, run);
     });
   }
 
@@ -2221,7 +2256,7 @@ export class Combat<C extends CombatState = CombatState> {
       middleware: async (ctx) => {
         const { request, attacker, target, weapon } = read(ctx);
         const test = attackTest(attacker, target, weapon, request);
-        const value = valueOf(ctx, await this.test(ctx, test));
+        const value = valueOf(ctx, await this.strike(ctx, test));
         if (!value.result) throw new Error('The attack was not resolved');
         ctx.update((draft) => {
           ((draft as CombatState).pending.attack as Attack).test = value;

@@ -87,6 +87,7 @@ describe('combatantOf', () => {
     feats: [],
     features: [],
     raised: {},
+    spellUses: {},
     items: {},
     money: 0,
   };
@@ -101,6 +102,18 @@ describe('combatantOf', () => {
       gear: { weapons: [], training: sheet.training },
     });
     expect(borin.creature).toBe(sheet);
+  });
+
+  it('has the uses of its free spells, back with a long rest', () => {
+    const { resources } = combatantOf({
+      ...sheet,
+      spellUses: { 'dwarf:light': 2 },
+    });
+    expect(resources['dwarf:light']).toEqual({
+      current: 2,
+      max: 2,
+      recovers: [{ on: 'long-rest', amount: 'all' }],
+    });
   });
 
   it('takes what the game gives in its place', () => {

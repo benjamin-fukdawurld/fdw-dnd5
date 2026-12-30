@@ -144,6 +144,14 @@ const catalog: Catalog = {
   },
   tools: ['dice', 'lute'],
   languages: ['common', 'elvish', 'orc'],
+  spells: {
+    spark: { level: 0, classes: ['mage'] },
+    glow: { level: 0, classes: ['mage', 'priest'] },
+    mend: { level: 0, classes: ['priest'] },
+    shield: { level: 1, classes: ['mage'] },
+    sleep: { level: 1, classes: ['mage'] },
+    storm: { level: 3, classes: ['mage'] },
+  },
 };
 
 const array: AbilityScores = {
@@ -251,6 +259,7 @@ describe('a build, step by step', () => {
       feats: [],
       features: ['stubborn', 'style'],
       raised: {},
+      spellUses: {},
       items: {},
       money: 0,
     });
@@ -613,5 +622,156 @@ describe('the feats', () => {
       'bonus/1/feat',
       'bonus/2/feat',
     ]);
+  });
+});
+
+describe('the spells of a build', () => {
+  const ability: Choice = {
+    id: 'ability',
+    kind: 'option',
+    options: {
+      wisdom: { spells: { id: 'gift', ability: 'wisdom' } },
+      charisma: { spells: { id: 'gift', ability: 'charisma' } },
+    },
+  };
+  const gifted: Catalog = {
+    ...catalog,
+    species: {
+      fey: {
+        id: 'fey',
+        choices: [
+          {
+            id: 'line',
+            kind: 'option',
+            options: {
+              moon: {
+                spells: { id: 'gift', cantrips: ['glow'] },
+                levels: {
+                  1: { features: ['moonlit'] },
+                  3: {
+                    spells: {
+                      id: 'gift',
+                      prepared: { sleep: 1, storm: 'proficiency-bonus' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          ability,
+        ],
+      },
+    },
+    feats: {
+      ...catalog.feats,
+      adept: {
+        id: 'adept',
+        category: 'general',
+        levels: { 2: { features: ['deeper'] }, 9: { features: ['deepest'] } },
+        choices: [
+          {
+            id: 'cantrips',
+            kind: 'spell',
+            to: 'gift',
+            list: 'mage',
+            level: 0,
+            count: 2,
+          },
+          {
+            id: 'spell',
+            kind: 'spell',
+            to: 'gift',
+            list: 'mage',
+            level: 1,
+            uses: 1,
+          },
+          { id: 'more', kind: 'spell', to: 'gift', list: 'mage', level: 1 },
+        ],
+      },
+    },
+  };
+  const fey = (count: number, picks: Build['picks'] = {}) =>
+    resolveBuild(
+      build({
+        species: 'fey',
+        levels: levels(...Array<string>(count).fill('warrior')),
+        picks: { 'species/fey/line': ['moon'], ...picks },
+      }),
+      gifted,
+    );
+  const wise = { 'species/fey/ability': ['wisdom'] };
+
+  it('wait for their ability', () => {
+    const sheet = sheetOf(fey(1));
+    expect(sheet.spellcasting).toBeUndefined();
+    expect(sheet.spellUses).toEqual({});
+    expect(sheetOf(fey(1, wise)).spellcasting).toEqual([
+      { id: 'gift', ability: 'wisdom', cantrips: ['glow'], prepared: [] },
+    ]);
+  });
+
+  it('come with the levels of an option, with their uses', () => {
+    expect(sheetOf(fey(2, wise)).spellUses).toEqual({});
+    const { spellcasting, spellUses, features } = sheetOf(fey(5, wise));
+    expect(features).toContain('moonlit');
+    expect(spellcasting).toEqual([
+      {
+        id: 'gift',
+        ability: 'wisdom',
+        cantrips: ['glow'],
+        prepared: ['sleep', 'storm'],
+        free: { sleep: 'gift:sleep', storm: 'gift:storm' },
+      },
+    ]);
+    // The proficiency bonus is that of level 5.
+    expect(spellUses).toEqual({ 'gift:sleep': 1, 'gift:storm': 3 });
+  });
+
+  it('are chosen from a list, at a level, once', () => {
+    const feat = 'class/warrior/4/feat';
+    const at = (id: string) => `${feat}/adept/${id}`;
+    const picks = { ...wise, [feat]: ['adept'] };
+    const open = fey(4, picks);
+    // It knows the others already, or they are on another list.
+    expect(choice(open, at('cantrips'))).toMatchObject({
+      kind: 'spell',
+      options: ['spark'],
+      count: 1,
+    });
+    expect(choice(open, at('spell')).options).toEqual(['shield']);
+    // The levels of the feat gone by, not the others.
+    expect(sheetOf(open).features).toContain('deeper');
+    expect(sheetOf(open).features).not.toContain('deepest');
+
+    const done = fey(4, {
+      ...picks,
+      [at('cantrips')]: ['spark'],
+      [at('spell')]: ['shield'],
+      [at('more')]: ['shield'],
+    });
+    expect(done.issues).toEqual([
+      { path: at('more'), code: 'already-known', value: 'shield' },
+    ]);
+    const [gift] = sheetOf(done).spellcasting ?? [];
+    expect(gift.cantrips).toEqual(['glow', 'spark']);
+    expect(gift.prepared).toEqual(['sleep', 'storm', 'shield']);
+    expect(gift.free).toHaveProperty('shield');
+    expect(fey(4, { ...picks, [at('spell')]: ['storm'] }).issues).toMatchObject(
+      [{ code: 'not-offered', value: 'storm' }],
+    );
+  });
+
+  it('without a use of their own only take slots', () => {
+    const feat = 'class/warrior/2/feat';
+    const [gift] =
+      sheetOf(
+        fey(2, {
+          ...wise,
+          [feat]: ['adept'],
+          [`${feat}/adept/more`]: ['shield'],
+        }),
+      ).spellcasting ?? [];
+    expect(gift.prepared).toEqual(['shield']);
+    expect(gift.free).toBeUndefined();
   });
 });

@@ -19,6 +19,7 @@ import {
 } from '@fdw-kit/pipeline';
 import {
   attackOrder,
+  attackedOrder,
   endOrder,
   hurtOrder,
   startOrder,
@@ -95,7 +96,11 @@ export interface EffectDefinition<
   onHealed?: EffectHook<Healing, C>;
   /** The bearer attacks; on the state, before the roll. */
   onAttack?: EffectHook<C, C>;
-  /** The bearer is attacked; on the state, before the damage. */
+  /**
+   * An attack was rolled against the bearer, with a weapon or a spell; on the
+   * state, before the damage. The roll is in `pending.test`: what it becomes
+   * there counts.
+   */
   onAttacked?: EffectHook<C, C>;
   /** The turn of the bearer starts, its actions back. */
   onTurnStart?: EffectHook<C, C>;
@@ -143,9 +148,9 @@ export function registerEffect<C extends CombatState>(
       }),
     );
   };
-  const fighter = (side: 'attacker' | 'target') => (state: Readonly<C>) => {
+  const striker = (state: Readonly<C>) => {
     const { request } = state.pending.attack as Attack;
-    return findCombatant(state, request[side]).effects;
+    return findCombatant(state, request.attacker).effects;
   };
   const current = (state: Readonly<C>) =>
     findCombatant(state, state.turn.current as string).effects;
@@ -186,17 +191,15 @@ export function registerEffect<C extends CombatState>(
     before(healingOrder.roll),
     ({ bearer }) => bearer.effects,
   );
+  on(pipelines.attack, definition.onAttack, before(attackOrder.roll), striker);
   on(
-    pipelines.attack,
-    definition.onAttack,
-    before(attackOrder.roll),
-    fighter('attacker'),
-  );
-  on(
-    pipelines.attack,
+    pipelines.attacked,
     definition.onAttacked,
-    before(attackOrder.damage),
-    fighter('target'),
+    before(attackedOrder.react),
+    (state) => {
+      const { target } = state.pending.test as CombatTest;
+      return findCombatant(state, target?.id as string).effects;
+    },
   );
   const { id, bySource, onWitnessed } = definition;
   if (onWitnessed) {

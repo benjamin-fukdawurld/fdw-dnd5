@@ -77,6 +77,7 @@ Toutes prennent le contexte d'un middleware posé sur l'état.
 | `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | Étudier, influencer : le test de l'action ; la suite revient à votre jeu                           |
 | `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé                                  |
 | `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Se tenir prêt, puis agir                                                                           |
+| `strike(ctx, test)`                                                         | Un jet d'attaque à vous, auquel la cible peut réagir                                               |
 | `interact(ctx, id)`, `utilize(ctx, id)`                                     | Manipule un objet : une fois gratuitement, puis avec l'action                                      |
 | `changeShield(ctx, id, shield)`                                             | Met un bouclier, ou pose le sien avec `null`                                                       |
 | `grapple`, `shove`, `escape`, `release`                                     | Voir [plus bas](#empoigner-et-bousculer)                                                           |
@@ -250,7 +251,7 @@ Les `senses` de la [fiche](/fdw-dnd5/fr/guides/character/#la-taille-et-les-sens)
 
 - **`hide`** rend invisible en cas de réussite, jusqu'à ce que la créature attaque ou dise les mots d'un sort. Le total devient la difficulté pour la trouver avec `search`. Votre jeu dit quand se cacher est possible, et met fin à l'effet quand un bruit trahit la créature : `endEffect(value, 'hidden')`.
 - **`help`** reçoit `{ target, allies }`, pour la prochaine attaque d'un des alliés contre un ennemi, ou `{ ally, skill }`, pour le prochain test d'un allié. L'aide dure jusqu'au prochain tour de qui la donne.
-- **`ready`** garde le déclencheur (`trigger`) en texte. Quand il se produit, votre jeu appelle `combat.trigger(ctx, id)`, qui propose la réaction. Si elle rend `true`, faites l'action avec `cost: null`, ou `move` pour une `response` de `'move'`.
+- **`ready`** garde le déclencheur (`trigger`) en texte. Quand il se produit, votre jeu appelle `combat.trigger(ctx, id)`, qui propose la réaction. Si elle rend `true`, faites l'action avec `cost: null`, ou `move` pour une `response` de `'move'`. Pour un sort, prenez [`magic.ready`](/fdw-dnd5/fr/guides/magic/#se-tenir-prêt-à-lancer-un-sort).
 
 ## Les dégâts
 
@@ -313,19 +314,19 @@ const uncannyDodge: EffectDefinition = {
 combat.register(uncannyDodge);
 ```
 
-| Moment                     | Quand                                                    | Porte sur  |
-| -------------------------- | -------------------------------------------------------- | ---------- |
-| `onTest`                   | Le porteur fait un test de d20, avant le jet             | Le test    |
-| `onTargeted`               | Une attaque est lancée contre le porteur                 | Le test    |
-| `onWitnessed`              | Quelqu'un a fait un test de d20, avant qu'il s'applique  | Le test    |
-| `onDamageDealt`            | Le porteur inflige des dégâts, avant le jet              | Les dégâts |
-| `onDamageTaken`            | Le porteur subit des dégâts, avant leur calcul           | Les dégâts |
-| `onHurt`                   | Le porteur a perdu des points de vie                     | L'état     |
-| `onHealed`                 | Le porteur est soigné, avant le jet                      | Les soins  |
-| `onAttack`                 | Le porteur attaque, avant le jet                         | L'état     |
-| `onAttacked`               | Le porteur est attaqué : le jet est fait, pas les dégâts | L'état     |
-| `onTurnStart`, `onTurnEnd` | Le tour du porteur                                       | L'état     |
-| `onEvent`                  | `combat.happen` annonce un événement au porteur, par nom | L'état     |
+| Moment                     | Quand                                                                                               | Porte sur  |
+| -------------------------- | --------------------------------------------------------------------------------------------------- | ---------- |
+| `onTest`                   | Le porteur fait un test de d20, avant le jet                                                        | Le test    |
+| `onTargeted`               | Une attaque est lancée contre le porteur                                                            | Le test    |
+| `onWitnessed`              | Quelqu'un a fait un test de d20, avant qu'il s'applique                                             | Le test    |
+| `onDamageDealt`            | Le porteur inflige des dégâts, avant le jet                                                         | Les dégâts |
+| `onDamageTaken`            | Le porteur subit des dégâts, avant leur calcul                                                      | Les dégâts |
+| `onHurt`                   | Le porteur a perdu des points de vie                                                                | L'état     |
+| `onHealed`                 | Le porteur est soigné, avant le jet                                                                 | Les soins  |
+| `onAttack`                 | Le porteur attaque, avant le jet                                                                    | L'état     |
+| `onAttacked`               | Une attaque est lancée contre le porteur, avec une arme ou un sort ; il peut changer `pending.test` | L'état     |
+| `onTurnStart`, `onTurnEnd` | Le tour du porteur                                                                                  | L'état     |
+| `onEvent`                  | `combat.happen` annonce un événement au porteur, par nom                                            | L'état     |
 
 `order` place un moment ailleurs dans son pipeline.
 
@@ -335,13 +336,14 @@ Sur l'état, `combat.react(ctx, id, name)` propose une réaction. Le pipeline d'
 
 Ce qui n'appartient à aucune créature se pose directement sur un pipeline, entre deux étapes :
 
-| Pipeline                   | Étapes                                               | Porte sur                                        |
-| -------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
-| `combat.pipelines.test`    | `d20Order` : `roll`, `resolve`                       | Tous les tests de d20, avec `roller` et `target` |
-| `combat.pipelines.damage`  | `damageOrder` : `roll`, `resolve`                    | Les dégâts                                       |
-| `combat.pipelines.hurt`    | `hurtOrder` : `react`                                | Tout l'état, avec `pending.damage`               |
-| `combat.pipelines.healing` | `healingOrder` : `roll`, `resolve`                   | Les soins                                        |
-| `combat.pipelines.attack`  | `attackOrder` : `check`, `roll`, `damage`, `mastery` | Tout l'état, avec `pending.attack`               |
+| Pipeline                    | Étapes                                               | Porte sur                                        |
+| --------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
+| `combat.pipelines.test`     | `d20Order` : `roll`, `resolve`                       | Tous les tests de d20, avec `roller` et `target` |
+| `combat.pipelines.damage`   | `damageOrder` : `roll`, `resolve`                    | Les dégâts                                       |
+| `combat.pipelines.hurt`     | `hurtOrder` : `react`                                | Tout l'état, avec `pending.damage`               |
+| `combat.pipelines.healing`  | `healingOrder` : `roll`, `resolve`                   | Les soins                                        |
+| `combat.pipelines.attack`   | `attackOrder` : `check`, `roll`, `damage`, `mastery` | Tout l'état, avec `pending.attack`               |
+| `combat.pipelines.attacked` | `attackedOrder` : `react`                            | Tout l'état, avec le jet dans `pending.test`     |
 
 ```ts
 combat.pipelines.test.use({

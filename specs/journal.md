@@ -4,6 +4,13 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 9, étape 3 : les réactions et le choix des sorts**, selon les designs de [`magic`](design/magic.md) et de [`character`](design/character.md). Le lot 9 est terminé.
+  - `magic` propose les sorts lancés en réaction quand leur moment vient : un coup reçu, une blessure, l'incantation d'un autre. Un sort contré perd l'action, pas l'emplacement. La dissipation met fin aux sorts d'une créature ou à une zone de la carte.
+  - En combat, une incantation d'une minute ou plus, ou un rituel, prend une action Magie par tour (le refus `combat.too-long` disparaît). `ready` retient un sort, `release` le lance en réaction.
+  - `combat` gagne `strike` et le pipeline `attacked`. `onAttacked` vaut aussi pour une attaque de sort, et lit désormais `pending.test`. `effects` retient le niveau d'un sort.
+  - `character` gagne le choix des sorts, et ce qu'une option ou un don donne à un niveau plus haut. Les lignages de l'elfe, du gnome et du tieffelin et Initié à la magie donnent leurs sorts, avec leurs utilisations.
+  - `srd` gagne quatre sorts : Bouclier, Contresort, Dissipation de la magie, Représailles infernales.
+  - Un tutoriel, « Le duel de magiciens », avec un exemple vivant, testé. Les combats tirés au hasard sur une carte ajoutent les réactions, les rituels, les sorts retenus et la dissipation.
 - **Lot 9, étape 2 : la magie sur la carte**, selon les designs de [`space`](design/space.md) et de [`magic`](design/magic.md). Reste l'étape 3 : les réactions, la dissipation et le choix des sorts.
   - `space` gagne les zones qui durent (`space.areas`) : elles changent le terrain, la vue et la lumière, agissent sur qui entre, commence ou finit son tour dedans, suivent une créature ou se déplacent. L'obscurité magique arrête la lumière et la vision dans le noir. Une zone de lumière et une d'obscurité se dissipent selon leur niveau.
   - `magic` gagne `MapMagic` : la distance, l'abri et la vue des cibles, les créatures d'une zone, la zone laissée sur la carte et liée à la concentration, son déplacement. `Magic` gagne `plan` et `affect`, pour un jeu sans carte.

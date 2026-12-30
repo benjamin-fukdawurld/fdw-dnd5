@@ -17,18 +17,22 @@ import {
   harassersOf,
   lineOfAttack,
   originFor,
+  squaresIn,
   tokenOf,
   type Origin,
   type Space,
   type SpaceState,
   type Zone,
 } from '@fdw-dnd5/space';
+import { readiedOf } from './casting.js';
 import { Magic, untilOf } from './magic.js';
 import type {
   CastRequest,
   Casting,
   CastingPlan,
   Lasting,
+  ReadyRequest,
+  ReleaseRequest,
   Spell,
   Spells,
 } from './types.js';
@@ -60,6 +64,12 @@ export interface MapCastRequest extends Omit<
   spared?: readonly string[];
 }
 
+/** What a readied spell is released at, on a map. */
+export type MapReleaseRequest = Omit<
+  MapCastRequest,
+  'source' | 'slot' | 'ritual' | 'free' | 'materials'
+>;
+
 /** A casting on a map. */
 export interface MapCasting extends Casting {
   /** Its area of effect. */
@@ -83,6 +93,26 @@ export class MapMagic<C extends SpaceState = SpaceState> {
   ) {
     this.combat = space.combat;
     this.magic = new Magic(this.combat, spells);
+    // Out of a fight, the state has no map.
+    const isOnMap = (state: Readonly<C>) => 'space' in state;
+    this.magic.map = {
+      line: (state, from, to) =>
+        isOnMap(state) ? lineOfAttack(state, from, to) : null,
+      around: (state, id) =>
+        isOnMap(state)
+          ? Object.entries(state.space.areas).flatMap(([key, { zone }]) =>
+              zone.shape === 'emanation' && zone.from === id ? [key] : [],
+            )
+          : [],
+      spellOf: (state, key) => {
+        if (!isOnMap(state) || !Object.hasOwn(state.space.areas, key)) {
+          return null;
+        }
+        const { id, source, level } = areaIn(state, key);
+        return level === null ? null : { spell: id, source, level };
+      },
+      end: (ctx, key) => space.areas.end(ctx, key),
+    };
     for (const [id, { lasting }] of Object.entries(spells)) {
       if (lasting) this.register(id, lasting);
     }
@@ -95,53 +125,99 @@ export class MapMagic<C extends SpaceState = SpaceState> {
     spell: string,
     request: MapCastRequest = {},
   ): Promise<Result<MapCasting>> {
-    const { targets, at, spared = [], ...rest } = request;
+    const { source, slot, ritual, free, materials } = request;
+    const way = { source, slot, ritual, free, materials };
     return this.combat.action(
       ctx,
       `Cast on the map: ${spell}`,
       async (child) => {
-        const plan = this.magic.plan(child, id, spell, rest);
-        const data = this.spells[spell];
-        const { area, lasting } = data;
-        if (spared.length > 0 && !lasting?.spares) {
-          throw new Error(`"${spell}" spares nobody`);
-        }
-        if (!area) {
-          const aimed = targets?.map((target) =>
-            this.lineTo(child.value, id, data, target),
-          );
-          const run = await this.magic.cast(child, id, spell, {
-            ...rest,
-            targets: aimed,
-          });
+        const { left, ...plan } = this.magic.plan(child, id, spell, way);
+        // Only the last action of a long casting needs a place.
+        if (left > 0) {
+          const run = await this.magic.cast(child, id, spell, way);
           return { ...valueOf(child, run), zone: null, area: null };
         }
-
-        const zone = zoneOf(child.value, plan, data, request);
-        const found = appears(lasting)
-          ? creaturesIn(child.value, zone).filter(
-              (one) => !spared.includes(one.id),
-            )
-          : [];
-        const casting = valueOf(
-          child,
-          await this.magic.cast(child, id, spell, {
-            ...rest,
-            targets: found.map(({ id: target, cover }) => ({
-              id: target,
-              ...(cover && { cover }),
-            })),
-            distance:
-              data.range === 'self' ? 0 : distanceTo(child.value, id, at),
-          }),
-        );
-        const key =
-          lasting && !this.isLost(child.value, id, spell)
-            ? this.leave(child, plan, zone, request, casting)
-            : null;
-        return { ...casting, zone, area: key };
+        return (await this.place(child, plan, request, (aimed) =>
+          this.magic.cast(child, id, spell, { ...way, ...aimed }),
+        )) as MapCasting;
       },
     );
+  }
+
+  /** Readies a spell: see `Magic.ready`. */
+  ready(
+    ctx: Context<C>,
+    id: string,
+    spell: string,
+    request: ReadyRequest,
+  ): Promise<Result<Casting>> {
+    return this.magic.ready(ctx, id, spell, request);
+  }
+
+  /** Releases a readied spell: see `Magic.release`, the map gives the rest. */
+  release(
+    ctx: Context<C>,
+    id: string,
+    request: MapReleaseRequest = {},
+  ): Promise<Result<MapCasting | null>> {
+    return this.combat.action(ctx, 'Release on the map', async (child) => {
+      const plan = readiedOf(findCombatant(child.value, id));
+      if (!plan) return null;
+      return this.place(child, plan, request, (aimed) =>
+        this.magic.release(child, id, aimed),
+      );
+    });
+  }
+
+  /** Finds what a spell reaches, has it cast, and leaves what lasts. */
+  private async place(
+    ctx: Context<C>,
+    plan: CastingPlan,
+    request: MapReleaseRequest,
+    cast: (aimed: ReleaseRequest) => Promise<Result<Casting | null>>,
+  ): Promise<MapCasting | null> {
+    const { caster: id, spell } = plan;
+    const { targets, at, aimedAt, spared = [] } = request;
+    const data = this.spells[spell];
+    const { area, lasting } = data;
+    if (spared.length > 0 && !lasting?.spares) {
+      throw new Error(`"${spell}" spares nobody`);
+    }
+    if (!area) {
+      const aimed =
+        aimedAt === undefined
+          ? {
+              targets: targets?.map((target) =>
+                this.lineTo(ctx.value, id, data, target),
+              ),
+            }
+          : { aimedAt, distance: distanceToArea(ctx.value, id, aimedAt) };
+      const casting = valueOf(ctx, await cast(aimed));
+      return casting && { ...casting, zone: null, area: null };
+    }
+
+    const zone = zoneOf(ctx.value, plan, data, request);
+    const found = appears(lasting)
+      ? creaturesIn(ctx.value, zone).filter((one) => !spared.includes(one.id))
+      : [];
+    const casting = valueOf(
+      ctx,
+      await cast({
+        targets: found.map(({ id: target, cover }) => ({
+          id: target,
+          ...(cover && { cover }),
+        })),
+        distance: data.range === 'self' ? 0 : distanceTo(ctx.value, id, at),
+      }),
+    );
+    if (!casting) return null;
+    const key =
+      lasting &&
+      casting.counteredBy === undefined &&
+      !this.isLost(ctx.value, id, spell)
+        ? this.leave(ctx, plan, zone, request, casting)
+        : null;
+    return { ...casting, zone, area: key };
   }
 
   /**
@@ -318,6 +394,18 @@ function distanceTo(
 ): number {
   const { elevation, ...point } = spotOf(state, at);
   return distanceToPoint(state, id, point, elevation);
+}
+
+/** To the closest square of an area; 0 for one that is gone. */
+function distanceToArea(state: SpaceState, id: string, key: string): number {
+  if (!Object.hasOwn(state.space.areas, key)) return 0;
+  const { zone } = areaIn(state, key);
+  const elevation = zone.shape === 'emanation' ? undefined : zone.elevation;
+  return Math.min(
+    ...squaresIn(state, zone).map(({ x, y }) =>
+      distanceToPoint(state, id, { x: x + 0.5, y: y + 0.5 }, elevation),
+    ),
+  );
 }
 
 /** The area of effect of a casting, on the map. */

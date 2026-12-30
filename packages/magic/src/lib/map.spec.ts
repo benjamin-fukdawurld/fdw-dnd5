@@ -8,7 +8,12 @@ import {
   type CombatRefusal,
   type Context,
 } from '@fdw-dnd5/combat';
-import { hasCondition, resourceLeft } from '@fdw-dnd5/effects';
+import {
+  declineAll,
+  hasCondition,
+  resourceLeft,
+  type Decide,
+} from '@fdw-dnd5/effects';
 import {
   Space,
   createBattlefield,
@@ -70,6 +75,7 @@ const SPELLS: Spells = Object.fromEntries(
     },
     slick: {
       ...base,
+      components: { verbal: true },
       level: 1,
       duration: MINUTE,
       area: { shape: 'square', size: 10 },
@@ -135,6 +141,24 @@ const SPELLS: Spells = Object.fromEntries(
       area: { shape: 'sphere', size: 10 },
       lasting: { on: [], light: 'bright', glow: 10, dispels: 2 },
     },
+    garden: {
+      ...base,
+      level: 1,
+      time: MINUTE,
+      duration: MINUTE,
+      area: { shape: 'sphere', size: 5 },
+      lasting: { on: [], terrain: { difficult: true } },
+    },
+    unravel: { ...base, level: 3, dispels: true },
+    counter: {
+      ...base,
+      level: 3,
+      time: 'reaction',
+      trigger: { on: 'casting' },
+      targets: { seen: true },
+      save: { ability: 'constitution' },
+      counters: true,
+    },
   }).map(([id, spell]) => [id, { id, ...spell }]),
 );
 const ids = Object.keys(SPELLS);
@@ -147,11 +171,16 @@ const { act } = defineOrders(['act']);
 type Ctx = Context<SpaceState>;
 
 /** The creatures play in alphabetical order; `a` casts, `A` too. */
-async function scene(drawing: string, rolls: number[] = []) {
+async function scene(
+  drawing: string,
+  rolls: number[] = [],
+  decide: Decide = declineAll,
+) {
   const { grid, marks } = parseGrid(drawing, LEGEND);
   const names = Object.keys(marks).sort();
   const combat = new Combat<SpaceState>(
     loadedRoller([...names.map((_, index) => 20 - index), ...rolls]),
+    { decide },
   );
   const space = new Space(combat);
   const magic = new MapMagic(space, SPELLS);
@@ -182,7 +211,7 @@ async function scene(drawing: string, rolls: number[] = []) {
       createCombatant({
         creature: sheet(id),
         hitPoints: 60,
-        resources: spellSlots([{ progression: 'full', level: 5 }]),
+        resources: spellSlots([{ progression: 'full', level: 6 }]),
       }),
     ),
     createBattlefield({
@@ -586,4 +615,174 @@ it('refuses a spell that makes no sense', () => {
   expect(magic({ area, effect: {}, lasting: { inside: {} } })).toThrow(
     'has two effects',
   );
+});
+
+describe('what the map says to the spells', () => {
+  const willing: Decide = (kind) =>
+    (kind === 'reaction' ? true : null) as never;
+
+  it('counters who is seen, within range', async () => {
+    for (const [drawing, counteredBy] of [
+      ['A....b', 'b'],
+      ['A..#.b', undefined],
+      ['A.............b', undefined],
+    ] as const) {
+      const { magic, turn } = await scene(drawing, [1, 1, 1], willing);
+      await turn(async (ctx) => {
+        const run = await magic.cast(ctx, 'A', 'slick', {
+          at: { x: 1, y: 0 },
+        });
+        expect(run).toMatchObject({ status: 'success' });
+        if (run.status === 'failure') return;
+        expect(run.value.counteredBy).toBe(counteredBy);
+        // It leaves nothing.
+        expect(run.value.area === null).toBe(counteredBy !== undefined);
+      });
+    }
+  });
+
+  it('dispels an area by its key, or that of a creature', async () => {
+    const { magic, space, cast, turn, state } = await scene(
+      'A..b',
+      Array<number>(8).fill(1),
+    );
+    await turn(async (ctx) => {
+      const { area } = await cast(ctx, 'fog', { at: { x: 2, y: 0 } });
+      expect(area).toBe('fog:A');
+    });
+    await turn(async (ctx) => {
+      const run = await magic.cast(ctx, 'b', 'unravel', { aimedAt: 'fog:A' });
+      expect(run).toMatchObject({
+        value: {
+          aimedAt: 'fog:A',
+          outcomes: [
+            {
+              id: 'fog:A',
+              affected: true,
+              dispelled: [{ spell: 'fog', source: 'A', level: 1 }],
+            },
+          ],
+        },
+      });
+      expect(ctx.value.space.areas).toEqual({});
+      expect(concentrationOf(ctx.value.combatants['A'])).toBeUndefined();
+      const gone = await magic.cast(ctx, 'b', 'unravel', { aimedAt: 'fog:A' });
+      expect(gone).toMatchObject({ reason: { code: 'combat.no-effect' } });
+    });
+    // Those that move with a creature go with it, unless they are no spell.
+    for (const request of [{ targets: ['A'] }, { aimedAt: 'aura:A' }]) {
+      await turn(async (ctx) => {
+        await cast(ctx, 'aura');
+        for (const [id, zone] of [
+          ['smell', { shape: 'emanation', from: 'A', distance: 5 }],
+          ['smoke', { shape: 'sphere', radius: 5, origin: { x: 0, y: 0 } }],
+        ] as const) {
+          if (!ctx.value.space.areas[id]) space.areas.add(ctx, { id, zone });
+        }
+      });
+      await turn(async (ctx) => {
+        const run = await magic.cast(ctx, 'b', 'unravel', request);
+        expect(run).toMatchObject({
+          value: { outcomes: [{ dispelled: [{ spell: 'aura' }] }] },
+        });
+      });
+      expect(Object.keys(state().space.areas)).toEqual(['smell', 'smoke']);
+    }
+  });
+
+  it('leaves what is no spell, or too far', async () => {
+    const { magic, space, turn } = await scene('A.....................');
+    await turn(async (ctx) => {
+      const { areas } = space;
+      areas.add(ctx, {
+        id: 'smoke',
+        zone: { shape: 'sphere', radius: 5, origin: { x: 1, y: 0 } },
+      });
+      areas.add(ctx, {
+        id: 'mist',
+        level: 1,
+        zone: { shape: 'sphere', radius: 5, origin: { x: 20, y: 0 } },
+      });
+      const code = async (aimedAt: string) => {
+        const run = await magic.cast(ctx, 'A', 'unravel', { aimedAt });
+        return run.status === 'failure' ? run.reason.code : null;
+      };
+      expect(await code('smoke')).toBe('combat.no-effect');
+      expect(await code('mist')).toBe('combat.out-of-range');
+    });
+  });
+
+  it('places a spell once it is released, or its casting over', async () => {
+    const { magic, turn, state } = await scene(
+      'A...b',
+      Array<number>(20).fill(1),
+      (kind, { source }) =>
+        (kind === 'reaction' && source === 'slick' ? true : null) as never,
+    );
+    await turn(async (ctx) => {
+      const run = await magic.ready(ctx, 'A', 'slick', { trigger: 'b moves' });
+      expect(run).toMatchObject({ value: { readied: 'b moves' } });
+      expect(ctx.value.space.areas).toEqual({});
+    });
+    await turn(async (ctx) => {
+      const at = { x: 4, y: 0 };
+      expect(await magic.release(ctx, 'b', { at })).toMatchObject({
+        value: null,
+      });
+      const run = await magic.release(ctx, 'A', { at });
+      expect(run).toMatchObject({ value: { area: 'slick:A' } });
+    });
+    for (let left = 9; left >= 0; left -= 1) {
+      await turn(async (ctx) => {
+        const at = { x: 1, y: 0 };
+        const run = await magic.cast(
+          ctx,
+          'A',
+          'garden',
+          left === 0 ? { at } : {},
+        );
+        expect(run).toMatchObject({
+          value: left > 0 ? { left, area: null } : { area: 'garden:A' },
+        });
+      });
+      await turn();
+    }
+    expect(Object.keys(state().space.areas)).toContain('garden:A');
+  });
+
+  it('keeps a readied spell when it is not released', async () => {
+    const { magic, turn } = await scene('A...b');
+    await turn(async (ctx) => {
+      await magic.ready(ctx, 'A', 'slick', { trigger: 'b moves' });
+      const at = { x: 4, y: 0 };
+      expect(await magic.release(ctx, 'A', { at })).toMatchObject({
+        value: null,
+      });
+      expect(ctx.value.space.areas).toEqual({});
+    });
+  });
+
+  it('has nothing to say out of a fight', async () => {
+    const { magic, combat, state } = await scene('A.b', [1], willing);
+    const run = await combat.outside(
+      Object.values(state().combatants),
+      async (ctx) => {
+        const targets = ['b'];
+        const casting = await magic.magic.cast(ctx, 'A', 'unravel', {
+          targets,
+        });
+        const aimed = await magic.magic.cast(ctx, 'A', 'unravel', {
+          aimedAt: 'fog:A',
+        });
+        // Who counters it is somewhere close.
+        const target = [{ id: 'b', distance: 5 }];
+        const slick = await magic.magic.cast(ctx, 'A', 'slick', {
+          targets: target,
+        });
+        expect(slick).toMatchObject({ value: { counteredBy: 'b' } });
+        return [casting.status, aimed.status];
+      },
+    );
+    expect(run).toMatchObject({ value: { value: ['success', 'failure'] } });
+  });
 });

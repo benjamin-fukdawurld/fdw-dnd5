@@ -45,6 +45,7 @@ const resources = spellSlots([{ progression: 'full', level: 5 }]);
 
 - **`focus`** stands for the materials of a spell. `'worn'` needs no hand, as an amulet. The id of a weapon in hand or of the shield makes it the focus. Any other name, `'pouch'` included, is taken in a free hand.
 - **`free`** gives castings without a slot: the resource that each one uses, by spell. Cast with `{ free: true }`.
+  A sheet made by [`resolveBuild`](/fdw-dnd5/guides/creation/#the-spells) has them already.
 - **`level`** makes the cantrips of a monster grow. A character has the level of its classes.
 
 `spellSlots` adds up the classes: `'full'` for the bard, the cleric, the druid, the sorcerer and the wizard, `'half'` for the paladin and the ranger, and `'pact'` for the warlock, whose slots are apart and come back with a short rest. `spellSlotsOf(resources)` lists them, with what is left.
@@ -72,6 +73,7 @@ const issues = preparationIssues(source, ['fireball', 'magic-missile'], {
 | `free`         | No slot, but a use of what gives the spell                                         | `false`                           |
 | `materials`    | The caster has the materials themselves; your game removes those that are consumed | `false`: only the focus           |
 | `source`       | Which entry of `spellcasting`                                                      | The first one that has the spell  |
+| `aimedAt`      | The key of an area of the map, in place of `targets`, for a spell that dispels     | None                              |
 
 The distance of a target is that of the map, or 5 feet without a map: give it then. For an area, your game says who is inside: [`creaturesIn`](/fdw-dnd5/guides/space/#areas-of-effect) finds them. For darts or rays, fewer targets than darts share them in turn.
 
@@ -81,16 +83,16 @@ A higher slot makes the spell stronger by itself. So does the level of the caste
 
 ### Refusals
 
-| Code                                                              | Reason                                                 |
-| ----------------------------------------------------------------- | ------------------------------------------------------ |
-| `combat.not-prepared`                                             | Not among its spells                                   |
-| `combat.no-slot`                                                  | No slot left that is high enough                       |
-| `combat.slot-used`                                                | A slot was already used for a spell in this turn       |
-| `combat.armored`                                                  | In an armor without the training for it                |
-| `combat.no-component`                                             | `verbal`, `somatic` (no free hand) or `material`       |
-| `combat.too-long`                                                 | A ritual, or a casting of a minute or more, in a fight |
-| `combat.too-many-targets`                                         | More than the spell takes at this level                |
-| `combat.out-of-range`, `.covered`, `.unseen`, `.charmed`, `.dead` | The target                                             |
+| Code                                                              | Reason                                           |
+| ----------------------------------------------------------------- | ------------------------------------------------ |
+| `combat.not-prepared`                                             | Not among its spells                             |
+| `combat.no-slot`                                                  | No slot left that is high enough                 |
+| `combat.slot-used`                                                | A slot was already used for a spell in this turn |
+| `combat.armored`                                                  | In an armor without the training for it          |
+| `combat.no-component`                                             | `verbal`, `somatic` (no free hand) or `material` |
+| `combat.not-readied`                                              | Only a spell cast with an action can be readied  |
+| `combat.too-many-targets`                                         | More than the spell takes at this level          |
+| `combat.out-of-range`, `.covered`, `.unseen`, `.charmed`, `.dead` | The target                                       |
 
 A creature that the spell cannot affect is no refusal: the slot is used, and nothing happens to it. Whether a target is willing is up to your game.
 
@@ -105,6 +107,48 @@ It is an effect on the caster. It ends:
 - when the spell has no target left.
 
 What the spell did ends with it. For something else than a spell, `concentrate(combat, ctx, id, { on: 'my-feature' })` does the same: put its effects with `heldBy: id`. These functions are in `@fdw-dnd5/combat`, with `concentrationOf(combatant)`. The saving throw has the `purpose` `'concentration'`, for a feature that helps it.
+
+## Reactions
+
+`Magic` offers a spell cast as a reaction when its moment comes. The `decide` of the `Combat` answers: first a `reaction`, then a `choice` when several slots could pay for it.
+
+| Spell          | When it is offered                                                    |
+| -------------- | --------------------------------------------------------------------- |
+| Shield         | An attack hits, by weapon or by spell, or a Magic Missile is about to |
+| Counterspell   | Someone in sight, within 60 feet, casts a spell with components       |
+| Hellish Rebuke | Someone in sight, within 60 feet, has just dealt damage               |
+
+Only a spell that can really be cast is offered: a reaction left, a slot, a free hand, the range. Without a map, the distance to a target is the one of the request.
+
+- After Shield, the attack is compared to the new armor class: it may miss.
+- A countered casting has `counteredBy`, and no outcome. The action is lost, not the slot; a use of `free` is lost.
+- An ally may counter a Counterspell. The caster cannot do it with a slot: it has already set one aside in this turn.
+
+## Dispel Magic
+
+It ends the spells that go on on its target. Those of its level or below end at once. For each one above, the caster makes an ability check, with a difficulty of 10 + the level of the spell. The outcome lists them in `dispelled`: the `spell`, its `source`, its `level`, the `test` and whether it `ended`.
+
+A Bless ends on this target only; its other targets keep it. On a map, the area that moves with a creature ends with the others. For an area on the ground, give its key:
+
+```ts
+await magic.cast(ctx, 'mira', 'dispel-magic', { aimedAt: 'fog-cloud:orc' });
+```
+
+## Take more than an action
+
+In a fight, a casting of a minute or more takes the Magic action of every turn: 10 for a minute, 100 for a ritual. Call `cast` again on each turn, with the same spell. As long as the result has `left`, the actions still to come, nothing has happened yet.
+
+The caster concentrates meanwhile. The casting is lost if the concentration ends or if a turn goes by without the action. The slot is used at the very end, on the targets of the last call.
+
+## Ready a spell
+
+```ts
+await magic.ready(ctx, 'mira', 'fire-bolt', { trigger: 'The door opens' });
+// On the turn of the orc, which opens it:
+const run = await magic.release(ctx, 'mira', { targets: ['orc'] });
+```
+
+`ready` takes the action and the slot, and holds the spell by concentration until the next turn of the caster. `release` offers the reaction, then casts it; the value is `null` when the caster would rather wait. If the concentration ends first, the spell is lost, with its slot. `readiedOf(combatant)` gives the spell that is held and its `readied` trigger.
 
 ## Out of a fight
 
@@ -138,6 +182,7 @@ The request is that of `Magic`, without `distance`, and with:
 - A wall in the way of a point stops the area on its near side.
 - `magic.move(ctx, id, spell, to)` moves what can be, for the action it takes: `combat.too-far`, or `combat.no-area` when nothing is left.
 - `magic.dismiss(ctx, id, spell)` ends the spell, and what is on the map.
+- `magic.ready` and `magic.release` work as those of `Magic`; `release` takes the `at` and the `targets` of the map.
 - `magic.magic` is the `Magic` inside, for its pipeline, or to cast in `combat.outside`, where there is no map.
 
 An area ends with its duration or with the concentration. What it does meanwhile is in the [guide to the map](/fdw-dnd5/guides/space/#areas-that-last).
@@ -169,12 +214,14 @@ const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 - `prone` makes who it affects fall.
 - `lasting` keeps the `area` on the map: `on`, when the spell acts (`appear`, `enter`, `start`, `end`), how often with `limit`, the `terrain`, the `light` or the `dark` it makes, what a creature has `inside`, and what it takes to move it (`moves`).
 - `save.repeat` lets the target try again at each of its turns.
+- `trigger`, with `time: 'reaction'`, says when the spell is offered: `{ on: 'hit' }`, `'hurt'` or `'casting'`. Without it, your game casts it at the right moment.
+- `counters` makes the casting that it reacts to fail; `dispels` ends the spells on its target.
 - `definition` makes the effect act on the rolls, as any [definition](/fdw-dnd5/guides/combat/#effects). `endsOn: ['targeted']` ends it with the next attack roll against its bearer.
 
-A middleware on `magic.pipeline` acts on every casting, which is in `pending.casting`. The steps are in `castOrder`: `check`, `act`, `expend`, `resolve`. One that stops the chain before `expend` spares the slot.
+A middleware on `magic.pipeline` acts on every casting, which is in `pending.casting`. The steps are in `castOrder`: `check`, `act`, `react`, `expend`, `resolve`. One that stops the chain before `expend` spares the slot.
 
 ## The spells
 
-`SPELLS` has Bless, Cure Wounds, Darkness, Daylight, Detect Magic, Eldritch Blast, False Life, Fire Bolt, Fireball, Fog Cloud, Grease, Guiding Bolt, Healing Word, Hold Person, Invisibility, Magic Missile, Moonbeam, Sacred Flame, Shield of Faith, Spirit Guardians and Wall of Fire, with `SPELL_NAMES` in English and French.
+`SPELLS` has Bless, Counterspell, Cure Wounds, Darkness, Daylight, Detect Magic, Dispel Magic, Eldritch Blast, False Life, Fire Bolt, Fireball, Fog Cloud, Grease, Guiding Bolt, Healing Word, Hellish Rebuke, Hold Person, Invisibility, Magic Missile, Moonbeam, Sacred Flame, Shield, Shield of Faith, Spirit Guardians and Wall of Fire, with `SPELL_NAMES` in English and French.
 
-Not there yet: Shield and Counterspell, and the other reactions to a casting; Dispel Magic; a wall in a ring; the choice of the spells when a character is created.
+Not there yet: the other spells of the SRD, some of which a lineage gives; a wall in a ring; how many spells each class prepares.

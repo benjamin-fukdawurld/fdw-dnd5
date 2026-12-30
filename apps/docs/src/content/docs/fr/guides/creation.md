@@ -73,6 +73,21 @@ borin = { ...borin, levels: [...borin.levels, { class: 'fighter', roll: 9 }] };
 
 `levelUp`, dans le [guide des personnages](/fdw-dnd5/fr/guides/character/), sert à une fiche écrite à la main. Il ne propose aucun choix : avec un `Build`, c'est là qu'il faut ajouter le niveau.
 
+## Les sorts
+
+Les lignages de l'elfe, du gnome et du tieffelin donnent des sorts, dont certains aux niveaux 3 et 5. Initié à la magie demande une liste, puis une caractéristique, deux sorts mineurs et un sort de niveau 1. Le sage (`sage`) a déjà la liste du magicien :
+
+```ts
+const at = 'background/sage/magic-initiate/spell-list/wizard';
+mira = pick(mira, `${at}/spellcasting-ability`, 'intelligence');
+mira = pick(mira, `${at}/cantrips`, 'fire-bolt');
+mira = pick(mira, `${at}/spell`, 'shield');
+```
+
+Les options d'un choix de type `spell` viennent des `spells` du catalogue ; s'il y en a moins que demandé, il en demande moins. Un sort déjà connu de la même origine est refusé, avec `already-known`.
+
+Ils vont dans le `spellcasting` de la fiche, une fois leur caractéristique choisie. `spellUses` dit combien de fois chacun se lance sans emplacement entre deux repos longs ; `combatantOf` en fait des ressources, pour une [incantation](/fdw-dnd5/fr/guides/magic/#lancer-un-sort) avec `free: true`. Les sorts des classes ne se choisissent pas encore ici : ajoutez-les à `spellcasting`.
+
 ## La fiche
 
 Une `Sheet` est un `Character`, pour tous les [tests](/fdw-dnd5/fr/guides/character/#les-tests), avec son espèce, ses langues, ses outils, sa vitesse, ses résistances, ses maîtrises d'armes et d'armures (`training`), ses dons (`feats`) et ses traits (`features`).
@@ -116,4 +131,17 @@ const catalog: Catalog = {
 };
 ```
 
-Tout donne les mêmes `Grants` : des maîtrises, des sens, une vitesse, des traits, des dons et des choix. Un choix de type `option` donne ses propres `Grants`, qui peuvent contenir d'autres choix.
+Tout donne les mêmes `Grants` : des maîtrises, des sens, une vitesse, des traits, des dons et des choix. Un choix de type `option` donne ses propres `Grants`, qui peuvent contenir d'autres choix. Avec `levels`, une option ou un don donne la suite à un niveau plus haut du personnage.
+
+Pour donner des sorts, remplissez `spells` :
+
+```ts
+const gift: Grants = {
+  spells: {
+    id: 'catfolk',
+    ability: 'charisma',
+    cantrips: ['sacred-flame'],
+    prepared: { invisibility: 1 }, // une utilisation sans emplacement
+  },
+};
+```

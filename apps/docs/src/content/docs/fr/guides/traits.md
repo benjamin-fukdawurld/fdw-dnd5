@@ -139,4 +139,4 @@ Les moments sont ceux des [effets](/fdw-dnd5/fr/guides/combat/#les-effets).
 
 ## Pas encore là
 
-Les sorts d'un lignage et d'Initié à la magie, et la Faveur de rappel de sort, attendent le choix des sorts à la création d'un personnage.
+La Faveur de rappel de sort. Les sorts d'un lignage et d'Initié à la magie sont dans le [`spellcasting`](/fdw-dnd5/fr/guides/creation/#les-sorts) de la fiche.

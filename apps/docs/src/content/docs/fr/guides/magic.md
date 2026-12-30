@@ -45,6 +45,7 @@ const resources = spellSlots([{ progression: 'full', level: 5 }]);
 
 - **`focus`**, le focaliseur, remplace les composantes matérielles d'un sort. `'worn'` ne demande pas de main, comme une amulette. L'identifiant d'une arme en main ou du bouclier en fait le focaliseur. Tout autre nom, dont `'pouch'` (la sacoche à composantes), se prend dans une main libre.
 - **`free`** donne des sorts sans emplacement : pour chacun, la ressource qu'il dépense. Lancez-les avec `{ free: true }`.
+  Une fiche faite par [`resolveBuild`](/fdw-dnd5/fr/guides/creation/#les-sorts) les a déjà.
 - **`level`** fait progresser les sorts mineurs d'un monstre. Un personnage a le niveau de ses classes.
 
 `spellSlots` additionne les classes : `'full'` pour le barde, le clerc, le druide, l'ensorceleur et le magicien, `'half'` pour le paladin et le rôdeur, et `'pact'` pour l'occultiste, dont les emplacements sont à part et reviennent avec un repos court. `spellSlotsOf(resources)` les liste, avec ce qui reste.
@@ -72,6 +73,7 @@ const issues = preparationIssues(source, ['fireball', 'magic-missile'], {
 | `free`          | Sans emplacement, avec une utilisation de ce qui donne le sort                         | `false`                               |
 | `materials`     | Le lanceur a les composantes elles-mêmes ; votre jeu retire celles qui sont consommées | `false` : le focaliseur seulement     |
 | `source`        | Quelle entrée de `spellcasting`                                                        | La première qui a le sort             |
+| `aimedAt`       | La clé d'une zone de la carte, à la place de `targets`, pour un sort qui dissipe       | Aucune                                |
 
 La distance d'une cible est celle de la carte, ou 5 pieds sans carte : donnez-la alors. Pour une zone, votre jeu dit qui est dedans : [`creaturesIn`](/fdw-dnd5/fr/guides/space/#les-zones-deffet) les trouve. Des projectiles ou des rayons plus nombreux que les cibles se répartissent entre elles, à tour de rôle.
 
@@ -81,16 +83,16 @@ Un emplacement plus haut renforce le sort tout seul. Le niveau du lanceur fait d
 
 ### Les refus
 
-| Code                                                              | Raison                                                        |
-| ----------------------------------------------------------------- | ------------------------------------------------------------- |
-| `combat.not-prepared`                                             | Il ne fait pas partie de ses sorts                            |
-| `combat.no-slot`                                                  | Plus d'emplacement assez haut                                 |
-| `combat.slot-used`                                                | Un emplacement a déjà servi à lancer un sort à ce tour        |
-| `combat.armored`                                                  | Dans une armure qu'il ne maîtrise pas                         |
-| `combat.no-component`                                             | `verbal`, `somatic` (pas de main libre) ou `material`         |
-| `combat.too-long`                                                 | Un rituel, ou une incantation d'une minute ou plus, en combat |
-| `combat.too-many-targets`                                         | Plus que le sort n'en prend à ce niveau                       |
-| `combat.out-of-range`, `.covered`, `.unseen`, `.charmed`, `.dead` | La cible                                                      |
+| Code                                                              | Raison                                                   |
+| ----------------------------------------------------------------- | -------------------------------------------------------- |
+| `combat.not-prepared`                                             | Il ne fait pas partie de ses sorts                       |
+| `combat.no-slot`                                                  | Plus d'emplacement assez haut                            |
+| `combat.slot-used`                                                | Un emplacement a déjà servi à lancer un sort à ce tour   |
+| `combat.armored`                                                  | Dans une armure qu'il ne maîtrise pas                    |
+| `combat.no-component`                                             | `verbal`, `somatic` (pas de main libre) ou `material`    |
+| `combat.not-readied`                                              | On ne se tient prêt qu'avec un sort qui prend une action |
+| `combat.too-many-targets`                                         | Plus que le sort n'en prend à ce niveau                  |
+| `combat.out-of-range`, `.covered`, `.unseen`, `.charmed`, `.dead` | La cible                                                 |
 
 Une créature que le sort ne peut pas affecter n'est pas un refus : l'emplacement est dépensé, et rien ne lui arrive. Savoir si une cible est consentante revient à votre jeu.
 
@@ -105,6 +107,48 @@ C'est un effet sur le lanceur. Elle finit :
 - quand le sort n'a plus aucune cible.
 
 Ce que le sort a fait finit avec elle. Pour autre chose qu'un sort, `concentrate(combat, ctx, id, { on: 'my-feature' })` fait de même : posez ses effets avec `heldBy: id`. Ces fonctions sont dans `@fdw-dnd5/combat`, avec `concentrationOf(combatant)`. La sauvegarde a pour `purpose` `'concentration'`, pour une capacité qui l'aide.
+
+## Les réactions
+
+`Magic` propose un sort lancé en réaction quand son moment vient. Le `decide` du `Combat` répond : d'abord à une `reaction`, puis à un `choice` si plusieurs emplacements peuvent le payer.
+
+| Sort                    | Quand il est proposé                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------- |
+| Bouclier                | Une attaque touche, avec une arme ou un sort, ou un Projectile magique va le faire |
+| Contresort              | Quelqu'un en vue, à 60 pieds au plus, lance un sort qui a des composantes          |
+| Représailles infernales | Quelqu'un en vue, à 60 pieds au plus, vient d'infliger des dégâts                  |
+
+Seul un sort qui peut vraiment être lancé est proposé : il faut une réaction, un emplacement, une main libre, la portée. Sans carte, la distance d'une cible est celle de la demande.
+
+- Après Bouclier, l'attaque est comparée à la nouvelle classe d'armure : elle peut rater.
+- Une incantation contrée a un `counteredBy`, et rien n'arrive aux cibles. L'action est perdue, pas l'emplacement ; une utilisation de `free` est perdue.
+- Un allié peut contrer un Contresort. Le lanceur ne le peut pas avec un emplacement : il en a déjà engagé un à ce tour.
+
+## Dissiper la magie
+
+Dissipation de la magie met fin aux sorts en cours sur sa cible. Ceux de son niveau ou en dessous finissent aussitôt. Pour chacun de ceux au-dessus, le lanceur fait un test de caractéristique, de difficulté 10 + le niveau du sort. Le résultat les liste dans `dispelled` : le sort (`spell`), son auteur (`source`), son niveau (`level`), le `test`, et s'il a pris fin (`ended`).
+
+Une Bénédiction finit sur cette cible seulement ; les autres la gardent. Sur une carte, la zone qui suit une créature finit avec le reste. Pour une zone posée au sol, donnez sa clé :
+
+```ts
+await magic.cast(ctx, 'mira', 'dispel-magic', { aimedAt: 'fog-cloud:orc' });
+```
+
+## Prendre plus d'une action
+
+En combat, une incantation d'une minute ou plus prend l'action Magie de chaque tour : 10 pour une minute, 100 pour un rituel. Rappelez `cast` à chaque tour, avec le même sort. Tant que le résultat a un `left`, le nombre d'actions encore à venir, rien ne s'est produit.
+
+Le lanceur se concentre pendant ce temps. L'incantation est perdue si la concentration finit, ou si un tour passe sans cette action. L'emplacement est dépensé tout à la fin, sur les cibles du dernier appel.
+
+## Se tenir prêt à lancer un sort
+
+```ts
+await magic.ready(ctx, 'mira', 'fire-bolt', { trigger: "La porte s'ouvre" });
+// Au tour de l'orc, qui l'ouvre :
+const run = await magic.release(ctx, 'mira', { targets: ['orc'] });
+```
+
+`ready` prend l'action et l'emplacement, et retient le sort par la concentration jusqu'au prochain tour du lanceur. `release` propose la réaction, puis lance le sort ; la valeur est `null` si le lanceur préfère attendre. Si la concentration finit avant, le sort est perdu, avec son emplacement. `readiedOf(combatant)` donne le sort retenu et son déclencheur, `readied`.
 
 ## Hors d'un combat
 
@@ -138,6 +182,7 @@ La demande est celle de `Magic`, sans `distance`, et avec :
 - Un mur entre le lanceur et le point arrête la zone de son côté.
 - `magic.move(ctx, id, spell, to)` déplace ce qui peut l'être, pour l'action que cela prend : `combat.too-far`, ou `combat.no-area` quand il ne reste rien.
 - `magic.dismiss(ctx, id, spell)` met fin au sort, et à ce qui est sur la carte.
+- `magic.ready` et `magic.release` font comme ceux de `Magic` ; `release` reçoit le `at` et les `targets` de la carte.
 - `magic.magic` est le `Magic` à l'intérieur, pour son pipeline, ou pour lancer un sort dans `combat.outside`, où il n'y a pas de carte.
 
 Une zone finit avec sa durée ou avec la concentration. Ce qu'elle fait en attendant est dans le [guide de la carte](/fdw-dnd5/fr/guides/space/#les-zones-qui-durent).
@@ -169,12 +214,14 @@ const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 - `prone` fait tomber qui est affecté.
 - `lasting` garde la zone (`area`) sur la carte : `on`, quand le sort agit (`appear`, `enter`, `start`, `end`), combien de fois avec `limit`, le terrain (`terrain`), la lumière (`light`) ou l'obscurité (`dark`) qu'elle fait, ce qu'une créature a dedans (`inside`), et ce qu'il faut pour la déplacer (`moves`).
 - `save.repeat` laisse la cible réessayer à chacun de ses tours.
+- `trigger`, avec `time: 'reaction'`, dit quand le sort est proposé : `{ on: 'hit' }` (touché), `'hurt'` (blessé) ou `'casting'` (quelqu'un lance un sort). Sans lui, votre jeu le lance au bon moment.
+- `counters` fait échouer l'incantation à laquelle il réagit ; `dispels` met fin aux sorts sur sa cible.
 - `definition` fait agir l'effet sur les jets, comme toute [définition](/fdw-dnd5/fr/guides/combat/#les-effets). `endsOn: ['targeted']` y met fin à la prochaine attaque contre son porteur.
 
-Un middleware posé sur `magic.pipeline` agit sur chaque incantation, qui est dans `pending.casting`. Les étapes sont dans `castOrder` : `check`, `act`, `expend`, `resolve`. S'il arrête la chaîne avant `expend`, l'emplacement n'est pas dépensé.
+Un middleware posé sur `magic.pipeline` agit sur chaque incantation, qui est dans `pending.casting`. Les étapes sont dans `castOrder` : `check`, `act`, `react`, `expend`, `resolve`. S'il arrête la chaîne avant `expend`, l'emplacement n'est pas dépensé.
 
 ## Les sorts
 
-`SPELLS` a Bénédiction, Soin des blessures, Ténèbres, Lumière du jour, Détection de la magie, Décharge occulte, Simulacre de vie, Trait de feu, Boule de feu, Nappe de brouillard, Graisse, Éclair traçant, Mot de guérison, Immobilisation de personne, Invisibilité, Projectile magique, Rayon de lune, Flamme sacrée, Bouclier de la foi, Esprits gardiens et Mur de feu, avec `SPELL_NAMES` en anglais et en français.
+`SPELLS` a Bénédiction, Contresort, Soin des blessures, Ténèbres, Lumière du jour, Détection de la magie, Dissipation de la magie, Décharge occulte, Simulacre de vie, Trait de feu, Boule de feu, Nappe de brouillard, Graisse, Éclair traçant, Mot de guérison, Représailles infernales, Immobilisation de personne, Invisibilité, Projectile magique, Rayon de lune, Flamme sacrée, Bouclier, Bouclier de la foi, Esprits gardiens et Mur de feu, avec `SPELL_NAMES` en anglais et en français.
 
-Pas encore là : Bouclier et Contresort, et les autres réactions à une incantation ; Dissipation de la magie ; un mur en anneau ; le choix des sorts à la création d'un personnage.
+Pas encore là : les autres sorts du SRD, dont certains viennent d'un lignage ; un mur en anneau ; le nombre de sorts que prépare chaque classe.

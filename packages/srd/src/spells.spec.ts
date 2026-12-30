@@ -10,9 +10,11 @@ import {
   type CombatantInput,
   type Context,
 } from '@fdw-dnd5/combat';
+import type { Decide } from '@fdw-dnd5/effects';
 import { createGear } from '@fdw-dnd5/equipment';
 import {
   Magic,
+  readiedOf,
   spellSlots,
   spellSlotsOf,
   type CastRequest,
@@ -76,19 +78,22 @@ async function play(state: CombatState, fn: (ctx: Ctx) => Promise<void>) {
 }
 
 async function scene(rolls: number[], ...combatants: Combatant[]) {
+  const reacts: string[] = [];
   const magic = new Magic(
     new Combat(loadedRoller(rolls), {
       traits: TRAITS,
       decide: (kind, question) =>
         (kind === 'choice'
           ? [(question as unknown as { options: string[] }).options[0]]
-          : null) as never,
+          : reacts.includes(question.source) || null) as never,
     }),
     SPELLS,
   );
   let { state } = await new Combat(() => 10).begin(combatants);
   return {
     magic,
+    /** The spells to cast as reactions, when they are offered. */
+    reacts,
     state: () => state,
     act: async (fn: (ctx: Ctx) => Promise<void>) => {
       state = await play(state, fn);
@@ -243,6 +248,69 @@ describe('the spells', () => {
     });
   });
 
+  it('shield stops a hit, and every magic missile', async () => {
+    const { cast, turn, reacts, state } = await scene(
+      [8, 1, 2, 3],
+      person('ana'),
+      person('bo'),
+    );
+    reacts.push('shield');
+    // 8 + 6 against 10, then 15.
+    const hit = await cast('fire-bolt', { targets: [bo] });
+    expect(hit.outcomes[0].test?.difficulty).toBe(15);
+    await turn();
+    await turn();
+    await turn();
+    await turn();
+    const { outcomes } = await cast('magic-missile', { targets: [bo] });
+    expect(outcomes[0].damage?.result?.total).toBe(0);
+    expect(state().combatants['bo'].effects.map(({ id }) => id)).toContain(
+      'shield',
+    );
+  });
+
+  it('counterspell stops a fireball, and spares its slot', async () => {
+    const { cast, reacts, state } = await scene(
+      [3],
+      person('ana'),
+      person('bo'),
+    );
+    reacts.push('counterspell');
+    const fireball = await cast('fireball', { distance: 30, targets: [bo] });
+    expect(fireball.counteredBy).toBe('bo');
+    const left = (id: string) =>
+      spellSlotsOf(state().combatants[id].resources)[2].left;
+    expect([left('ana'), left('bo')]).toEqual([3, 2]);
+  });
+
+  it('hellish rebuke burns who hurts', async () => {
+    const { cast, reacts, state } = await scene(
+      [1, 1, 1, 5, 6, 12],
+      person('ana'),
+      person('bo'),
+    );
+    reacts.push('hellish-rebuke');
+    await cast('magic-missile', { targets: [bo] });
+    expect(state().combatants['bo'].hitPoints.current).toBe(44);
+    // 12 against 14.
+    expect(state().combatants['ana'].hitPoints.current).toBe(39);
+  });
+
+  it('dispel magic ends the spells of a creature', async () => {
+    const { cast, act, magic, state } = await scene(
+      [],
+      person('ana'),
+      person('bo'),
+    );
+    await act(async (ctx) => {
+      const mark = { id: 'invisibility', source: 'cy', level: 2 };
+      magic.combat.apply(ctx, 'bo', mark);
+    });
+    const { outcomes } = await cast('dispel-magic', { targets: [bo] });
+    expect(outcomes[0].dispelled).toMatchObject([{ ended: true }]);
+    expect(state().combatants['bo'].effects).toEqual([]);
+  });
+
   it('let a goliath burn who their attack hits, and blink away', async () => {
     const goliath = person('ana', {
       effects: ['fires-burn', 'boon-of-dimensional-travel'].map((id) => ({
@@ -273,6 +341,8 @@ describe('the spells', () => {
 });
 
 const action = fc.record({
+  /** Cast at once, as a ritual over the turns, or held for later. */
+  how: fc.constantFrom('cast', 'cast', 'cast', 'ritual', 'ready', 'release'),
   spell: fc.constantFrom(...IDS, 'strike' as const),
   others: fc.array(fc.nat({ max: 2 }), { minLength: 1, maxLength: 3 }),
   slot: fc.option(fc.integer({ min: 1, max: 4 })),
@@ -296,6 +366,11 @@ function check({ combatants, pending }: CombatState) {
     const on = concentrationOf(one)?.data['on'];
     if (on === undefined) continue;
     expect(one.hitPoints.current).toBeGreaterThan(0);
+    // Under way, or held for later: nothing yet.
+    if (concentrationOf(one)?.data['onCreatures'] !== true) {
+      expect(one.effects.filter(({ heldBy }) => heldBy === id)).toEqual([]);
+      continue;
+    }
     // An area, without a map, is up to the game.
     if (SPELLS[on as SpellId].lasting) continue;
     const held = Object.values(combatants).flatMap(({ effects }) =>
@@ -308,6 +383,7 @@ function check({ combatants, pending }: CombatState) {
 it('a fight between casters, at random, follows the rules', async () => {
   const cast = new Set<string>();
   const refused = new Set<string>();
+  const offered = new Set<string>();
   await fc.assert(
     fc.asyncProperty(
       fc.array(fc.array(action, { maxLength: 4 }), {
@@ -318,14 +394,20 @@ it('a fight between casters, at random, follows the rules', async () => {
       async (turns, draws) => {
         let index = 0;
         const roller = randomRoller(() => draws[index++ % draws.length] / 1000);
-        const magic = new Magic(new Combat(roller), SPELLS);
+        // Half of the time, when it may.
+        const decide: Decide = (kind, { source }) => {
+          if (kind !== 'reaction' || roller(2) === 1) return null;
+          offered.add(source);
+          return true as never;
+        };
+        const magic = new Magic(new Combat(roller, { decide }), SPELLS);
         const { combat } = magic;
         let left: (typeof turns)[number] = [];
         combat.turn.actions.use({
           source: 'game',
           order: step,
           middleware: async (ctx) => {
-            for (const { spell, others, slot, distance } of left) {
+            for (const { how, spell, others, slot, distance } of left) {
               const before = ctx.value;
               const id = before.turn.current as string;
               const ids = Object.keys(before.combatants);
@@ -333,21 +415,41 @@ it('a fight between casters, at random, follows the rules', async () => {
                 id: ids[rank % ids.length],
                 distance,
               }));
+              const held = readiedOf(before.combatants[targets[0].id]);
+              const isSelf =
+                held && SPELLS[held.spell as SpellId].range === 'self';
               const run =
-                spell === 'strike'
-                  ? await combat.attack(ctx, {
-                      attacker: id,
-                      target: targets[0].id,
-                      weapon: 'dagger',
-                      distance: 5,
+                how === 'release'
+                  ? await magic.release(ctx, targets[0].id, {
+                      ...(!isSelf && { targets: [{ id, distance }] }),
                     })
-                  : await magic.cast(ctx, id, spell, {
-                      ...(SPELLS[spell].range !== 'self' && { targets }),
-                      ...(slot && { slot: `spell-slot:${slot}` }),
-                      materials: true,
-                    });
-              if (run.status === 'success') cast.add(spell);
-              else {
+                  : how === 'ready' && spell !== 'strike'
+                    ? await magic.ready(ctx, id, spell, {
+                        trigger: 'any',
+                        materials: true,
+                      })
+                    : how === 'ritual'
+                      ? await magic.cast(ctx, id, 'detect-magic', {
+                          ritual: true,
+                        })
+                      : spell === 'strike'
+                        ? await combat.attack(ctx, {
+                            attacker: id,
+                            target: targets[0].id,
+                            weapon: 'dagger',
+                            distance: 5,
+                          })
+                        : await magic.cast(ctx, id, spell, {
+                            ...(SPELLS[spell].range !== 'self' && { targets }),
+                            ...(slot && { slot: `spell-slot:${slot}` }),
+                            materials: true,
+                          });
+              if (run.status === 'success') {
+                cast.add(how === 'cast' ? spell : how);
+                if (how === 'release' && run.value) cast.add('released');
+                const { counteredBy } = (run.value ?? {}) as Partial<Casting>;
+                if (counteredBy) cast.add('countered');
+              } else {
                 refused.add(run.reason.code);
                 expect(ctx.value).toEqual(before);
               }
@@ -372,7 +474,18 @@ it('a fight between casters, at random, follows the rules', async () => {
     ),
     { numRuns: 300 },
   );
-  expect([...cast].sort()).toEqual([...IDS, 'strike'].sort());
+  expect([...cast].sort()).toEqual(
+    [
+      ...IDS,
+      ...['strike', 'ritual', 'ready', 'release', 'released', 'countered'],
+    ].sort(),
+  );
+  // Hellish rebuke, shield and counterspell.
+  expect([...offered]).toEqual(
+    expect.arrayContaining(
+      IDS.filter((id) => SPELLS[id].trigger !== undefined),
+    ),
+  );
   expect(refused).toContain('combat.slot-used');
   expect(refused).toContain('combat.no-slot');
 }, 60_000);

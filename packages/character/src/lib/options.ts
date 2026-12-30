@@ -32,11 +32,35 @@ export type Choice = {
   | { kind: 'ability'; from?: readonly Ability[]; each?: number; max?: number }
   /** Any category by default. */
   | { kind: 'feat'; categories?: readonly FeatCategory[] }
+  /**
+   * A spell of the `list` of a class, at one level, for the `Spellcasting` of
+   * this id. Those above cantrips are always prepared.
+   */
+  | {
+      kind: 'spell';
+      to: string;
+      list: string;
+      level: number;
+      uses?: SpellUses;
+    }
   /** One of these, each with what it gives. */
   | { kind: 'option'; options: Readonly<Record<string, Grants>> }
 );
 
 export type ChoiceKind = Choice['kind'];
+
+/** How many times a spell is cast without a slot between two long rests. */
+export type SpellUses = number | 'proficiency-bonus';
+
+/** What gives spells. Those of one id add up; one of them says the ability. */
+export interface SpellGrants {
+  /** That of the `Spellcasting`. */
+  id: string;
+  ability?: Ability;
+  cantrips?: readonly string[];
+  /** Always prepared, with their uses without a slot; 0 for none. */
+  prepared?: Readonly<Record<string, SpellUses>>;
+}
 
 /** What a species, a background, a class, a level or a feat gives. */
 export interface Grants {
@@ -67,7 +91,13 @@ export interface Grants {
     id: string;
     picks?: Readonly<Record<string, string>>;
   }[];
+  spells?: SpellGrants;
   choices?: readonly Choice[];
+  /**
+   * What an option or a feat gives later on, by level of the character. For a
+   * `Progression`, its own levels.
+   */
+  levels?: Readonly<Record<number, Grants>>;
 }
 
 /** Something that gives more as a level goes up. */
@@ -123,4 +153,8 @@ export interface Catalog {
   /** What a choice without a list of its own offers. */
   tools: readonly string[];
   languages: readonly string[];
+  /** What a choice of spells picks from. */
+  spells: Readonly<
+    Record<string, { level: number; classes: readonly string[] }>
+  >;
 }

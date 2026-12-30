@@ -37,6 +37,7 @@ export function createEffect({
   conditions = [],
   modifiers = {},
   heldBy,
+  level,
   data = {},
 }: EffectInput): ActiveEffect {
   const invalid = (what: string, value: unknown) =>
@@ -47,6 +48,9 @@ export function createEffect({
   }
   if (save && !Number.isInteger(save.difficulty)) {
     throw invalid('difficulty', save.difficulty);
+  }
+  if (level !== undefined && !(Number.isInteger(level) && level >= 0)) {
+    throw invalid('level', level);
   }
   if (!Number.isFinite(potency)) throw invalid('potency', potency);
   for (const condition of conditions) {
@@ -75,6 +79,7 @@ export function createEffect({
     conditions,
     modifiers,
     ...(heldBy !== undefined && { heldBy }),
+    ...(level !== undefined && { level }),
     data,
   };
 }

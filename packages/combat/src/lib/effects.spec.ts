@@ -1,5 +1,5 @@
 import { savingThrow, type Creature } from '@fdw-dnd5/character';
-import { d20Order, resolveD20 } from '@fdw-dnd5/core';
+import { createD20Test, d20Order, resolveD20 } from '@fdw-dnd5/core';
 import {
   HEROIC_INSPIRATION,
   conditionsOf,
@@ -145,9 +145,9 @@ const shield: EffectDefinition = {
   id: 'shield-ready',
   onAttacked: {
     apply: async (ctx, _effect, combat) => {
-      const { attack: made } = ctx.value.pending;
-      const target = made?.request.target as string;
-      if (!made?.test?.result?.success) return;
+      const { test: made } = ctx.value.pending;
+      const target = made?.target?.id as string;
+      if (!made?.result?.success) return;
       if (!(await combat.react(ctx, target, 'shield'))) return;
       combat.apply(ctx, target, {
         id: 'shield',
@@ -155,7 +155,7 @@ const shield: EffectDefinition = {
         modifiers: { armorClass: 5 },
       });
       ctx.update(({ pending }) => {
-        const test = pending.attack?.test;
+        const { test } = pending;
         if (!test) return;
         test.difficulty = (test.difficulty ?? 0) + 5;
         test.result = resolveD20(test);
@@ -293,6 +293,46 @@ describe('a reaction', () => {
     const { state } = await attack(combat.register(shield), await ready());
     expect(state.combatants['bo'].hitPoints.current).toBe(16);
     expect(state.combatants['bo'].budget.reaction).toBe(true);
+  });
+
+  it('may refuse the attack, which is then undone', async () => {
+    const combat = setUp([12]).register({
+      id: 'untouchable',
+      onAttacked: {
+        apply: (ctx) =>
+          ctx.refuse({ code: 'combat.prevented', detail: { by: 'magic' } }),
+      },
+    });
+    const state = await begin(
+      fighter('ana'),
+      having('bo', { id: 'untouchable' }),
+    );
+    await play(state, async (ctx) => {
+      expect(await combat.attack(ctx, claws)).toMatchObject({
+        reason: { code: 'combat.prevented' },
+      });
+      expect(ctx.value).toEqual(state);
+    });
+  });
+
+  it('answers an attack, which has a target', async () => {
+    const state = await begin(fighter('ana'), fighter('bo'));
+    const test = combatTest(state.combatants['ana'], {
+      ...createD20Test({
+        kind: 'attack',
+        creature: 'ana',
+        ability: 'strength',
+        difficulty: 10,
+      }),
+      skill: null,
+    });
+    await expect(
+      play(state, async (ctx) => {
+        await setUp([12]).strike(ctx, test);
+      }),
+    ).rejects.toMatchObject({
+      cause: { message: 'An attack needs a target' },
+    });
   });
 
   it('is used once in the middle of a roll, and paid with it', async () => {

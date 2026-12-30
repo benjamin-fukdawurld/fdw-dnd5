@@ -1,6 +1,6 @@
 # `@fdw-dnd5/magic`
 
-Statut : étapes 1 et 2 du lot 9 implémentées le 30 décembre 2026 (l'incantation, les emplacements et la concentration, puis la magie sur la carte). Restent les réactions, la dissipation et le choix des sorts (étape 3) : voir la [roadmap](../roadmap.md).
+Statut : implémenté le 30 décembre 2026 (lot 9), en trois étapes : l'incantation, les emplacements et la concentration ; la magie sur la carte ; les réactions, la dissipation, les incantations longues et les sorts préparés d'avance. Le choix des sorts à la création est dans [`character`](character.md).
 
 Le package lance des sorts dans un [combat](combat.md), ou en dehors avec `Combat.outside`. Les règles viennent du PDF officiel du SRD 5.2.1.
 
@@ -18,7 +18,10 @@ class Magic<C extends CombatState> {
   constructor(combat: Combat<C>, spells: Spells);
   pipeline; // sur l'état, avec `pending.casting`
   cast(ctx, id, spell, request?): Promise<Result<Casting>>;
+  ready(ctx, id, spell, { trigger, source?, slot?, free?, materials? });
+  release(ctx, id, { targets?, distance?, aimedAt? }): Promise<Result<Casting | null>>;
   dismiss(ctx, id, spell);
+  map: MagicMap<C> | null; // posé par MapMagic
   plan(ctx, id, spell, request?): CastingPlan; // sans rien lancer
   affect(ctx, plan, targets, { unavoidable }?): Promise<Result<SpellOutcome[]>>;
 }
@@ -27,11 +30,14 @@ class MapMagic<C extends SpaceState> {
   constructor(space: Space<C>, spells: Spells);
   magic: Magic<C>;
   cast(ctx, id, spell, request?: MapCastRequest): Promise<Result<MapCasting>>;
+  ready(ctx, id, spell, request);
+  release(ctx, id, request);
   move(ctx, id, spell, to);
   dismiss(ctx, id, spell);
 }
 
-castOrder; // check, act, expend, resolve
+castOrder; // check, act, react, expend, resolve
+readiedOf(combatant); // le sort retenu, et son déclencheur
 
 // Les emplacements, qui sont des ressources :
 (spellSlots, spellSlotsOf, slotName, highestSpellLevel);
@@ -51,12 +57,12 @@ Dans `combat` : `magic` (l'action Magie), `concentrate`, `concentrationOf`, `end
 - **Un sort est une donnée.** Seule sa `definition` est du code, pour ce qui agit sur les jets. Ce qui est rempli dit ce qu'il fait : une attaque, une sauvegarde, des dégâts, des soins, un effet.
 - **Un emplacement par tour est un effet** sur le lanceur, jusqu'à la fin du tour en cours, quel qu'il soit : une réaction au tour d'un autre peut en dépenser un. Un sort gratuit ou un rituel ne compte pas.
 - **L'emplacement par défaut est le plus bas qui suffit**, celui du pacte d'abord à égalité, puisqu'il revient plus vite.
-- **`expend` vient après `act`** : ce qui arrête une incantation entre les deux épargne l'emplacement, comme le veut Contresort (étape 3), mais pas l'action.
+- **`expend` vient après `act`** : ce qui arrête une incantation entre les deux épargne l'emplacement, comme le veut Contresort, mais pas l'action.
 - **Des projectiles plus nombreux que les cibles se répartissent à tour de rôle.** Ceux qui touchent une même créature sont une seule blessure, donc une seule sauvegarde de concentration.
 - **Une cible que le sort ne peut pas affecter n'est pas un refus** : l'emplacement est dépensé, et elle est `affected: false`. Le lanceur ne le savait pas.
 - **Le jeu dit `materials: true`** quand le lanceur a les matériaux eux-mêmes. Aucun focaliseur ne remplace un matériau qui a un prix ou qui est consommé. L'inventaire n'est pas touché.
 - **Un sort qui rompt sa propre concentration s'arrête là.** Un lanceur paralysé par sa propre Immobilisation ne touche pas les cibles suivantes. Les combats tirés au hasard l'ont révélé.
-- **Une incantation longue, hors combat, ne fait passer le temps que pour le lanceur.** En combat, elle est refusée (`combat.too-long`) jusqu'à l'étape 3.
+- **Une incantation longue, hors combat, ne fait passer le temps que pour le lanceur.** En combat, voir plus bas.
 - **`MapMagic` enveloppe `Magic`**, comme `Space` enveloppe `Combat` : la carte reste facultative, et la demande n'a plus de `distance` ni d'abri à donner. Le package dépend donc de `space`, qui ne connaît pas la magie.
 - **Ce qu'une zone refait est le sort lui-même.** `affect` rejoue la sauvegarde et les dégâts sur une cible, au niveau et avec la difficulté de l'incantation, gardés dans les `data` de la zone.
 - **`plan` sépare le niveau des cibles** : la taille d'une zone dépend de l'emplacement, et ses cibles dépendent de sa taille.
@@ -64,3 +70,24 @@ Dans `combat` : `magic` (l'action Magie), `concentrate`, `concentrationOf`, `end
 - **Un sort qui dure sur la carte n'est pas tenu par ses cibles** : la concentration continue même si personne n'est dedans.
 - **`prone` est à part de `effect`** : une créature qui se relève n'a plus rien du sort sur elle.
 - **Un mur entre le lanceur et le point** fait naître la zone de son côté, au coin, au bord ou au centre de case le plus loin en vue.
+
+Les réactions :
+
+- **`Magic` propose lui-même les sorts lancés en réaction**, d'après leur `trigger` (`hit`, `hurt`, `casting`). Le jeu n'a qu'à répondre. Un sort sans `trigger` se lance à la main, au moment que le jeu choisit.
+- **Seul un sort qui peut être lancé est proposé** : l'incantation est essayée à blanc, avec toutes ses règles. Aucune seconde liste de conditions n'est à tenir à jour.
+- **Deux questions, `reaction` puis `choice`** : la seconde ne vient que si plusieurs emplacements conviennent. La réponse par défaut est l'utilisation gratuite, puis l'emplacement le plus bas.
+- **Contresort a son étape, `react`**, entre `act` et `expend` : l'action est déjà payée, l'emplacement pas encore.
+- **L'emplacement du lanceur est mis de côté pendant que les autres réagissent.** Il ne peut donc pas contrer à son tour avec un second. Un allié le peut.
+- **Une utilisation gratuite est perdue si le sort est contré** : la règle n'épargne qu'un emplacement.
+
+La dissipation :
+
+- **Elle lit le `level` des effets**, que `Magic` y écrit. Un effet sans niveau n'est pas un sort.
+- **Elle n'agit que sur sa cible** : les autres créatures d'une Bénédiction la gardent.
+- **Une zone se vise par sa clé** (`aimedAt`). Celle qui suit une créature finit avec les sorts de cette créature. `MagicMap` est ce que `Magic` demande à la carte, sans la connaître.
+
+Le temps :
+
+- **Une incantation longue est une concentration**, dont les `data` gardent ce qui reste. Rien de neuf n'est à sauvegarder, et tout ce qui rompt une concentration l'interrompt. Elle finit d'elle-même si un tour passe sans l'action.
+- **Le jeu rappelle `cast` à chaque tour**, au lieu d'une seconde méthode. Les cibles sont celles du dernier appel, quand le sort agit.
+- **Un sort retenu est une concentration aussi**, comme le dit la règle. Il est lancé, donc payé et contrable, à `ready` ; ses cibles viennent à `release`.

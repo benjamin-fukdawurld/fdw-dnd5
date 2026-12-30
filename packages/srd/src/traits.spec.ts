@@ -82,6 +82,7 @@ const sheet = (id: string, more: Partial<Sheet> = {}): Sheet => ({
   feats: [],
   features: [],
   raised: {},
+  spellUses: {},
   items: {},
   money: 0,
   ...more,

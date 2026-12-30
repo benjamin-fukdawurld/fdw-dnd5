@@ -37,7 +37,8 @@ export function holdsNothing(
 /**
  * Makes a creature concentrate `on` something, in place of what it was: a
  * spell, a feature… The effects put with `heldBy` end with it. With
- * `onCreatures`, it also ends with the last of these.
+ * `onCreatures`, it also ends with the last of these. `data` is for what asks
+ * for it to read.
  */
 export function concentrate<C extends CombatState>(
   combat: Combat<C>,
@@ -47,7 +48,13 @@ export function concentrate<C extends CombatState>(
     on,
     until = null,
     onCreatures = false,
-  }: { on: string; until?: Until | null; onCreatures?: boolean },
+    data = {},
+  }: {
+    on: string;
+    until?: Until | null;
+    onCreatures?: boolean;
+    data?: ActiveEffect['data'];
+  },
 ): void {
   endConcentration(combat, ctx, id);
   combat.apply(ctx, id, {
@@ -55,7 +62,7 @@ export function concentrate<C extends CombatState>(
     source: id,
     until,
     endsOn: ['incapacitated'],
-    data: { on, onCreatures },
+    data: { ...data, on, onCreatures },
   });
 }
 

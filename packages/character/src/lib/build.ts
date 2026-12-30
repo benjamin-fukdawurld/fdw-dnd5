@@ -1,5 +1,6 @@
 import {
   ABILITIES,
+  proficiencyBonus,
   type Ability,
   type AbilityScores,
   type DamageType,
@@ -14,6 +15,7 @@ import type {
   Feat,
   Grants,
   Progression,
+  SpellUses,
   Training,
 } from './options.js';
 import {
@@ -23,7 +25,7 @@ import {
   type ScoreChoice,
 } from './scores.js';
 import { SKILLS, type Skill } from './skills.js';
-import type { Character, ClassLevel, Sense } from './types.js';
+import type { Character, ClassLevel, Sense, Spellcasting } from './types.js';
 
 /** What a class asks of who has several, and some feats of everyone. */
 const REQUIRED_SCORE = 13;
@@ -76,6 +78,8 @@ export interface Sheet extends Character {
   features: string[];
   /** By feat, the abilities it raised, once for each point. */
   raised: Record<string, Ability[]>;
+  /** The resources of its free spells: how many between two long rests. */
+  spellUses: Record<string, number>;
   /** What it starts with: how many of each item, before any purchase. */
   items: Record<string, number>;
   /** What it starts with, in copper pieces. */
@@ -190,6 +194,13 @@ interface Pending {
   feat: Feat | null;
 }
 
+/** The spells of one id, as they come. */
+interface Known {
+  ability: Ability | null;
+  cantrips: Set<string>;
+  prepared: Map<string, SpellUses>;
+}
+
 /** Follows a build from level 1, as the sheet grows. */
 class Resolver {
   readonly choices: OfferedChoice[] = [];
@@ -218,7 +229,10 @@ class Resolver {
   private readonly feats: string[] = [];
   private readonly raised: Record<string, Ability[]> = {};
   private readonly classes: ClassLevel[] = [];
+  private readonly spells = new Map<string, Known>();
   private readonly pending: Pending[] = [];
+  /** What some options and feats give at the levels to come. */
+  private readonly later: { levels: Grants['levels']; path: string }[] = [];
   /** The answers to the choice that a feat taken again must change. */
   private readonly distinct: Record<string, string[]> = {};
 
@@ -252,6 +266,9 @@ class Resolver {
       this.level = level;
       if (level === 1) this.grant(catalog.common, 'common');
       if (species) this.grantLevel(species, `species/${species.id}`, level);
+      for (const { levels: next, path } of [...this.later]) {
+        this.grant(next?.[level], `${path}/${level}`);
+      }
       if (level === 1 && background) {
         this.grant(background, `background/${background.id}`);
       }
@@ -374,12 +391,47 @@ class Resolver {
     grants.resistances?.forEach((type) => this.resistances.add(type));
     grants.features?.forEach((feature) => this.features.add(feature));
     grants.feats?.forEach(({ id, picks }) => this.takeFeat(id, path, picks));
+    if (grants.spells) {
+      const { id, ability, cantrips = [], prepared = {} } = grants.spells;
+      const known = this.spellsOf(id);
+      known.ability = ability ?? known.ability;
+      cantrips.forEach((spell) => known.cantrips.add(spell));
+      for (const [spell, uses] of Object.entries(prepared)) {
+        known.prepared.set(spell, uses);
+      }
+    }
 
     for (const choice of grants.choices ?? []) {
       const pending = { path: `${path}/${choice.id}`, choice, feat };
       if (Object.hasOwn(given, choice.id)) this.take(pending, given[choice.id]);
       else this.pending.push(pending);
     }
+  }
+
+  /** What an option or a feat gives, now and at the levels to come. */
+  private grantOnwards(
+    grants: Grants,
+    path: string,
+    feat: Feat | null,
+    given?: Readonly<Record<string, string>>,
+  ): void {
+    this.grant(grants, path, feat, given);
+    const { levels } = grants;
+    if (!levels) return;
+    for (let level = 1; level <= this.level; level += 1) {
+      this.grant(levels[level], `${path}/${level}`);
+    }
+    this.later.push({ levels, path });
+  }
+
+  private spellsOf(id: string): Known {
+    const known = this.spells.get(id) ?? {
+      ability: null,
+      cantrips: new Set(),
+      prepared: new Map(),
+    };
+    this.spells.set(id, known);
+    return known;
   }
 
   private own(item: string, count: number): void {
@@ -394,7 +446,7 @@ class Resolver {
   ): void {
     const feat = find(this.catalog.feats, 'feat', id);
     this.feats.push(id);
-    this.grant(feat, `${path}/${id}`, feat, picks);
+    this.grantOnwards(feat, `${path}/${id}`, feat, picks);
   }
 
   /** Reads the picks of the choices in line, and of those they lead to. */
@@ -450,7 +502,7 @@ class Resolver {
 
   /** Everything the choice may offer, whoever the character is. */
   private candidates(choice: Choice): readonly string[] {
-    const { tools, languages, feats } = this.catalog;
+    const { tools, languages, feats, spells } = this.catalog;
     switch (choice.kind) {
       case 'skill':
         return choice.from ?? Object.keys(SKILLS);
@@ -465,6 +517,12 @@ class Resolver {
       case 'feat':
         return Object.keys(feats).filter(
           (id) => choice.categories?.includes(feats[id].category) ?? true,
+        );
+      case 'spell':
+        return Object.keys(spells).filter(
+          (id) =>
+            spells[id].level === choice.level &&
+            spells[id].classes.includes(choice.list),
         );
       case 'option':
         return Object.keys(choice.options);
@@ -495,6 +553,12 @@ class Resolver {
       }
       case 'feat':
         return this.featRefusal(this.catalog.feats[option]);
+      case 'spell': {
+        const { cantrips, prepared } = this.spellsOf(choice.to);
+        return cantrips.has(option) || prepared.has(option)
+          ? 'already-known'
+          : null;
+      }
       case 'option': {
         const before =
           feat && this.isDistinct(feat, choice) ? this.distinct[feat.id] : [];
@@ -549,11 +613,17 @@ class Resolver {
       case 'feat':
         this.takeFeat(option, path);
         break;
+      case 'spell': {
+        const { cantrips, prepared } = this.spellsOf(choice.to);
+        if (choice.level === 0) cantrips.add(option);
+        else prepared.set(option, choice.uses ?? 0);
+        break;
+      }
       case 'option':
         if (feat && this.isDistinct(feat, choice)) {
           (this.distinct[feat.id] ??= []).push(option);
         }
-        this.grant(
+        this.grantOnwards(
           find(choice.options, `option of ${path}`, option),
           `${path}/${option}`,
           feat,
@@ -571,6 +641,29 @@ class Resolver {
         for (const tool of picked) this.own(tool, 1);
       }
     }
+    const spellUses: Record<string, number> = {};
+    const bonus = proficiencyBonus(this.level);
+    const spellcasting = [...this.spells].flatMap(
+      ([source, { ability, cantrips, prepared }]): Spellcasting[] => {
+        // Still to choose.
+        if (ability === null) return [];
+        const free: Record<string, string> = {};
+        for (const [spell, uses] of prepared) {
+          if (uses === 0) continue;
+          free[spell] = `${source}:${spell}`;
+          spellUses[free[spell]] = uses === 'proficiency-bonus' ? bonus : uses;
+        }
+        return [
+          {
+            id: source,
+            ability,
+            cantrips: [...cantrips],
+            prepared: [...prepared.keys()],
+            ...(Object.keys(free).length > 0 && { free }),
+          },
+        ];
+      },
+    );
     const character = createCharacter({
       id,
       abilities: this.scores,
@@ -583,6 +676,7 @@ class Resolver {
       senses: this.senses,
       hitPointsPerLevel: this.hitPointsPerLevel,
       ...(this.carrySizes > 0 && { carrySizes: this.carrySizes }),
+      ...(spellcasting.length > 0 && { spellcasting }),
     });
     return {
       ...character,
@@ -598,6 +692,7 @@ class Resolver {
       feats: [...this.feats],
       features: [...this.features],
       raised: { ...this.raised },
+      spellUses,
       items: { ...this.items },
       money: this.money,
     };

@@ -122,6 +122,8 @@ export interface ActiveEffect {
   modifiers: Modifiers;
   /** The id of who concentrates on it: it ends with that concentration. */
   heldBy?: string;
+  /** Of the spell that put it, 0 for a cantrip; none for what is no spell. */
+  level?: number;
   /** For its definition to read: the die of a feature, a chosen type… */
   data: Record<string, Scalar | Scalar[]>;
 }

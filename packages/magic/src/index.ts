@@ -1,3 +1,4 @@
+export { readiedOf } from './lib/casting.js';
 export * from './lib/map.js';
 export { MAGIC_RULES, Magic, SLOT_USED, castOrder } from './lib/magic.js';
 export * from './lib/preparation.js';

@@ -30,6 +30,18 @@ const ENTRIES = {
       },
     },
   },
+  counterspell: {
+    level: 3,
+    school: 'abjuration',
+    classes: ['sorcerer', 'warlock', 'wizard'],
+    time: 'reaction',
+    trigger: { on: 'casting' },
+    range: 60,
+    components: { somatic: true },
+    targets: { seen: true },
+    save: { ability: 'constitution' },
+    counters: true,
+  },
   'cure-wounds': {
     level: 1,
     school: 'abjuration',
@@ -78,6 +90,23 @@ const ENTRIES = {
     concentration: true,
     duration: TEN_MINUTES,
     effect: {},
+  },
+  'dispel-magic': {
+    level: 3,
+    school: 'abjuration',
+    classes: [
+      'bard',
+      'cleric',
+      'druid',
+      'paladin',
+      'ranger',
+      'sorcerer',
+      'warlock',
+      'wizard',
+    ],
+    range: 120,
+    components: { verbal: true, somatic: true },
+    dispels: true,
   },
   'eldritch-blast': {
     level: 0,
@@ -172,6 +201,18 @@ const ENTRIES = {
     targets: { seen: true },
     healing: { dice: '2d4', more: '2d4', ability: true },
   },
+  'hellish-rebuke': {
+    level: 1,
+    school: 'evocation',
+    classes: ['warlock'],
+    time: 'reaction',
+    trigger: { on: 'hurt' },
+    range: 60,
+    components: { verbal: true, somatic: true },
+    targets: { seen: true },
+    save: { ability: 'dexterity', half: true },
+    damage: [{ dice: '2d10', more: '1d10', type: 'fire' }],
+  },
   'hold-person': {
     level: 2,
     school: 'enchantment',
@@ -234,6 +275,28 @@ const ENTRIES = {
     targets: { seen: true },
     save: { ability: 'dexterity', ignoresCover: true },
     damage: [{ dice: '1d8', more: '1d8', type: 'radiant' }],
+  },
+  shield: {
+    level: 1,
+    school: 'abjuration',
+    classes: ['sorcerer', 'wizard'],
+    time: 'reaction',
+    trigger: { on: 'hit', spells: ['magic-missile'] },
+    range: 'self',
+    components: { verbal: true, somatic: true },
+    duration: { turn: 'start' },
+    effect: { modifiers: { armorClass: 5 } },
+    definition: {
+      onDamageTaken: {
+        apply: (ctx) => {
+          const { spell, parts } = ctx.value;
+          if (spell?.id !== 'magic-missile') return;
+          ctx.update((draft) => {
+            draft.defenses.immunities = parts.map(({ type }) => type);
+          });
+        },
+      },
+    },
   },
   'shield-of-faith': {
     level: 1,
@@ -303,10 +366,12 @@ export const SPELLS = Object.fromEntries(
 
 export const SPELL_NAMES: Readonly<Record<SpellId, Name>> = {
   bless: { en: 'Bless', fr: 'Bénédiction' },
+  counterspell: { en: 'Counterspell', fr: 'Contresort' },
   'cure-wounds': { en: 'Cure Wounds', fr: 'Soin des blessures' },
   darkness: { en: 'Darkness', fr: 'Ténèbres' },
   daylight: { en: 'Daylight', fr: 'Lumière du jour' },
   'detect-magic': { en: 'Detect Magic', fr: 'Détection de la magie' },
+  'dispel-magic': { en: 'Dispel Magic', fr: 'Dissipation de la magie' },
   'eldritch-blast': { en: 'Eldritch Blast', fr: 'Décharge occulte' },
   'false-life': { en: 'False Life', fr: 'Simulacre de vie' },
   'fire-bolt': { en: 'Fire Bolt', fr: 'Trait de feu' },
@@ -315,11 +380,13 @@ export const SPELL_NAMES: Readonly<Record<SpellId, Name>> = {
   grease: { en: 'Grease', fr: 'Graisse' },
   'guiding-bolt': { en: 'Guiding Bolt', fr: 'Éclair traçant' },
   'healing-word': { en: 'Healing Word', fr: 'Mot de guérison' },
+  'hellish-rebuke': { en: 'Hellish Rebuke', fr: 'Représailles infernales' },
   'hold-person': { en: 'Hold Person', fr: 'Immobilisation de personne' },
   invisibility: { en: 'Invisibility', fr: 'Invisibilité' },
   'magic-missile': { en: 'Magic Missile', fr: 'Projectile magique' },
   moonbeam: { en: 'Moonbeam', fr: 'Rayon de lune' },
   'sacred-flame': { en: 'Sacred Flame', fr: 'Flamme sacrée' },
+  shield: { en: 'Shield', fr: 'Bouclier' },
   'shield-of-faith': { en: 'Shield of Faith', fr: 'Bouclier de la foi' },
   'spirit-guardians': { en: 'Spirit Guardians', fr: 'Esprits gardiens' },
   'wall-of-fire': { en: 'Wall of Fire', fr: 'Mur de feu' },
