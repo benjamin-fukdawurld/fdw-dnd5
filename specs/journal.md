@@ -8,6 +8,7 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
   - Sur `main`, la CI publie sur GitHub Pages la documentation qu'elle vient de vérifier (job `publish`). Un push n'interrompt plus une CI de `main` en cours.
   - `npm run docs:examples` clique sur chaque bouton « Exécuter » dans Chrome et compare avec la sortie de Node. Il pilote le Chrome de la machine (`playwright-core`), sans télécharger de navigateur.
   - `combat` a des tests de propriété sur des combats entiers tirés au hasard (`fast-check`). Ils n'ont révélé aucun défaut.
+- La CI échouait sur GitHub avant sa première vérification : ce dépôt est au format SHA-256 (`fdw-kit` et `fdw-tgk` sont en SHA-1), que `actions/checkout@v5` ne sait pas lire. Elle passe à la version 7.
 - **La règle ESLint `local/linked-dependencies`** suit celle de `fdw-tgk` (son lot 2), pour `@fdw-kit/*` et `@fdw-tgk/*` : elle signale aussi une dépendance déclarée mais plus importée, et une version déclarée qui n'est pas celle du package lié. Nx relance ses tâches quand une de ces versions change (`tools/repo/linked-versions.mjs`).
 - La publication sur npm est déscopée pour l'instant. Seule la documentation sera publiée, sur GitHub Pages, une fois tout le reste terminé.
 - **Lot 2, `@fdw-dnd5/combat`** : le dernier domaine, selon le [design](design/combat.md). Le lot 2 est terminé.

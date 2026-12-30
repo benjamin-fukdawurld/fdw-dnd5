@@ -29,17 +29,19 @@ jobs:
       run:
         working-directory: fdw-dnd5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: benjamin-fukdawurld/fdw-kit
           path: fdw-kit
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: benjamin-fukdawurld/fdw-tgk
           path: fdw-tgk
 
-      - uses: actions/checkout@v5
+      # This repository uses SHA-256 object names: checkout reads them since
+      # v6.0.3.
+      - uses: actions/checkout@v7
         with:
           path: fdw-dnd5
 
