@@ -1,5 +1,6 @@
 import type { Size } from '@fdw-dnd5/character';
 import type { Attack, CombatRefusal, CombatState } from '@fdw-dnd5/combat';
+import type { ActiveEffect, EffectInput, Until } from '@fdw-dnd5/effects';
 import type { Cell, Grid, Point } from '@fdw-tgk/grid';
 
 /** What is on a square of 5 feet, when it is not plain floor. */
@@ -52,7 +53,71 @@ export interface Battlefield {
   /** The light there is without the `lights`. */
   ambient: Illumination;
   lights: Record<string, Light>;
+  /** Those that last: see `Areas`, which adds them. */
+  areas: Record<string, LastingArea>;
 }
+
+/** An area that stays on the map: a fog, a wall of fire, caltrops… */
+export interface LastingArea {
+  /** What it is: the name of its `AreaDefinition`, if it has one. */
+  id: string;
+  zone: Zone;
+  /** Who made it. */
+  source: string | null;
+  /** `null` when it lasts until it is removed. */
+  until: Until | null;
+  /** The id of who concentrates on it: it ends with that concentration. */
+  heldBy?: string;
+  /** That of its spell; `null` if it is not magical. */
+  level: number | null;
+  /** What it makes of its squares. */
+  terrain: Pick<Terrain, 'difficult' | 'opaque' | 'obscured'>;
+  /** A magical darkness: neither darkvision nor a light goes through. */
+  dark: boolean;
+  /** The light that fills it. */
+  light: 'dim' | 'bright' | null;
+  /** How much farther than a sphere it sheds a dim light, in feet. */
+  glow: number;
+  /**
+   * The highest level of the spells it ends where it overlaps them: those of
+   * light for a darkness, those of darkness for a light.
+   */
+  dispels: number | null;
+  /** What a creature has as long as it is inside, under the `id`. */
+  effect: Pick<EffectInput, 'conditions' | 'modifiers'> | null;
+  /** Where the end of a turn counts too: a side of a wall of fire. */
+  beside: Zone | null;
+  /** Those it does nothing to. */
+  spared: string[];
+  /** For its definition to read. */
+  data: ActiveEffect['data'];
+
+  /** The keys of its squares, on the level of its origin. */
+  squares: string[];
+  /** Those that its `glow` lights. */
+  glowing: string[];
+  /** The creatures in it. */
+  inside: string[];
+  /** Those that came in, until it acts on them. */
+  entered: string[];
+  /** Those it has acted on in the turn being played, when that is limited. */
+  met: string[];
+}
+
+/** What a lasting area starts from; the rest has a default. */
+export type AreaInput = Pick<LastingArea, 'id' | 'zone'> &
+  Partial<
+    Omit<
+      LastingArea,
+      'id' | 'zone' | 'squares' | 'glowing' | 'inside' | 'entered'
+    >
+  >;
+
+/**
+ * When an area acts: on who comes in, or into whose space it moves; at the
+ * start or the end of the turn of who is in it.
+ */
+export type AreaMoment = 'enter' | 'start' | 'end';
 
 /** The state of a fight on a map. */
 export interface SpaceState extends CombatState {
@@ -71,7 +136,10 @@ export type Zone =
   /** The origin is the middle of a side. */
   | ({ shape: 'cube'; size: number } & Aim)
   | ({ shape: 'cone'; length: number } & Aim)
-  | ({ shape: 'line'; length: number; width: number } & Aim)
+  /** Up to a `height` from its origin, for a wall. */
+  | ({ shape: 'line'; length: number; width: number; height?: number } & Aim)
+  /** On the ground, around its origin: nothing above it is in. */
+  | ({ shape: 'square'; size: number } & Origin)
   /** Around a creature, which is not in it. */
   | { shape: 'emanation'; from: string; distance: number };
 

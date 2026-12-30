@@ -14,7 +14,7 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 | Lot | Sujet                                      | Packages           | Dépend de |
 | --- | ------------------------------------------ | ------------------ | --------- |
-| 9   | La magie : le moteur (étapes 2 et 3)       | `magic`, `space`   |           |
+| 9   | La magie : le moteur (étape 3)             | `magic`            |           |
 | 10  | La magie : les sorts                       | `srd`              | 9         |
 | 11  | Les classes                                | `classes`, `srd`   | 10        |
 | 12  | Les monstres et les rencontres             | `monsters`, `srd`  | 10        |
@@ -26,13 +26,7 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 
 ## Lot 9 : la magie, le moteur
 
-L'étape 1 est faite ([design](design/magic.md)).
-
-**Étape 2, la magie sur la carte**
-
-- Les cibles d'un sort sur la carte : la distance, l'abri et la vue de `space`, et les créatures d'une zone.
-- Les zones qui durent (une brume, un mur de feu, et ce qui se répand au sol : chausse-trapes, billes, huile), liées à la concentration.
-- L'obscurité magique, que la vision dans le noir ne perce pas.
+Les étapes 1 et 2 sont faites ([design](design/magic.md)).
 
 **Étape 3, les réactions et le choix des sorts**
 
@@ -47,6 +41,8 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 
 - Un sort courant se décrit en données ; seul un sort à part demande du code.
 - Un sort dont l'effet revient au meneur (Souhait, Illusion majeure) donne ses cibles, sa durée et son texte, et laisse le jeu trancher.
+- Les zones que le moteur ne sait pas encore faire : un mur en anneau ou d'une autre forme, une zone qui se déplace seule (Nuage mortel), celle qui part d'un objet (Ténèbres, Lumière du jour), le silence.
+- La lumière d'un sort posée sur une créature ou un objet (Lumière), que Ténèbres dissipe.
 - Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12.
 - La Faveur de rappel de sort, dans `srd/traits`.
 - Un test vérifie que le catalogue est complet, et liste les sorts sans automatisme.
@@ -172,6 +168,13 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
   - les demi-niveaux du paladin et du rôdeur s'additionnent, puis s'arrondissent une seule fois au supérieur ;
   - les projectiles qui touchent une même créature sont une seule blessure, donc une seule sauvegarde de concentration ;
   - la concentration finit avec le dernier effet qu'elle tenait sur une créature.
+- **La magie sur la carte** (`space`, `magic`, `srd`) :
+  - l'obscurité magique cache des deux côtés, comme une brume, et arrête aussi la lumière qui en part ;
+  - une zone que l'on déplace entre dans l'espace de tous ceux qu'elle traverse, en ligne droite ;
+  - un mur d'un pied d'épaisseur prend une rangée de cases ;
+  - les Esprits gardiens n'agissent pas quand ils apparaissent, mais à l'entrée et à la fin d'un tour ;
+  - un saut passe au-dessus de ce qui est au sol, et à travers le reste ;
+  - tomber à terre dans une zone arrête le déplacement, qui peut reprendre en rampant.
 - **Les traits et les dons** (`srd/traits`) :
   - un coup critique double aussi le dé de feu ou de froid du goliath ;
   - l'endurance de pierre se soustrait après la moitié d'une sauvegarde, et avant la résistance ;

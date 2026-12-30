@@ -126,7 +126,8 @@ describe('the catalog of spells', () => {
     for (const name of spell.classes) expect(CLASSES).toHaveProperty(name);
     for (const { dice } of spell.damage ?? []) parseDice(dice);
     // What lasts has an effect, and the other way round.
-    expect(spell.duration === undefined).toBe(spell.effect === undefined);
+    const lasts = spell.effect !== undefined || spell.lasting !== undefined;
+    expect(spell.duration !== undefined).toBe(lasts);
     if (spell.concentration) expect(spell.duration).toBeDefined();
     if (spell.definition) expect(spell.effect).toBeDefined();
   });
@@ -292,8 +293,11 @@ function check({ combatants, pending }: CombatState) {
     }
   }
   for (const [id, one] of Object.entries(combatants)) {
-    if (!concentrationOf(one)) continue;
+    const on = concentrationOf(one)?.data['on'];
+    if (on === undefined) continue;
     expect(one.hitPoints.current).toBeGreaterThan(0);
+    // An area, without a map, is up to the game.
+    if (SPELLS[on as SpellId].lasting) continue;
     const held = Object.values(combatants).flatMap(({ effects }) =>
       effects.filter(({ heldBy }) => heldBy === id),
     );

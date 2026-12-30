@@ -50,6 +50,10 @@ const GEAR: Traits;
 (drinkPotion, drinkAntitoxin, useHealersKit, throwFlask, throwNet);
 (bind, escapeBond, springTrap, crossSpill); // (combat, ctx, id, …)
 
+// @fdw-dnd5/srd/spills
+const SPILLS: AreaDefinition[]; // pour space.areas.register
+(spill, lightOil); // (space, ctx, …)
+
 // @fdw-dnd5/srd/poisons
 (POISONS, POISON_NAMES); // les 14 du SRD et le poison simple
 
@@ -73,20 +77,20 @@ const ATTRIBUTION: string;
 - **`catalog` réunit ce qui fait un personnage**, dans sa propre entrée : qui ne veut que les armes ne charge pas le reste.
 - **Une option qui est aussi un trait porte son nom** (`drow`, `clouds-jaunt`) : la fiche la retrouve dans `features`.
 - **Les classes n'ont que leurs bases** : le dé de vie, les maîtrises, les dons et le style de combat. Le lot 11 ajoute leurs capacités au même endroit.
-- **`traits`, `gear` et `contagions` sont les seules entrées qui ont du code** et chargent `combat`. Les autres restent des données : qui ne veut que les armes ne charge pas le combat.
+- **`traits`, `gear`, `spills` et `contagions` sont les seules entrées qui ont du code** et chargent `combat`. Les autres restent des données : qui ne veut que les armes ne charge pas le combat.
 - **Trois façons d'agir.** Ce qui aide toujours agit tout seul. Ce qui se dépense au moment d'un jet se demande à `decide`. Ce que le joueur fait à son tour est une fonction.
 - **Une utilisation gratuite est un `choice` à une seule option**, la créature concernée ; `null` décline. Une réaction est une `reaction`. Aucune nouvelle sorte de question.
 - **Rien n'est demandé pour rien** : ni sans utilisation, ni quand la réponse ne changerait pas le résultat. La Faveur du destin ne se propose que si 2d4 peuvent suffire, et dans le seul sens utile.
 - **La chance du halfelin passe avant l'inspiration héroïque**, qui ne se dépense donc pas sur un 1 déjà relancé.
 - **Le dé de feu ou de froid du goliath s'ajoute aux dégâts de l'attaque**, au lieu d'en être d'autres : une cible à terre ne rate pas deux sauvegardes contre la mort pour un seul coup.
-- **Les téléportations se paient ici et se font sur la carte** : `srd` ne dépend pas de `space`.
+- **Les téléportations se paient ici et se font sur la carte** : `traits` ne charge pas `space`.
 - **Savoir s'il y a de la pierre** sous un nain reste au jeu.
 - **`items` reprend les identifiants** de `weapons`, `armors` et `tools`, et leur donne un prix et un poids. `Weapon` et `Armor` n'en ont pas : un combat n'en a pas besoin.
 - **Une monture n'est pas un objet** : on la paie avec `pay`, mais on ne la met pas dans un sac.
 - **L'équipement de départ est un choix comme un autre** de l'historique et de la classe (`equipment`), avec ses propres choix quand le SRD laisse la variante ouverte.
 - **Le texte de référence est le PDF officiel du SRD 5.2.1.** Il corrige la copie locale : les jeux se testent avec la sagesse, l'herboriste fabrique aussi la bougie et la trousse de soins.
 - **Le matériel ne touche pas à l'inventaire** : `combat` ne le connaît pas. Le jeu retire l'objet une fois l'action réussie.
-- **Ce qui est au sol n'a pas de place** : le jeu, qui sait où sont les chausse-trapes, appelle `crossSpill` quand une créature y entre. Les zones qui durent sur la carte viennent au lot 9, étape 2.
+- **Ce qui est au sol n'a pas de place** : le jeu, qui sait où sont les chausse-trapes, appelle `crossSpill` quand une créature y entre. Avec une carte, `spills` le fait : c'est la seule entrée qui charge `space`.
 - **Couper une corde ou un filet revient au jeu**, qui met fin à l'effet : attaquer un objet est au lot 14.
 - **Une distance inconnue vaut 5 pieds**, pas 0 : sinon, toute créature serait à portée d'une vision aveugle de 0 pied.
 - **Une journée de maladie se compte à l'aube** (`happen`), et non en secondes : le jeu n'a pas d'horloge avant le lot 14.

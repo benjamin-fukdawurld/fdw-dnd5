@@ -1,3 +1,4 @@
+export * from './lib/areas.js';
 export * from './lib/battlefield.js';
 export * from './lib/routes.js';
 export * from './lib/sight.js';

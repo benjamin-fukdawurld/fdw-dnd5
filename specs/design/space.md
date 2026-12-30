@@ -1,13 +1,12 @@
 # `@fdw-dnd5/space`
 
-Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2).
+Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2) et les zones qui durent (lot 9, étape 2).
 
 La carte d'un combat : les positions, et tout ce que [`combat`](combat.md) demande sinon au jeu. Le package pose les règles de D&D sur [`@fdw-tgk/grid`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
 **Hors périmètre** :
 
-- les zones qui durent, comme un nuage de brume (lot 9, avec la concentration) ; le jeu peut déjà changer les cases (`withTile`) ;
-- l'obscurité magique, que la vision dans le noir ne perce pas (lot 9) ; une case `obscured: 'heavily'` en tient lieu ;
+- une zone qui se déplace seule, ou qui part d'un objet (lot 10) ;
 - les murs moins hauts que le plafond, ceux entre deux cases, et la chute d'une créature au bord d'un vide ;
 - le choix d'un chemin qui évite les attaques d'opportunité ;
 - une carte hors combat (lot 14).
@@ -16,17 +15,28 @@ La carte d'un combat : les positions, et tout ce que [`combat`](combat.md) deman
 
 ```ts
 interface SpaceState extends CombatState {
-  space: { grid: Grid<Terrain>; tokens; ambient; lights };
+  space: { grid: Grid<Terrain>; tokens; ambient; lights; areas };
 }
 
 class Space<C extends SpaceState> {
   constructor(combat: Combat<C>, { opportunity }?);
+  areas: Areas<C>;
   begin(combatants, battlefield, situations?);
   move(ctx, id, path, { movement, dragging }?): Promise<Moved>;
   jump(ctx, id, to, { running, situation }?): Promise<Moved & { landing }>;
   teleport(ctx, id, to, { within, sight }?);
   (fall, mount, dismount, put);
   (attack, grapple, shove, help, firstAid, hide, search);
+}
+
+// Les zones qui durent :
+class Areas<C extends SpaceState> {
+  register(definition: AreaDefinition<C>); // on, limit, affect
+  add(ctx, input: AreaInput): string; // la clé, dans `space.areas`
+  move(ctx, key, zone): Promise<void>;
+  end(ctx, key);
+  settle(ctx): Promise<void>; // agit sur qui est entré
+  (release, follow); // appelées par la carte
 }
 
 // Sur l'état, sans rien changer :
@@ -36,7 +46,8 @@ class Space<C extends SpaceState> {
 (isShaded, viewOfArea, isBehindLarger);
 (coverFrom, lightAt, viewOf, sees, perceives, watchersOf);
 (lineOfAttack, sightSituation, coverSituation);
-(centerOf, aim, squaresIn, creaturesIn);
+(centerOf, aim, squaresIn, creaturesIn, isInZone);
+(distanceToPoint, originFor, harassersOf, areaIn, areasAt);
 ```
 
 `combat` gagne ce qu'il faut pour cela : `placement` (ce que la carte fait d'une créature poussée ou désarçonnée), `unseen` dans une attaque, `movementCost`, `push` depuis un point ou vers lui, `action` pour les actions du jeu.
@@ -64,3 +75,13 @@ class Space<C extends SpaceState> {
 - **Être derrière une créature plus grande** (halfelin), c'est l'avoir sur la ligne droite entre les deux milieux. Quatre lignes de coin à coin ne seraient presque jamais toutes coupées par une seule créature.
 - **Être dans l'ombre**, c'est n'avoir aucune case en pleine lumière.
 - **Une lumière peut avoir une `direction`** : elle éclaire alors un cône, mesuré comme celui d'une zone d'effet.
+- **Une zone qui dure est une donnée**, dans `space.areas`, et ce qu'elle fait est du code enregistré par son nom, comme pour un effet. Elle se sauvegarde et se défait avec le reste.
+- **Ses cases sont gardées dans l'état.** Les recalculer à chaque regard coûterait trop cher, et le jeu les affiche. Elles ne changent que si la zone bouge : un mur abattu ensuite ne l'étend pas.
+- **Qui est dedans est gardé aussi**, pour savoir qui vient d'entrer. `put` le recompte à chaque case : une créature poussée à travers une zone y est entrée, même si elle en est ressortie.
+- **Entrer et agir sont deux temps.** `put` ne peut pas attendre une sauvegarde : il note l'entrée, et `settle` la résout, à la fin de chaque méthode de `space`, ou au plus tard à la fin du tour.
+- **Apparaître n'est pas entrer.** Ce qui arrive à qui est déjà là revient à ce qui pose la zone.
+- **La concentration passe par `placement.released`** : `combat` ne connaît toujours pas la carte. Dans l'autre sens, `end` met fin à la concentration.
+- **L'obscurité magique est un écran**, comme la brume, que seule la vision véritable perce. Aucune lumière n'y entre ni n'en sort.
+- **`dispels` est un niveau**, et non un nom de sort : Ténèbres et Lumière du jour suivent la même règle, chacune avec le sien.
+- **La vue à travers une zone se compte à plat**, comme pour les murs. Être dedans tient compte des hauteurs, et un `square` ne touche que ce qui est au sol.
+- **`beside` est une seconde zone**, où seule la fin d'un tour compte : c'est le côté qui brûle d'un mur de feu.

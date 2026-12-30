@@ -24,7 +24,8 @@ Chaque domaine a son point d'entrée : un jeu ne charge que ce qu'il utilise.
 | `@fdw-dnd5/srd/gear`        | Ce que fait le [matériel](/fdw-dnd5/fr/guides/gear/) : potions, fioles, filets, cordes, pièges, et les `LIGHTS`                            |
 | `@fdw-dnd5/srd/poisons`     | `POISONS`, les 15 poisons avec le prix d'une dose, et `POISON_NAMES`                                                                       |
 | `@fdw-dnd5/srd/contagions`  | `CONTAGIONS`, les 3 maladies magiques, et `CONTAGION_NAMES`                                                                                |
-| `@fdw-dnd5/srd/spells`      | `SPELLS`, les 14 premiers [sorts](/fdw-dnd5/fr/guides/magic/), et `SPELL_NAMES`                                                            |
+| `@fdw-dnd5/srd/spells`      | `SPELLS`, les 21 premiers [sorts](/fdw-dnd5/fr/guides/magic/), et `SPELL_NAMES`                                                            |
+| `@fdw-dnd5/srd/spills`      | `SPILLS`, les chausse-trapes, les billes et l'huile [sur une carte](/fdw-dnd5/fr/guides/gear/#sur-une-carte)                               |
 | `@fdw-dnd5/srd/mounts`      | `MOUNTS`, `LAND_VEHICLES`, `SHIPS`, et `MOUNT_NAMES`                                                                                       |
 | `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, et `LANGUAGE_NAMES`                                                                                |
 | `@fdw-dnd5/srd`             | `ATTRIBUTION`, le texte que la licence demande                                                                                             |

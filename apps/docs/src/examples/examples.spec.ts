@@ -9,6 +9,7 @@ import gear from './gear.js';
 import hero from './hero.js';
 import initiative from './initiative.js';
 import market from './market.js';
+import moonbeam from './moonbeam.js';
 import ride from './ride.js';
 import sewers from './sewers.js';
 import skirmish from './skirmish.js';
@@ -216,6 +217,18 @@ describe('the live examples', () => {
       'After goblin: oren 30 HP, concentrates on nothing',
       'Slots: 3/4, 2/3, 2/2',
       'On the thug: 0 effect',
+    ]);
+  });
+
+  it('moonbeam: greases a corridor, then moves a beam over it', async () => {
+    expect(await output(moonbeam)).toEqual([
+      'Grease on 6,2 7,2',
+      'Light in the beam: dim',
+      'ghoul goes 2 squares, stopped: combat.prone',
+      'The turn of the ghoul ends: ghoul 30, brute 30',
+      'Moonbeam moves: success, ghoul 18, brute 30',
+      'The turn of the ghoul ends: ghoul 13, brute 30',
+      'Without the concentration: grease:isha',
     ]);
   });
 

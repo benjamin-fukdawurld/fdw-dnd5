@@ -1,0 +1,19 @@
+---
+title: The moonlit corridor
+description: Two spells that stay on the map, one on the ground and one that moves.
+---
+
+import Example from '../../../components/Example.astro';
+
+A ghoul comes for Isha and Lysandre, through a dark corridor. Isha greases the floor, and Lysandre calls down a beam of moonlight. The dice are loaded, so that the fight is always the same.
+
+<Example name="moonbeam" />
+
+1. **A place is enough.** `at` is a point of the grid, and `MapMagic` finds the squares. The walls keep two of the four squares of the grease.
+2. **The beam lights the dark.** Its squares are in a dim light, as long as it is there.
+3. **The grease stops the ghoul.** It fails its saving throw on the first greased square, and falls prone. `move` stops there: your game may let it crawl on.
+4. **The beam moves.** In the next round, Lysandre uses an action. The ghoul saves as the beam comes into its space, and takes the 12 damage.
+5. **The end of a turn counts too.** The ghoul stays, and saves again, against the grease and against the beam. This time, it takes half of the damage.
+6. **The beam ends, the grease stays.** `dismiss` ends the concentration, and the beam with it. The grease lasts for its minute.
+
+Next: what else a spell leaves on the map, in the [guide to magic](/fdw-dnd5/guides/magic/#on-a-map).

@@ -79,6 +79,9 @@ function isWithin(
   const y = (cell.y + 0.5 - origin.y) * SQUARE;
   /** How far above or below the origin. */
   const off = Math.max(0, low - elevation, elevation - high);
+  // One edge only: a width of two squares is never three.
+  const isAcross = (value: number, width: number) =>
+    value >= -width / 2 - EPSILON && value < width / 2 - EPSILON;
   const inLayer = (height: number) =>
     low < elevation + height && Math.max(high, low + EPSILON) > elevation;
   if (zone.shape === 'sphere') {
@@ -87,6 +90,9 @@ function isWithin(
   if (zone.shape === 'cylinder') {
     return Math.hypot(x, y) <= zone.radius + EPSILON && inLayer(zone.height);
   }
+  if (zone.shape === 'square') {
+    return isAcross(x, zone.size) && isAcross(y, zone.size) && off === 0;
+  }
 
   const { direction } = zone;
   const norm = Math.hypot(direction.x, direction.y);
@@ -94,16 +100,20 @@ function isWithin(
   const along = (x * direction.x + y * direction.y) / norm;
   const aside = (y * direction.x - x * direction.y) / norm;
   const upTo = (length: number) => along > 0 && along <= length + EPSILON;
-  // One edge only: a width of two squares is never three.
-  const across = (width: number) =>
-    aside >= -width / 2 - EPSILON && aside < width / 2 - EPSILON;
+  const across = (width: number) => isAcross(aside, width);
   switch (zone.shape) {
     case 'cube':
       return upTo(zone.size) && across(zone.size) && inLayer(zone.size);
     case 'cone':
       return upTo(zone.length) && Math.hypot(aside, off) <= along / 2 + EPSILON;
     case 'line':
-      return upTo(zone.length) && across(zone.width) && off <= zone.width / 2;
+      return (
+        upTo(zone.length) &&
+        across(zone.width) &&
+        (zone.height === undefined
+          ? off <= zone.width / 2
+          : inLayer(zone.height))
+      );
   }
 }
 
@@ -147,6 +157,16 @@ export function squaresIn(state: OnMap, zone: Zone): Cell[] {
   );
 }
 
+/** Whether a creature is in an area of effect, even by one square. */
+export function isInZone(state: OnMap, zone: Zone, id: string): boolean {
+  if (zone.shape === 'emanation' && zone.from === id) return false;
+  const isReached = reaches(state, zone);
+  const heights = heightsOf(state, id);
+  return areaCells(areaOf(state, id)).some(
+    (cell) => isWithin(state, zone, cell, heights) && isReached(cell),
+  );
+}
+
 /**
  * The living creatures in an area of effect, even by one square, and their
  * cover from its origin.
@@ -155,19 +175,65 @@ export function creaturesIn(
   state: OnMap,
   zone: Zone,
 ): { id: string; cover: Exclude<Cover, 'total'> | null }[] {
-  const isReached = reaches(state, zone);
   const from = zone.shape === 'emanation' ? zone.from : zone.origin;
-  return othersOn(state, zone.shape === 'emanation' ? zone.from : undefined)
-    .filter((id) => {
-      const heights = heightsOf(state, id);
-      return areaCells(areaOf(state, id)).some(
-        (cell) => isWithin(state, zone, cell, heights) && isReached(cell),
-      );
-    })
+  return othersOn(state)
+    .filter((id) => isInZone(state, zone, id))
     .map((id) => {
       const cover = coverFrom(state, from, id);
       return { id, cover: cover === 'total' ? 'three-quarters' : cover };
     });
+}
+
+/** From a creature to a point of the map, in feet, counted in squares. */
+export function distanceToPoint(
+  state: OnMap,
+  id: string,
+  { x, y }: Point,
+  elevation = 0,
+): number {
+  const area = areaOf(state, id);
+  const { low, high } = heightsOf(state, id);
+  const squares = cellsAround({ x, y }).map((cell) =>
+    areaDistance(area, { ...cell, size: 1 }),
+  );
+  return Math.max(
+    0,
+    SQUARE * Math.min(...squares),
+    elevation - high + SQUARE,
+    low - elevation,
+  );
+}
+
+/**
+ * Where an area that a creature puts at a point really starts: there, or on the
+ * near side of the wall that is in the way.
+ */
+export function originFor(state: OnMap, id: string, point: Point): Point {
+  const walls = wallsOf(state.space);
+  const vantage = (to: Point): Vantage => ({
+    point: to,
+    cells: cellsAround(to),
+  });
+  const isClear = (start: Vantage, to: Point) =>
+    isLineClear(start, vantage(to), walls);
+  const starts = vantagesOf(areaOf(state, id));
+  if (starts.some((start) => isClear(start, point))) return point;
+
+  const center = centerOf(state, id);
+  const [dx, dy] = [point.x - center.x, point.y - center.y];
+  const steps = Math.ceil(2 * Math.max(Math.abs(dx), Math.abs(dy)));
+  /** The closest corner, side or center of a square. */
+  const snap = (value: number) => Math.round(2 * value) / 2;
+  let last = center;
+  for (let step = 1; step < steps; step += 1) {
+    const next = {
+      x: snap(center.x + (dx * step) / steps),
+      y: snap(center.y + (dy * step) / steps),
+    };
+    if (!isClear(vantage(center), next)) break;
+    last = next;
+  }
+  return last;
 }
 
 /** What a cover brings to a dexterity saving throw. */

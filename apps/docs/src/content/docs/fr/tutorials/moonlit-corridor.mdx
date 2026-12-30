@@ -1,0 +1,19 @@
+---
+title: Le couloir au clair de lune
+description: Deux sorts qui restent sur la carte, l'un au sol, l'autre qui se déplace.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Une goule vient vers Isha et Lysandre, par un couloir obscur. Isha graisse le sol, et Lysandre fait descendre un rayon de lune. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="moonbeam" />
+
+1. **Un endroit suffit.** `at` est un point de la grille, et `MapMagic` trouve les cases. Les murs retiennent deux des quatre cases de la graisse.
+2. **Le rayon éclaire l'obscurité.** Ses cases sont dans une lumière faible, tant qu'il est là.
+3. **La graisse arrête la goule.** Elle rate sa sauvegarde sur la première case graissée, et tombe à terre. `move` s'arrête là : votre jeu peut la laisser ramper plus loin.
+4. **Le rayon se déplace.** Au round suivant, Lysandre y passe son action. La goule fait sa sauvegarde quand le rayon entre dans son espace, et subit les 12 dégâts.
+5. **La fin d'un tour compte aussi.** La goule reste là, et refait ses sauvegardes, contre la graisse et contre le rayon. Cette fois, elle ne subit que la moitié des dégâts.
+6. **Le rayon finit, la graisse reste.** `dismiss` met fin à la concentration, et au rayon avec elle. La graisse dure sa minute.
+
+Ensuite : ce qu'un sort laisse d'autre sur la carte, dans le [guide de la magie](/fdw-dnd5/fr/guides/magic/#sur-une-carte).

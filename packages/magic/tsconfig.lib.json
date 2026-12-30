@@ -21,6 +21,9 @@
     },
     {
       "path": "../effects/tsconfig.lib.json"
+    },
+    {
+      "path": "../space/tsconfig.lib.json"
     }
   ],
   "exclude": [

@@ -4,6 +4,12 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 9, étape 2 : la magie sur la carte**, selon les designs de [`space`](design/space.md) et de [`magic`](design/magic.md). Reste l'étape 3 : les réactions, la dissipation et le choix des sorts.
+  - `space` gagne les zones qui durent (`space.areas`) : elles changent le terrain, la vue et la lumière, agissent sur qui entre, commence ou finit son tour dedans, suivent une créature ou se déplacent. L'obscurité magique arrête la lumière et la vision dans le noir. Une zone de lumière et une d'obscurité se dissipent selon leur niveau.
+  - `magic` gagne `MapMagic` : la distance, l'abri et la vue des cibles, les créatures d'une zone, la zone laissée sur la carte et liée à la concentration, son déplacement. `Magic` gagne `plan` et `affect`, pour un jeu sans carte.
+  - `combat` prévient la carte de la fin d'une concentration (`released`).
+  - `srd` gagne sept sorts (Ténèbres, Lumière du jour, Nappe de brouillard, Graisse, Rayon de lune, Esprits gardiens, Mur de feu) et `spills`, qui pose sur la carte les chausse-trapes, les billes et l'huile.
+  - Un tutoriel, « Le couloir au clair de lune », avec un exemple vivant, testé. Il a révélé un défaut : un sort de zone sans personne dedans lançait quand même ses dés.
 - **Lot 9, étape 1 : l'incantation, les emplacements et la concentration**, selon le [design](design/magic.md) d'un nouveau package, `@fdw-dnd5/magic`. Restent la magie sur la carte (étape 2), puis les réactions, la dissipation et le choix des sorts (étape 3). Les règles viennent du PDF officiel du SRD.
   - `magic` a les emplacements, dont ceux du pacte et le multiclassage, la préparation, le livre de sorts et les rituels. L'incantation est un pipeline : les composantes et le focaliseur, la portée, un emplacement par tour, l'armure non maîtrisée, un niveau supérieur, les sorts mineurs qui progressent.
   - `combat` gagne l'action Magie et la concentration. Lancer un sort verbal révèle qui se cache.

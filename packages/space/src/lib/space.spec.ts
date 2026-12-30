@@ -301,6 +301,7 @@ describe('the space of a creature', () => {
     expect(createBattlefield({ grid, tokens: { A: { x: 0, y: 0 } } })).toEqual({
       grid,
       tokens: { A: { x: 0, y: 0, elevation: 0, side: null } },
+      areas: {},
       ambient: 'bright',
       lights: {},
     });

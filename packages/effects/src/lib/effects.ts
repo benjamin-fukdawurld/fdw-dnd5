@@ -79,8 +79,8 @@ export function createEffect({
   };
 }
 
-const sameList = (effects: Effects, kept: ActiveEffect[]): ActiveEffect[] =>
-  kept.length === effects.length ? (effects as ActiveEffect[]) : kept;
+const sameList = <T>(effects: readonly T[], kept: T[]): T[] =>
+  kept.length === effects.length ? (effects as T[]) : kept;
 
 /** Adds an effect. The same one from the same source is replaced. */
 export function addEffect(
@@ -146,13 +146,14 @@ export function sumModifiers(effects: Effects, name: NumericModifier): number {
 }
 
 /**
- * Removes the effects that end at this point of a fight. One that waits for
- * the turn of a creature that is gone ends with the round.
+ * Removes the effects that end at this point of a fight, or whatever has an
+ * end. One that waits for the turn of a creature that is gone ends with the
+ * round.
  */
-export function expireEffects(
-  effects: Effects,
+export function expireEffects<T extends Pick<ActiveEffect, 'id' | 'until'>>(
+  effects: readonly T[],
   { id, round, phase }: TurnPoint,
-): ActiveEffect[] {
+): T[] {
   return sameList(
     effects,
     effects.filter((effect) => {

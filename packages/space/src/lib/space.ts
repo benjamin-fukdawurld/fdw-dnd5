@@ -24,10 +24,11 @@ import {
   type SkillRequest,
   type Threat,
 } from '@fdw-dnd5/combat';
-import { isIncapacitated } from '@fdw-dnd5/effects';
+import { hasCondition } from '@fdw-dnd5/effects';
 import { UNARMED_STRIKE, type Weapon } from '@fdw-dnd5/equipment';
 import { after } from '@fdw-kit/pipeline';
 import { sameCell, type Cell, type Point } from '@fdw-tgk/grid';
+import { Areas, SPACE_RULES } from './areas.js';
 import {
   SQUARE,
   checkElevation,
@@ -47,18 +48,15 @@ import {
 } from './battlefield.js';
 import { canStep, stepTo, type RouteOptions } from './routes.js';
 import {
+  harassersOf,
   isShaded,
   lineOfAttack,
-  sees,
   sightSituation,
   viewOfArea,
   watchersOf,
 } from './sight.js';
 import type { Battlefield, Moved, Place, SpaceState } from './types.js';
 import { centerOf } from './zones.js';
-
-/** The source of what this package registers. */
-export const SPACE_RULES = '@fdw-dnd5/space';
 
 /** What the map answers by itself. */
 type Unplaced<T> = Omit<T, 'distance' | 'cover' | 'unseen'>;
@@ -75,6 +73,8 @@ export type Opportunity = (
  * The others are still called on `combat`.
  */
 export class Space<C extends SpaceState = SpaceState> {
+  /** The areas that last on the map. */
+  readonly areas: Areas<C>;
   private readonly opportunity: Opportunity;
 
   constructor(
@@ -82,10 +82,12 @@ export class Space<C extends SpaceState = SpaceState> {
     { opportunity = ([first]) => first }: { opportunity?: Opportunity } = {},
   ) {
     this.opportunity = opportunity;
+    this.areas = new Areas(combat);
     combat.placement = {
-      pushed: (ctx, { id, by, feet, pull = false }) => {
+      pushed: async (ctx, { id, by, feet, pull = false }) => {
         const from = typeof by === 'string' ? centerOf(ctx.value, by) : by;
         this.drift(ctx, id, from, feet, pull);
+        await this.areas.settle(ctx);
       },
       unseated: (ctx, { id, mount }) => {
         const place = this.beside(ctx.value, id, mount);
@@ -94,6 +96,7 @@ export class Space<C extends SpaceState = SpaceState> {
       distance: distanceBetween,
       isShaded,
       resized: (ctx, id) => this.settle(ctx, id),
+      released: (ctx, id) => this.areas.release(ctx, id),
     };
     combat.turn.end.use({
       label: 'Shared space',
@@ -130,8 +133,8 @@ export class Space<C extends SpaceState = SpaceState> {
   /**
    * Moves a creature along a path, square by square, as `findRoute` gives it.
    * Nothing happens if the path is not possible. An enemy whose reach it leaves
-   * is offered an opportunity attack, which may stop it on the way: what it has
-   * done until there stays done.
+   * is offered an opportunity attack, which may stop it on the way, and so may
+   * an area it comes into: what it has done until there stays done.
    */
   async move(
     ctx: Context<C>,
@@ -162,6 +165,16 @@ export class Space<C extends SpaceState = SpaceState> {
       if (options.dragging !== undefined) this.drag(ctx, id, options.dragging);
       this.loosen(ctx, id);
       moved.path.push(place);
+      const wasProne = isProne(ctx.value, id);
+      await this.areas.settle(ctx);
+      if (moved.path.length === path.length) break;
+      if (!wasProne && isProne(ctx.value, id)) {
+        return { ...moved, refusal: { code: 'combat.prone', detail: { id } } };
+      }
+      const { x, y } = tokenOf(ctx.value, id);
+      if (!sameCell({ x, y }, place)) {
+        return { ...moved, refusal: { code: 'combat.blocked', detail: place } };
+      }
     }
     return moved;
   }
@@ -203,8 +216,13 @@ export class Space<C extends SpaceState = SpaceState> {
     if (run.status === 'failure') {
       return { ...moved, attacks, refusal: run.reason };
     }
+    // Over what is on the ground, but through the rest.
+    for (const { x, y } of path.slice(0, -1)) {
+      this.put(ctx, id, { x, y, elevation: elevation + SQUARE });
+    }
     this.put(ctx, id, { ...to, elevation });
     this.loosen(ctx, id);
+    await this.areas.settle(ctx);
     return { path, attacks, refusal: null, landing: run.value };
   }
 
@@ -252,6 +270,7 @@ export class Space<C extends SpaceState = SpaceState> {
       if (!place) return this.block(child, to);
       this.put(child, id, place);
       this.loosen(child, id);
+      await this.areas.settle(child);
       return place;
     });
   }
@@ -280,6 +299,7 @@ export class Space<C extends SpaceState = SpaceState> {
       const [damage] = await this.eachOf(fallen, async (who) =>
         valueOf(child, await this.combat.fall(child, who, feet, options)),
       );
+      await this.areas.settle(child);
       return damage;
     });
   }
@@ -297,6 +317,7 @@ export class Space<C extends SpaceState = SpaceState> {
       const mounted = valueOf(child, run);
       this.put(child, id, tokenOf(child.value, mount));
       this.loosen(child, id);
+      await this.areas.settle(child);
       return mounted;
     });
   }
@@ -313,6 +334,7 @@ export class Space<C extends SpaceState = SpaceState> {
         return this.block(child, to ?? tokenOf(child.value, id));
       }
       this.put(child, id, place);
+      await this.areas.settle(child);
       return { ...place, elevation };
     });
   }
@@ -430,7 +452,10 @@ export class Space<C extends SpaceState = SpaceState> {
     });
   }
 
-  /** Puts a creature somewhere, with those who ride it. No rule applies. */
+  /**
+   * Puts a creature somewhere, with those who ride it. No rule applies, but the
+   * areas it comes into act on it at the next `areas.settle`.
+   */
   put(ctx: Context<C>, id: string, { x, y, elevation = 0 }: Place): void {
     checkElevation(elevation);
     const moved = groupOf(ctx.value, id);
@@ -438,6 +463,7 @@ export class Space<C extends SpaceState = SpaceState> {
       const { tokens } = (draft as SpaceState).space;
       for (const who of moved) Object.assign(tokens[who], { x, y, elevation });
     });
+    this.areas.follow(ctx, moved);
   }
 
   /** What keeps a creature from following a path; `null` if nothing does. */
@@ -570,6 +596,7 @@ export class Space<C extends SpaceState = SpaceState> {
       pull ? Math.floor(longest) : Infinity,
     );
     let last: Place = token;
+    // One at a time, for the areas on the way.
     for (const cell of straight(token, way, steps)) {
       const place = { ...cell, elevation };
       if (
@@ -578,11 +605,10 @@ export class Space<C extends SpaceState = SpaceState> {
       ) {
         break;
       }
+      this.put(ctx, id, place);
       last = place;
     }
-    if (sameCell(last, token)) return;
-    this.put(ctx, id, last);
-    this.loosen(ctx, id);
+    if (!sameCell(last, token)) this.loosen(ctx, id);
   }
 
   /** Brings a grappled creature back next to who drags it. */
@@ -682,15 +708,7 @@ export class Space<C extends SpaceState = SpaceState> {
   ): boolean {
     const used = findWeapon(findCombatant(state, attacker), weapon);
     if (!used.ranged && distance <= weaponReach(used)) return false;
-    return othersOn(state, attacker).some(
-      (other) =>
-        other !== target &&
-        !isAlly(state, attacker, other) &&
-        !isTogether(state, attacker, other) &&
-        distanceBetween(state, attacker, other) <= SQUARE &&
-        !isIncapacitated(findCombatant(state, other)) &&
-        sees(state, other, attacker),
-    );
+    return harassersOf(state, attacker, target).length > 0;
   }
 
   private checkClose(ctx: Context<C>, a: string, b: string): void {
@@ -715,6 +733,9 @@ export class Space<C extends SpaceState = SpaceState> {
     return done;
   }
 }
+
+const isProne = (state: OnMap, id: string) =>
+  hasCondition(findCombatant(state, id), 'prone');
 
 /** The melee weapons a creature may strike with at once. */
 function strikesOf({ gear, wielded }: Combatant): Weapon[] {

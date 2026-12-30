@@ -281,6 +281,8 @@ export interface Placement<C extends CombatState> {
   isShaded?(state: Readonly<C>, id: string): boolean;
   /** Makes room for a creature whose size has changed; whether there is. */
   resized?(ctx: Context<C>, id: string): boolean;
+  /** A creature no longer concentrates: what it held on the map ends. */
+  released?(ctx: Context<C>, id: string): void;
 }
 
 /** Whether an attack takes both hands: not that of a lance on a mount. */
@@ -1870,6 +1872,7 @@ export class Combat<C extends CombatState = CombatState> {
             : value,
         );
       }
+      this.placement?.released?.(ctx, id);
     }
     const holders = old.effects.flatMap(({ heldBy }) => heldBy ?? []);
     for (const holder of new Set(holders)) {

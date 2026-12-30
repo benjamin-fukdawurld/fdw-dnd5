@@ -2,7 +2,7 @@
 
 The map of a fight in D&D 5e, on the grid of `@fdw-tgk/grid`: the space of each
 creature, movement and opportunity attacks, cover, light and sight, areas of
-effect, pushes and teleportation. It fills what `@fdw-dnd5/combat` otherwise asks
+effect, those that last, pushes and teleportation. It fills what `@fdw-dnd5/combat` otherwise asks
 the game.
 
 - Guide: `apps/docs/src/content/docs/guides/space.md`

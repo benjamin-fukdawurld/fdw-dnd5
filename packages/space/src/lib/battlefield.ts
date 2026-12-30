@@ -3,6 +3,7 @@ import { findCombatant, formOf, ridersOf } from '@fdw-dnd5/combat';
 import {
   areaCells,
   areaDistance,
+  cellKey,
   isInside,
   tileAt,
   type Area,
@@ -10,6 +11,7 @@ import {
 } from '@fdw-tgk/grid';
 import type {
   Battlefield,
+  LastingArea,
   Place,
   SpaceState,
   Terrain,
@@ -38,6 +40,7 @@ export function createBattlefield({
     grid,
     ambient,
     lights,
+    areas: {},
     tokens: Object.fromEntries(
       Object.entries(tokens).map(
         ([id, { x, y, elevation = 0, side = null }]) => {
@@ -236,9 +239,31 @@ export function groupOf(state: OnMap, id: string): string[] {
   return [id, ...ridersOf(state, id)];
 }
 
-/** The tiles under a creature. */
+/** What the squares under a creature are, the lasting areas included. */
 export function tilesUnder(state: OnMap, id: string, at?: Cell): Terrain[] {
-  return areaCells(areaOf(state, id, at)).flatMap(
-    (cell) => tileAt(state.space.grid, cell) ?? [],
-  );
+  const { space } = state;
+  return areaCells(areaOf(state, id, at))
+    .flatMap((cell) => [
+      tileAt(space.grid, cell),
+      ...areasAt(space, cell).map(({ terrain }) => terrain),
+    ])
+    .filter((terrain) => terrain !== undefined);
+}
+
+const sets = new WeakMap<readonly string[], ReadonlySet<string>>();
+
+/** The keys of the squares of an area, to look for one of them. */
+export function keysIn(squares: readonly string[]): ReadonlySet<string> {
+  let keys = sets.get(squares);
+  if (!keys) sets.set(squares, (keys = new Set(squares)));
+  return keys;
+}
+
+/** The lasting areas that cover a square. */
+export function areasAt(
+  { areas }: Pick<Battlefield, 'areas'>,
+  cell: Cell,
+): LastingArea[] {
+  const key = cellKey(cell);
+  return Object.values(areas).filter(({ squares }) => keysIn(squares).has(key));
 }

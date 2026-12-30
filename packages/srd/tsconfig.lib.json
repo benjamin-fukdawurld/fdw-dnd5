@@ -27,6 +27,9 @@
     },
     {
       "path": "../magic/tsconfig.lib.json"
+    },
+    {
+      "path": "../space/tsconfig.lib.json"
     }
   ],
   "exclude": [

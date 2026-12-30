@@ -110,6 +110,40 @@ What the spell did ends with it. For something else than a spell, `concentrate(c
 
 In [`combat.outside`](/fdw-dnd5/guides/gear/#out-of-a-fight), a long casting makes its time go by for the caster only. A spell other than a cantrip interrupts a rest: tell it to [`longRest`](/fdw-dnd5/guides/rests/#an-interrupted-rest).
 
+## On a map
+
+With a [map](/fdw-dnd5/guides/space/), `MapMagic` takes the place of `Magic`. It works out the distances, the cover, who sees whom and who is in an area, and leaves on the map the areas that last.
+
+```ts
+import { MapMagic } from '@fdw-dnd5/magic';
+
+const magic = new MapMagic(space, SPELLS);
+
+await magic.cast(ctx, 'mira', 'fire-bolt', { targets: ['orc'] });
+const run = await magic.cast(ctx, 'mira', 'fog-cloud', { at: { x: 6, y: 4 } });
+if (run.status === 'success') run.value.area; // 'fog-cloud:mira', in `space.areas`
+```
+
+The request is that of `Magic`, without `distance`, and with:
+
+| In the request | What it says                                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `targets`      | Ids, or `{ id, situation }`; not for an area                                                                               |
+| `at`           | Where the area starts, or what a cone, a cube or a line from the caster points to: a point of the grid, or a creature's id |
+| `toward`       | Where a wall or a cube goes from there; away from the caster by default                                                    |
+| `length`       | Of a wall, when it is shorter than it could be                                                                             |
+| `side`         | The side that a wall burns, `'left'` or `'right'`, seen from its origin                                                    |
+| `spared`       | Those that the caster keeps out of it, for a spell that allows it                                                          |
+
+- A wall in the way of a point stops the area on its near side.
+- `magic.move(ctx, id, spell, to)` moves what can be, for the action it takes: `combat.too-far`, or `combat.no-area` when nothing is left.
+- `magic.dismiss(ctx, id, spell)` ends the spell, and what is on the map.
+- `magic.magic` is the `Magic` inside, for its pipeline, or to cast in `combat.outside`, where there is no map.
+
+An area ends with its duration or with the concentration. What it does meanwhile is in the [guide to the map](/fdw-dnd5/guides/space/#areas-that-last).
+
+Without a map, `Magic` casts these spells too. Your game then says who is inside with `targets`, and who comes in later with `magic.affect(ctx, plan, targets)`, where `plan` is what `magic.plan` or the casting gave.
+
 ## A spell of your own
 
 What it does is what is filled in: an `attack` or a `save`, then the `damage`, the `healing`, the `temporary` hit points and the `effect` on who is affected.
@@ -132,6 +166,8 @@ const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 
 - `more` is added for each level of the slot above that of the spell, or each time a cantrip grows. `targets.more` does the same for the number of targets.
 - `duration` is a time, or the start or the end of the next turn of the caster.
+- `prone` makes who it affects fall.
+- `lasting` keeps the `area` on the map: `on`, when the spell acts (`appear`, `enter`, `start`, `end`), how often with `limit`, the `terrain`, the `light` or the `dark` it makes, what a creature has `inside`, and what it takes to move it (`moves`).
 - `save.repeat` lets the target try again at each of its turns.
 - `definition` makes the effect act on the rolls, as any [definition](/fdw-dnd5/guides/combat/#effects). `endsOn: ['targeted']` ends it with the next attack roll against its bearer.
 
@@ -139,6 +175,6 @@ A middleware on `magic.pipeline` acts on every casting, which is in `pending.cas
 
 ## The spells
 
-`SPELLS` has Bless, Cure Wounds, Detect Magic, Eldritch Blast, False Life, Fire Bolt, Fireball, Guiding Bolt, Healing Word, Hold Person, Invisibility, Magic Missile, Sacred Flame and Shield of Faith, with `SPELL_NAMES` in English and French.
+`SPELLS` has Bless, Cure Wounds, Darkness, Daylight, Detect Magic, Eldritch Blast, False Life, Fire Bolt, Fireball, Fog Cloud, Grease, Guiding Bolt, Healing Word, Hold Person, Invisibility, Magic Missile, Moonbeam, Sacred Flame, Shield of Faith, Spirit Guardians and Wall of Fire, with `SPELL_NAMES` in English and French.
 
-Not there yet: Shield and Counterspell, and the other reactions to a casting; Dispel Magic; the areas that last on the map; the choice of the spells when a character is created.
+Not there yet: Shield and Counterspell, and the other reactions to a casting; Dispel Magic; a wall in a ring; the choice of the spells when a character is created.

@@ -57,6 +57,22 @@ const lantern = { at: 'mira', bright, dim, direction: { x: 1, y: 0 } };
 
 `TORCH` est la torche comme arme, à mettre dans les `weapons` de qui en tient une.
 
+## Sur une carte
+
+`@fdw-dnd5/srd/spills` laisse sur la [carte](/fdw-dnd5/fr/guides/space/#les-zones-qui-durent) ce qui couvre le sol, et appelle `crossSpill` tout seul.
+
+```ts
+import { SPILLS, lightOil, spill } from '@fdw-dnd5/srd/spills';
+
+for (const area of SPILLS) space.areas.register(area);
+
+// L'action Utiliser ; le point est le milieu du carré.
+const run = await spill(space, ctx, 'mira', 'oil', { x: 3.5, y: 2.5 });
+if (run.status === 'success') lightOil(space, ctx, run.value);
+```
+
+`caltrops` et `oil` couvrent 5 pieds, à 5 pieds au plus ; `ball-bearings` 10 pieds, à 10 pieds au plus. L'huile ne fait rien avant `lightOil`, puis brûle jusqu'à la fin du tour, deux rounds plus tard. Ce qui l'allume revient à votre jeu. `space.areas.end(ctx, key)` ramasse le reste.
+
 ## Les poisons
 
 `POISONS` a les 14 poisons du SRD et le poison simple. Les règles sont dans `@fdw-dnd5/combat`, pour que votre jeu ajoute les siens.
@@ -141,4 +157,3 @@ La peste des égouts gâche aussi les [repos](/fdw-dnd5/fr/guides/rests/#ce-qui-
 ## Pas encore là
 
 - Attaquer un objet, comme un filet à couper : voir `escapeBond`, ou mettez fin à l'effet vous-même.
-- Les zones qui restent d'elles-mêmes sur la carte.

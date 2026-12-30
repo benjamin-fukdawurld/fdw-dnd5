@@ -57,6 +57,22 @@ const lantern = { at: 'mira', bright, dim, direction: { x: 1, y: 0 } };
 
 `TORCH` is the torch as a weapon, to put in the `weapons` of who holds one.
 
+## On a map
+
+`@fdw-dnd5/srd/spills` leaves on the [map](/fdw-dnd5/guides/space/#areas-that-last) what covers the ground, and calls `crossSpill` by itself.
+
+```ts
+import { SPILLS, lightOil, spill } from '@fdw-dnd5/srd/spills';
+
+for (const area of SPILLS) space.areas.register(area);
+
+// The Utilize action; the point is the middle of the square.
+const run = await spill(space, ctx, 'mira', 'oil', { x: 3.5, y: 2.5 });
+if (run.status === 'success') lightOil(space, ctx, run.value);
+```
+
+`caltrops` and `oil` cover 5 feet, within 5 feet; `ball-bearings` 10 feet, within 10 feet. The oil does nothing before `lightOil`, then burns until the end of the turn, two rounds later. What lights it is up to your game. `space.areas.end(ctx, key)` picks the rest up.
+
 ## The poisons
 
 `POISONS` has the 14 poisons of the SRD and the basic one. The rules are in `@fdw-dnd5/combat`, so that your game may add its own.
@@ -141,4 +157,3 @@ The sewer plague also spoils the [rests](/fdw-dnd5/guides/rests/#what-changes-a-
 ## Not there yet
 
 - Attacks on objects, as a net to cut: see `escapeBond`, or end the effect yourself.
-- Areas that stay on the map by themselves.

@@ -86,6 +86,7 @@ if (route) {
 - Un chemin impossible est refusé en entier : `combat.blocked` par un mur, `combat.occupied` par une créature, `combat.no-movement`…
 - **Les attaques d'opportunité** sont proposées en route aux ennemis qui voient la créature quitter leur allonge. Si l'une d'elles l'arrête, `path` dit jusqu'où elle est allée, et `refusal` pourquoi. Ce qui est fait reste fait.
 - **Les autres créatures** : on traverse l'espace d'un allié, d'une créature neutralisée ou de taille TP, ou qui a deux tailles d'écart, mais on n'y reste pas. Un halfelin traverse aussi celui de toute créature plus grande. Qui finit quand même son tour dans l'espace d'une autre tombe à terre.
+- **Une zone qui dure** agit sur qui y entre. Le déplacement s'arrête si la créature tombe à terre ou se retrouve ailleurs. `findRoute` compte son terrain difficile, mais n'évite pas le danger.
 - **Une grande créature** se glisse dans un couloir fait pour la taille en dessous, comme dans un terrain difficile.
 - **En l'air**, un pas peut aussi monter ou descendre de 5 pieds : `{ x, y, elevation }`. Votre jeu fait tomber une créature quand `staysAloft` est faux.
 
@@ -123,15 +124,59 @@ for (const { id, cover } of creaturesIn(ctx.value, cone)) {
 }
 ```
 
-| Forme       | Mesures, en pieds  | Depuis                                  |
-| ----------- | ------------------ | --------------------------------------- |
-| `sphere`    | `radius`           | `origin`, `elevation`                   |
-| `cylinder`  | `radius`, `height` | `origin`, `elevation`                   |
-| `cube`      | `size`             | Le milieu d'un côté, et une `direction` |
-| `cone`      | `length`           | `origin` et `direction`                 |
-| `line`      | `length`, `width`  | `origin` et `direction`                 |
-| `emanation` | `distance`         | `from` : une créature, qui n'y est pas  |
+| Forme       | Mesures, en pieds                          | Depuis                                  |
+| ----------- | ------------------------------------------ | --------------------------------------- |
+| `sphere`    | `radius`                                   | `origin`, `elevation`                   |
+| `cylinder`  | `radius`, `height`                         | `origin`, `elevation`                   |
+| `cube`      | `size`                                     | Le milieu d'un côté, et une `direction` |
+| `cone`      | `length`                                   | `origin` et `direction`                 |
+| `line`      | `length`, `width`, et `height` pour un mur | `origin` et `direction`                 |
+| `square`    | `size`                                     | Le milieu, `origin` : à plat sur le sol |
+| `emanation` | `distance`                                 | `from` : une créature, qui n'y est pas  |
 
 Une `origin` est un point de la grille : `{ x: 3, y: 3 }` est un coin, `{ x: 3.5, y: 3.5 }` le centre d'une case. `centerOf(state, id)` donne celui d'une créature.
 
 Une case est dans la zone quand son centre y est. Ce qui est derrière un abri total n'y est pas. `squaresIn` donne les cases, pour les afficher.
+
+## Les zones qui durent
+
+Une brume, un mur de feu, des chausse-trapes : `space.areas` les garde sur la carte. Les [sorts](/fdw-dnd5/fr/guides/magic/#sur-une-carte) et le [matériel](/fdw-dnd5/fr/guides/gear/#sur-une-carte) y ajoutent les leurs. Pour en créer une :
+
+```ts
+space.areas.register({
+  id: 'swamp-gas',
+  on: ['enter', 'end'],
+  limit: 'turn',
+  affect: async (ctx, area, id, combat) => {
+    await combat.damage(ctx, {
+      target: id,
+      parts: [{ dice: '1d6', type: 'poison' }],
+    });
+  },
+});
+
+const key = space.areas.add(ctx, {
+  id: 'swamp-gas',
+  zone: { shape: 'sphere', origin: { x: 6, y: 4 }, radius: 10 },
+  until: { seconds: 60 },
+  terrain: { obscured: 'lightly' },
+});
+```
+
+**Quand elle agit.** `enter` : une créature y entre, même poussée, ou la zone entre dans son espace. `start` et `end` : le début et la fin du tour de qui est dedans. `limit` les compte : une fois par tour en tout (`turn`), ou seulement la première entrée du tour (`entry`) ; à chaque fois par défaut. Ce qui arrive à qui est déjà là quand elle apparaît revient à ce qui la fait apparaître.
+
+| Champ     | Effet                                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `terrain` | `difficult`, `opaque` ou `obscured`, pour toutes ses cases                                                                 |
+| `dark`    | Une obscurité magique : ni lumière ni vision dans le noir ne la traverse, seules la vision véritable et la vision aveugle  |
+| `light`   | `'dim'` ou `'bright'` ; avec `glow`, une lumière faible sur autant de pieds autour d'une sphère                            |
+| `level`   | Celui de son sort. `dispels` est le plus haut niveau auquel elle met fin là où lumière et obscurité se touchent            |
+| `effect`  | Les `conditions` et les `modifiers` de qui est dedans, tant qu'il y reste                                                  |
+| `beside`  | Une autre zone, où seule la fin d'un tour compte                                                                           |
+| `spared`  | Ceux à qui elle ne fait rien                                                                                               |
+| `until`   | Quand elle finit ; `heldBy` la lie plutôt à la [concentration](/fdw-dnd5/fr/guides/magic/#la-concentration) d'une créature |
+
+- Une `emanation` suit sa créature. `space.areas.move(ctx, key, zone)` déplace les autres en ligne droite, à travers qui est sur le passage. `space.areas.end(ctx, key)` met fin à l'une d'elles, comme le vent à une brume.
+- Les méthodes de `space` font agir les zones toutes seules. Après un `put` de votre jeu, appelez `space.areas.settle(ctx)` ; sinon, elles agissent à la fin du tour.
+- Ses cases sont dans `state.space.areas[key].squares`, sous la forme `'6,4'`, pour les afficher.
+- Voir au travers ou non se compte à plat, du sol au plafond, comme pour les murs. Être dedans tient compte des hauteurs.

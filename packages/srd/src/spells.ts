@@ -38,6 +38,27 @@ const ENTRIES = {
     components: { verbal: true, somatic: true },
     healing: { dice: '2d8', more: '2d8', ability: true },
   },
+  darkness: {
+    level: 2,
+    school: 'evocation',
+    classes: ['sorcerer', 'warlock', 'wizard'],
+    range: 60,
+    components: { verbal: true, material: {} },
+    concentration: true,
+    duration: TEN_MINUTES,
+    area: { shape: 'sphere', size: 15 },
+    lasting: { on: [], dark: true, dispels: 2 },
+  },
+  daylight: {
+    level: 3,
+    school: 'evocation',
+    classes: ['cleric', 'druid', 'paladin', 'ranger', 'sorcerer'],
+    range: 60,
+    components: { verbal: true, somatic: true },
+    duration: HOUR,
+    area: { shape: 'sphere', size: 60 },
+    lasting: { on: [], light: 'bright', glow: 60, dispels: 3 },
+  },
   'detect-magic': {
     level: 1,
     school: 'divination',
@@ -94,6 +115,32 @@ const ENTRIES = {
     area: { shape: 'sphere', size: 20 },
     save: { ability: 'dexterity', half: true },
     damage: [{ dice: '8d6', more: '1d6', type: 'fire' }],
+  },
+  'fog-cloud': {
+    level: 1,
+    school: 'conjuration',
+    classes: ['druid', 'ranger', 'sorcerer', 'wizard'],
+    range: 120,
+    components: { verbal: true, somatic: true },
+    concentration: true,
+    duration: HOUR,
+    area: { shape: 'sphere', size: 20, more: 20 },
+    lasting: { on: [], terrain: { obscured: 'heavily' } },
+  },
+  grease: {
+    level: 1,
+    school: 'conjuration',
+    classes: ['sorcerer', 'wizard'],
+    range: 60,
+    components: { verbal: true, somatic: true, material: {} },
+    duration: MINUTE,
+    area: { shape: 'square', size: 10 },
+    save: { ability: 'dexterity' },
+    prone: true,
+    lasting: {
+      on: ['appear', 'enter', 'end'],
+      terrain: { difficult: true },
+    },
   },
   'guiding-bolt': {
     level: 1,
@@ -160,6 +207,24 @@ const ENTRIES = {
     targets: { count: 3, more: 1, repeat: true, seen: true },
     damage: [{ dice: '1d4+1', type: 'force' }],
   },
+  moonbeam: {
+    level: 2,
+    school: 'evocation',
+    classes: ['druid'],
+    range: 120,
+    components: { verbal: true, somatic: true, material: {} },
+    concentration: true,
+    duration: MINUTE,
+    area: { shape: 'cylinder', size: 5, height: 40 },
+    save: { ability: 'constitution', half: true },
+    damage: [{ dice: '2d10', more: '1d10', type: 'radiant' }],
+    lasting: {
+      on: ['appear', 'enter', 'end'],
+      limit: 'turn',
+      light: 'dim',
+      moves: { cost: 'action', feet: 60 },
+    },
+  },
   'sacred-flame': {
     level: 0,
     school: 'evocation',
@@ -181,14 +246,53 @@ const ENTRIES = {
     duration: TEN_MINUTES,
     effect: { modifiers: { armorClass: 2 } },
   },
+  'spirit-guardians': {
+    level: 3,
+    school: 'conjuration',
+    classes: ['cleric'],
+    range: 'self',
+    components: { verbal: true, somatic: true, material: {} },
+    concentration: true,
+    duration: TEN_MINUTES,
+    area: { shape: 'emanation', size: 15 },
+    save: { ability: 'wisdom', half: true },
+    damage: [{ dice: '3d8', more: '1d8', type: 'radiant' }],
+    lasting: {
+      on: ['enter', 'end'],
+      limit: 'turn',
+      inside: { modifiers: { halvesSpeed: true } },
+      spares: true,
+    },
+  },
+  'wall-of-fire': {
+    level: 4,
+    school: 'evocation',
+    classes: ['druid', 'sorcerer', 'wizard'],
+    range: 120,
+    components: { verbal: true, somatic: true, material: {} },
+    concentration: true,
+    duration: MINUTE,
+    area: { shape: 'line', size: 60, height: 20 },
+    save: { ability: 'dexterity', half: true },
+    damage: [{ dice: '5d8', more: '1d8', type: 'fire' }],
+    lasting: {
+      on: ['appear', 'enter', 'end'],
+      limit: 'entry',
+      unavoidable: true,
+      terrain: { opaque: true },
+      beside: 10,
+    },
+  },
 } satisfies Record<string, Omit<Spell, 'id'>>;
 
 export type SpellId = keyof typeof ENTRIES;
 
 /**
  * Some spells of the SRD, one at least for each thing that a spell may do, for
- * the `Magic` of `@fdw-dnd5/magic`. What detect magic senses is up to the game,
- * and so is what a fireball sets on fire.
+ * the `Magic` of `@fdw-dnd5/magic`, or its `MapMagic` for those that last on a
+ * map. What detect magic senses is up to the game, and so is what a fireball
+ * sets on fire, the wind that blows a fog away, and the spirit guardians of an
+ * evil cleric, which are necrotic.
  */
 export const SPELLS = Object.fromEntries(
   Object.entries<Omit<Spell, 'id'>>(ENTRIES).map(([id, spell]) => [
@@ -200,16 +304,23 @@ export const SPELLS = Object.fromEntries(
 export const SPELL_NAMES: Readonly<Record<SpellId, Name>> = {
   bless: { en: 'Bless', fr: 'Bénédiction' },
   'cure-wounds': { en: 'Cure Wounds', fr: 'Soin des blessures' },
+  darkness: { en: 'Darkness', fr: 'Ténèbres' },
+  daylight: { en: 'Daylight', fr: 'Lumière du jour' },
   'detect-magic': { en: 'Detect Magic', fr: 'Détection de la magie' },
   'eldritch-blast': { en: 'Eldritch Blast', fr: 'Décharge occulte' },
   'false-life': { en: 'False Life', fr: 'Simulacre de vie' },
   'fire-bolt': { en: 'Fire Bolt', fr: 'Trait de feu' },
   fireball: { en: 'Fireball', fr: 'Boule de feu' },
+  'fog-cloud': { en: 'Fog Cloud', fr: 'Nappe de brouillard' },
+  grease: { en: 'Grease', fr: 'Graisse' },
   'guiding-bolt': { en: 'Guiding Bolt', fr: 'Éclair traçant' },
   'healing-word': { en: 'Healing Word', fr: 'Mot de guérison' },
   'hold-person': { en: 'Hold Person', fr: 'Immobilisation de personne' },
   invisibility: { en: 'Invisibility', fr: 'Invisibilité' },
   'magic-missile': { en: 'Magic Missile', fr: 'Projectile magique' },
+  moonbeam: { en: 'Moonbeam', fr: 'Rayon de lune' },
   'sacred-flame': { en: 'Sacred Flame', fr: 'Flamme sacrée' },
   'shield-of-faith': { en: 'Shield of Faith', fr: 'Bouclier de la foi' },
+  'spirit-guardians': { en: 'Spirit Guardians', fr: 'Esprits gardiens' },
+  'wall-of-fire': { en: 'Wall of Fire', fr: 'Mur de feu' },
 };

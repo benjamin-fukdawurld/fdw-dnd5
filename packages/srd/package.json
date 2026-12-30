@@ -91,6 +91,12 @@
       "import": "./dist/spells.js",
       "default": "./dist/spells.js"
     },
+    "./spills": {
+      "@fdw-dnd5/source": "./src/spills.ts",
+      "types": "./dist/spills.d.ts",
+      "import": "./dist/spills.js",
+      "default": "./dist/spills.js"
+    },
     "./tools": {
       "@fdw-dnd5/source": "./src/tools.ts",
       "types": "./dist/tools.d.ts",
@@ -121,6 +127,7 @@
     "@fdw-dnd5/effects": "0.0.1",
     "@fdw-dnd5/equipment": "0.0.1",
     "@fdw-dnd5/magic": "0.0.1",
+    "@fdw-dnd5/space": "0.0.1",
     "@fdw-kit/pipeline": "0.0.1",
     "@fdw-tgk/dice": "0.0.1",
     "tslib": "^2.3.0"

@@ -1,6 +1,6 @@
 # `@fdw-dnd5/magic`
 
-Statut : étape 1 du lot 9 implémentée le 30 décembre 2026 (l'incantation, les emplacements et la concentration). Restent la magie sur la carte (étape 2), puis les réactions, la dissipation et le choix des sorts (étape 3) : voir la [roadmap](../roadmap.md).
+Statut : étapes 1 et 2 du lot 9 implémentées le 30 décembre 2026 (l'incantation, les emplacements et la concentration, puis la magie sur la carte). Restent les réactions, la dissipation et le choix des sorts (étape 3) : voir la [roadmap](../roadmap.md).
 
 Le package lance des sorts dans un [combat](combat.md), ou en dehors avec `Combat.outside`. Les règles viennent du PDF officiel du SRD 5.2.1.
 
@@ -18,6 +18,16 @@ class Magic<C extends CombatState> {
   constructor(combat: Combat<C>, spells: Spells);
   pipeline; // sur l'état, avec `pending.casting`
   cast(ctx, id, spell, request?): Promise<Result<Casting>>;
+  dismiss(ctx, id, spell);
+  plan(ctx, id, spell, request?): CastingPlan; // sans rien lancer
+  affect(ctx, plan, targets, { unavoidable }?): Promise<Result<SpellOutcome[]>>;
+}
+
+class MapMagic<C extends SpaceState> {
+  constructor(space: Space<C>, spells: Spells);
+  magic: Magic<C>;
+  cast(ctx, id, spell, request?: MapCastRequest): Promise<Result<MapCasting>>;
+  move(ctx, id, spell, to);
   dismiss(ctx, id, spell);
 }
 
@@ -47,3 +57,10 @@ Dans `combat` : `magic` (l'action Magie), `concentrate`, `concentrationOf`, `end
 - **Le jeu dit `materials: true`** quand le lanceur a les matériaux eux-mêmes. Aucun focaliseur ne remplace un matériau qui a un prix ou qui est consommé. L'inventaire n'est pas touché.
 - **Un sort qui rompt sa propre concentration s'arrête là.** Un lanceur paralysé par sa propre Immobilisation ne touche pas les cibles suivantes. Les combats tirés au hasard l'ont révélé.
 - **Une incantation longue, hors combat, ne fait passer le temps que pour le lanceur.** En combat, elle est refusée (`combat.too-long`) jusqu'à l'étape 3.
+- **`MapMagic` enveloppe `Magic`**, comme `Space` enveloppe `Combat` : la carte reste facultative, et la demande n'a plus de `distance` ni d'abri à donner. Le package dépend donc de `space`, qui ne connaît pas la magie.
+- **Ce qu'une zone refait est le sort lui-même.** `affect` rejoue la sauvegarde et les dégâts sur une cible, au niveau et avec la difficulté de l'incantation, gardés dans les `data` de la zone.
+- **`plan` sépare le niveau des cibles** : la taille d'une zone dépend de l'emplacement, et ses cibles dépendent de sa taille.
+- **La zone est posée après ses premiers effets.** Un lanceur pris dans son propre sort peut perdre sa concentration aussitôt : il ne laisse alors rien.
+- **Un sort qui dure sur la carte n'est pas tenu par ses cibles** : la concentration continue même si personne n'est dedans.
+- **`prone` est à part de `effect`** : une créature qui se relève n'a plus rien du sort sur elle.
+- **Un mur entre le lanceur et le point** fait naître la zone de son côté, au coin, au bord ou au centre de case le plus loin en vue.

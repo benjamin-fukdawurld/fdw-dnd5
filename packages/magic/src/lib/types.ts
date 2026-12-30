@@ -7,6 +7,7 @@ import type {
   SpellTarget,
 } from '@fdw-dnd5/combat';
 import type { Duration, EffectInput } from '@fdw-dnd5/effects';
+import type { AreaDefinition, AreaInput, AreaMoment } from '@fdw-dnd5/space';
 
 export type School =
   | 'abjuration'
@@ -72,9 +73,22 @@ export interface Spell {
   };
   /** Whom it touches is what is inside; its size is in feet. */
   area?: {
-    shape: 'cone' | 'cube' | 'cylinder' | 'emanation' | 'line' | 'sphere';
+    /** A `square` is flat on the ground; a `line` from afar is a wall. */
+    shape:
+      'cone' | 'cube' | 'cylinder' | 'emanation' | 'line' | 'sphere' | 'square';
     size: number;
+    /** Added to the size for each level above that of the spell. */
+    more?: number;
+    /** Of a line; 5 feet by default. */
+    width?: number;
+    /** Of a cylinder or a wall. */
+    height?: number;
   };
+  /**
+   * The area stays for the duration, on the map of `MapMagic`; without one, it
+   * is up to the game.
+   */
+  lasting?: Lasting;
   attack?: 'melee' | 'ranged';
   save?: {
     ability: Ability;
@@ -88,6 +102,8 @@ export interface Spell {
   /** With `ability`, that of the caster is added. */
   healing?: SpellDice & { ability?: boolean };
   temporary?: SpellDice;
+  /** Who it affects falls prone. */
+  prone?: boolean;
   /** What lasts on who is affected, under the id of the spell. */
   effect?: Pick<
     EffectInput,
@@ -95,6 +111,29 @@ export interface Spell {
   >;
   /** What the effect does, moment by moment. */
   definition?: Omit<EffectDefinition, 'id'>;
+}
+
+/** An area that stays, and what it does meanwhile. */
+export interface Lasting extends Pick<
+  AreaInput,
+  'terrain' | 'dark' | 'light' | 'glow' | 'dispels'
+> {
+  /**
+   * When the spell does what it does to who is inside: as it `appear`s, by
+   * default, then at the moments of an area.
+   */
+  on?: readonly ('appear' | AreaMoment)[];
+  limit?: AreaDefinition['limit'];
+  /** Once it has appeared, it allows no saving throw. */
+  unavoidable?: boolean;
+  /** What a creature has as long as it is inside, in place of `effect`. */
+  inside?: AreaInput['effect'];
+  /** How far one side of a wall reaches who ends its turn there, in feet. */
+  beside?: number;
+  /** The caster chooses who is not affected. */
+  spares?: boolean;
+  /** What moving it takes, and how far it goes, in feet. */
+  moves?: { cost: Cost; feet: number };
 }
 
 /** By id. */
@@ -120,5 +159,8 @@ export interface CastRequest {
   /** The caster has the materials of the spell, not only a focus. */
   materials?: boolean;
 }
+
+/** What is known of a casting before its targets. */
+export type CastingPlan = Omit<Casting, 'targets' | 'outcomes'>;
 
 export type { Casting };

@@ -23,6 +23,7 @@
     "@fdw-dnd5/combat": "0.0.1",
     "@fdw-dnd5/core": "0.0.1",
     "@fdw-dnd5/effects": "0.0.1",
+    "@fdw-dnd5/space": "0.0.1",
     "@fdw-kit/pipeline": "0.0.1",
     "@fdw-tgk/dice": "0.0.1",
     "tslib": "^2.3.0"

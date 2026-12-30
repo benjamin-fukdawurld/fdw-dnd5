@@ -596,5 +596,7 @@ export type CombatRefusal =
   /** It takes a minute or more: not in a fight. */
   | { code: 'combat.too-long'; detail: { spell: string } }
   | { code: 'combat.too-many-targets'; detail: { count: number; max: number } }
+  /** On a map: nothing of this spell is left there. */
+  | { code: 'combat.no-area'; detail: { spell: string } }
   /** For the effects of the game. */
   | { code: 'combat.prevented'; detail: { by: string } };

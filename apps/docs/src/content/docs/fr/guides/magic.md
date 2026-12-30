@@ -110,6 +110,40 @@ Ce que le sort a fait finit avec elle. Pour autre chose qu'un sort, `concentrate
 
 Dans [`combat.outside`](/fdw-dnd5/fr/guides/gear/#hors-dun-combat), une incantation longue fait passer son temps pour le lanceur seulement. Un sort autre qu'un sort mineur interrompt un repos : dites-le à [`longRest`](/fdw-dnd5/fr/guides/rests/#un-repos-interrompu).
 
+## Sur une carte
+
+Avec une [carte](/fdw-dnd5/fr/guides/space/), `MapMagic` prend la place de `Magic`. Il calcule les distances, les abris, qui voit qui et qui est dans une zone, et laisse sur la carte les zones qui durent.
+
+```ts
+import { MapMagic } from '@fdw-dnd5/magic';
+
+const magic = new MapMagic(space, SPELLS);
+
+await magic.cast(ctx, 'mira', 'fire-bolt', { targets: ['orc'] });
+const run = await magic.cast(ctx, 'mira', 'fog-cloud', { at: { x: 6, y: 4 } });
+if (run.status === 'success') run.value.area; // 'fog-cloud:mira', dans `space.areas`
+```
+
+La demande est celle de `Magic`, sans `distance`, et avec :
+
+| Dans la demande | Ce qu'il dit                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets`       | Des identifiants, ou `{ id, situation }` ; pas pour une zone                                                                                  |
+| `at`            | Où la zone commence, ou ce que vise un cône, un cube ou une ligne partant du lanceur : un point de la grille, ou l'identifiant d'une créature |
+| `toward`        | Vers où va un mur ou un cube depuis là ; à l'opposé du lanceur par défaut                                                                     |
+| `length`        | Celle d'un mur, s'il est plus court qu'il ne pourrait                                                                                         |
+| `side`          | Le côté que brûle un mur, `'left'` ou `'right'`, vu depuis son origine                                                                        |
+| `spared`        | Ceux que le lanceur épargne, pour un sort qui le permet                                                                                       |
+
+- Un mur entre le lanceur et le point arrête la zone de son côté.
+- `magic.move(ctx, id, spell, to)` déplace ce qui peut l'être, pour l'action que cela prend : `combat.too-far`, ou `combat.no-area` quand il ne reste rien.
+- `magic.dismiss(ctx, id, spell)` met fin au sort, et à ce qui est sur la carte.
+- `magic.magic` est le `Magic` à l'intérieur, pour son pipeline, ou pour lancer un sort dans `combat.outside`, où il n'y a pas de carte.
+
+Une zone finit avec sa durée ou avec la concentration. Ce qu'elle fait en attendant est dans le [guide de la carte](/fdw-dnd5/fr/guides/space/#les-zones-qui-durent).
+
+Sans carte, `Magic` lance aussi ces sorts. Votre jeu dit alors qui est dedans avec `targets`, puis qui y entre avec `magic.affect(ctx, plan, targets)`, où `plan` est ce qu'a donné `magic.plan` ou l'incantation.
+
 ## Votre propre sort
 
 Il fait ce qui est rempli : une attaque (`attack`) ou une sauvegarde (`save`), puis les dégâts (`damage`), les soins (`healing`), les points de vie temporaires (`temporary`) et l'effet (`effect`) sur qui est affecté.
@@ -132,6 +166,8 @@ const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 
 - `more` s'ajoute pour chaque niveau de l'emplacement au-dessus de celui du sort, ou à chaque palier d'un sort mineur. `targets.more` fait de même pour le nombre de cibles.
 - `duration` est un temps, ou le début ou la fin du prochain tour du lanceur.
+- `prone` fait tomber qui est affecté.
+- `lasting` garde la zone (`area`) sur la carte : `on`, quand le sort agit (`appear`, `enter`, `start`, `end`), combien de fois avec `limit`, le terrain (`terrain`), la lumière (`light`) ou l'obscurité (`dark`) qu'elle fait, ce qu'une créature a dedans (`inside`), et ce qu'il faut pour la déplacer (`moves`).
 - `save.repeat` laisse la cible réessayer à chacun de ses tours.
 - `definition` fait agir l'effet sur les jets, comme toute [définition](/fdw-dnd5/fr/guides/combat/#les-effets). `endsOn: ['targeted']` y met fin à la prochaine attaque contre son porteur.
 
@@ -139,6 +175,6 @@ Un middleware posé sur `magic.pipeline` agit sur chaque incantation, qui est da
 
 ## Les sorts
 
-`SPELLS` a Bénédiction, Soin des blessures, Détection de la magie, Décharge occulte, Simulacre de vie, Trait de feu, Boule de feu, Éclair traçant, Mot de guérison, Immobilisation de personne, Invisibilité, Projectile magique, Flamme sacrée et Bouclier de la foi, avec `SPELL_NAMES` en anglais et en français.
+`SPELLS` a Bénédiction, Soin des blessures, Ténèbres, Lumière du jour, Détection de la magie, Décharge occulte, Simulacre de vie, Trait de feu, Boule de feu, Nappe de brouillard, Graisse, Éclair traçant, Mot de guérison, Immobilisation de personne, Invisibilité, Projectile magique, Rayon de lune, Flamme sacrée, Bouclier de la foi, Esprits gardiens et Mur de feu, avec `SPELL_NAMES` en anglais et en français.
 
-Pas encore là : Bouclier et Contresort, et les autres réactions à une incantation ; Dissipation de la magie ; les zones qui durent sur la carte ; le choix des sorts à la création d'un personnage.
+Pas encore là : Bouclier et Contresort, et les autres réactions à une incantation ; Dissipation de la magie ; un mur en anneau ; le choix des sorts à la création d'un personnage.

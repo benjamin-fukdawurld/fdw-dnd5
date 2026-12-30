@@ -1178,3 +1178,33 @@ describe('a catalog', () => {
     expect(resourceLeft(resources, HEROIC_INSPIRATION)).toBe(0);
   });
 });
+
+it('leaves an area that lasts to the game, without a map', async () => {
+  const area = { shape: 'sphere', size: 20 } as const;
+  const save = { ability: 'dexterity' } as const;
+  const both = { ...base, level: 1, area, save, damage: fire('1d6') };
+  const magic = setUp(
+    [4, 5, 3, 6],
+    catalog({
+      storm: { ...both, lasting: {} },
+      ring: { ...both, lasting: { on: ['enter'] } },
+    }),
+  );
+  const prepared = ['storm', 'ring'];
+  const state = await begin(mage({ prepared }), fighter('bo'));
+  const bo = { targets: ['bo'] };
+  // Nobody there, so no dice either.
+  expect((await cast(magic, state, 'storm')).casting.outcomes).toEqual([]);
+  const storm = await cast(magic, state, 'storm', bo);
+  expect(storm.casting.outcomes[0].damage?.result?.total).toBe(4);
+  // It waits for someone to come in.
+  const { casting } = await cast(magic, state, 'ring', bo);
+  expect(casting.outcomes).toMatchObject([{ id: 'bo', affected: false }]);
+  await play(state, async (ctx) => {
+    const plan = magic.plan(ctx, 'ana', 'ring');
+    const run = await magic.affect(ctx, plan, [{ id: 'bo', distance: 5 }]);
+    expect(run).toMatchObject({
+      value: [{ affected: true, damage: { result: { total: 3 } } }],
+    });
+  });
+});

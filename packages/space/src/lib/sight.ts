@@ -7,7 +7,7 @@ import {
   type Cover,
   type Side,
 } from '@fdw-dnd5/combat';
-import { modifiersOf } from '@fdw-dnd5/effects';
+import { isIncapacitated, modifiersOf } from '@fdw-dnd5/effects';
 import {
   areaCells,
   cellKey,
@@ -26,15 +26,17 @@ import {
 import {
   SQUARE,
   areaOf,
+  areasAt,
   distanceBetween,
   heightsOf,
   isAlly,
   isTogether,
+  keysIn,
   othersOn,
   tokenOf,
   type OnMap,
 } from './battlefield.js';
-import type { Battlefield, Illumination, Place } from './types.js';
+import type { Battlefield, Illumination, Place, Terrain } from './types.js';
 
 const LEVELS: readonly Illumination[] = ['dark', 'dim', 'bright'];
 const COVERS = [null, 'half', 'three-quarters', 'total'] as const;
@@ -44,13 +46,20 @@ export function wallsOf({ grid }: Pick<Battlefield, 'grid'>): Blocks {
   return (cell) => !isInside(grid, cell) || tileAt(grid, cell)?.solid === true;
 }
 
-/** What stops the sight, the fog included. */
-function screensOf(space: Pick<Battlefield, 'grid'>): Blocks {
+/** What stops the sight, the fog included, and the darkness made by magic. */
+function screensOf(
+  space: Pick<Battlefield, 'grid' | 'areas'>,
+  { throughDarkness = false }: { throughDarkness?: boolean } = {},
+): Blocks {
   const walls = wallsOf(space);
-  return (cell) => {
-    const tile = tileAt(space.grid, cell);
-    return walls(cell) || tile?.opaque === true || tile?.obscured === 'heavily';
-  };
+  const hides = (terrain: Terrain | undefined) =>
+    terrain?.opaque === true || terrain?.obscured === 'heavily';
+  return (cell) =>
+    walls(cell) ||
+    hides(tileAt(space.grid, cell)) ||
+    areasAt(space, cell).some(
+      ({ terrain, dark }) => hides(terrain) || (dark && !throughDarkness),
+    );
 }
 
 /**
@@ -136,11 +145,24 @@ function bodiesBetween(
   );
 }
 
-/** The light of a square: the ambient one, or that of a better source. */
+/**
+ * The light of a square: the ambient one, or that of a better source. Nothing
+ * lights a darkness made by magic.
+ */
 export function lightAt(state: OnMap, cell: Cell): Illumination {
   const { space } = state;
+  const covering = areasAt(space, cell);
+  if (covering.some(({ dark }) => dark)) return 'dark';
+  const key = cellKey(cell);
+  const glows = Object.values(space.areas).some(({ glowing }) =>
+    keysIn(glowing).has(key),
+  );
   const screens = screensOf(space);
-  let best = LEVELS.indexOf(space.ambient);
+  let best = Math.max(
+    LEVELS.indexOf(space.ambient),
+    glows ? 1 : 0,
+    ...covering.map(({ light }) => (light ? LEVELS.indexOf(light) : 0)),
+  );
   for (const light of Object.values(space.lights)) {
     const { at, bright, dim, direction } = light;
     const carried = typeof at === 'string';
@@ -211,15 +233,19 @@ export function viewOfArea(
     return 'clear';
   }
 
-  const screens = screensOf(space);
+  const isTrue = truesight >= distance;
+  const screens = screensOf(space, { throughDarkness: isTrue });
   let best: 'dim' | null = null;
   for (const cell of areaCells(to)) {
     if (!hasLineOfSight(from, { ...cell, size: 1 }, screens)) continue;
     let level = LEVELS.indexOf(lightAt(state, cell));
-    if (truesight >= distance) level = 2;
+    if (isTrue) level = 2;
     else if (darkvision >= distance) level = Math.min(2, level + 1);
     if (level === 0) continue;
-    if (level === 2 && !tileAt(space.grid, cell)?.obscured) return 'clear';
+    const isObscured =
+      tileAt(space.grid, cell)?.obscured !== undefined ||
+      areasAt(space, cell).some(({ terrain }) => terrain.obscured);
+    if (level === 2 && !isObscured) return 'clear';
     best = 'dim';
   }
   return best;
@@ -266,6 +292,26 @@ export function lineOfAttack(
     ...(cover && { cover }),
     unseen,
   };
+}
+
+/**
+ * The enemies next to a creature, but its target, that see it and can act: they
+ * hinder its shots, and the attack rolls of its spells from afar.
+ */
+export function harassersOf(
+  state: OnMap,
+  id: string,
+  target?: string,
+): string[] {
+  return othersOn(state, id).filter(
+    (other) =>
+      other !== target &&
+      !isAlly(state, id, other) &&
+      !isTogether(state, id, other) &&
+      distanceBetween(state, id, other) <= SQUARE &&
+      !isIncapacitated(findCombatant(state, other)) &&
+      sees(state, other, id),
+  );
 }
 
 /** What the map does to a check made to see a creature. */

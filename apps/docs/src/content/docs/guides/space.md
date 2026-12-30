@@ -86,6 +86,7 @@ if (route) {
 - A path that is not possible is refused as a whole: `combat.blocked` by a wall, `combat.occupied` by a creature, `combat.no-movement`…
 - **Opportunity attacks** are offered on the way to the enemies that see the creature leave their reach. If one stops it, `path` says how far it went, and `refusal` why. What was done stays done.
 - **Other creatures**: one goes through the space of an ally, of an incapacitated or tiny creature, or of one two sizes larger or smaller, but does not stay there. A halfling also goes through that of any larger creature. Who still ends its turn in the space of another falls prone.
+- **An area that lasts** acts on who comes in. The move stops if the creature falls prone or is moved elsewhere. `findRoute` counts its difficult terrain, but does not avoid the danger.
 - **A large creature** squeezes into a corridor made for one size smaller, as in a difficult terrain.
 - **In the air**, a step may also go 5 feet up or down: `{ x, y, elevation }`. Your game makes a creature fall when `staysAloft` is false.
 
@@ -123,15 +124,59 @@ for (const { id, cover } of creaturesIn(ctx.value, cone)) {
 }
 ```
 
-| Shape       | Sizes, in feet     | From                                    |
-| ----------- | ------------------ | --------------------------------------- |
-| `sphere`    | `radius`           | `origin`, `elevation`                   |
-| `cylinder`  | `radius`, `height` | `origin`, `elevation`                   |
-| `cube`      | `size`             | The middle of a side, and a `direction` |
-| `cone`      | `length`           | `origin` and `direction`                |
-| `line`      | `length`, `width`  | `origin` and `direction`                |
-| `emanation` | `distance`         | `from`: a creature, which is not in it  |
+| Shape       | Sizes, in feet                             | From                                     |
+| ----------- | ------------------------------------------ | ---------------------------------------- |
+| `sphere`    | `radius`                                   | `origin`, `elevation`                    |
+| `cylinder`  | `radius`, `height`                         | `origin`, `elevation`                    |
+| `cube`      | `size`                                     | The middle of a side, and a `direction`  |
+| `cone`      | `length`                                   | `origin` and `direction`                 |
+| `line`      | `length`, `width`, and `height` for a wall | `origin` and `direction`                 |
+| `square`    | `size`                                     | The middle, `origin`: flat on the ground |
+| `emanation` | `distance`                                 | `from`: a creature, which is not in it   |
 
 An `origin` is a point of the grid: `{ x: 3, y: 3 }` is a corner, `{ x: 3.5, y: 3.5 }` the center of a square. `centerOf(state, id)` gives that of a creature.
 
 A square is in the area when its center is. What is behind a total cover is not. `squaresIn` gives the squares, to show them.
+
+## Areas that last
+
+A fog, a wall of fire, caltrops: `space.areas` keeps them on the map. The [spells](/fdw-dnd5/guides/magic/#on-a-map) and the [gear](/fdw-dnd5/guides/gear/#on-a-map) add theirs. For one of your own:
+
+```ts
+space.areas.register({
+  id: 'swamp-gas',
+  on: ['enter', 'end'],
+  limit: 'turn',
+  affect: async (ctx, area, id, combat) => {
+    await combat.damage(ctx, {
+      target: id,
+      parts: [{ dice: '1d6', type: 'poison' }],
+    });
+  },
+});
+
+const key = space.areas.add(ctx, {
+  id: 'swamp-gas',
+  zone: { shape: 'sphere', origin: { x: 6, y: 4 }, radius: 10 },
+  until: { seconds: 60 },
+  terrain: { obscured: 'lightly' },
+});
+```
+
+**When it acts.** `enter`: a creature comes in, even pushed, or the area moves into its space. `start` and `end`: those of the turn of who is inside. `limit` counts them: once per `turn` for all of them, or only the first `entry` of a turn; each time by default. Whoever is there when it appears is up to what makes it appear.
+
+| Field     | Effect                                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `terrain` | `difficult`, `opaque` or `obscured`, for all of its squares                                                        |
+| `dark`    | A magical darkness: no light and no darkvision goes through, only truesight, or blindsight                         |
+| `light`   | `'dim'` or `'bright'`; with `glow`, a dim light so many feet around a sphere                                       |
+| `level`   | That of its spell. `dispels` is the highest level it ends where light and darkness overlap                         |
+| `effect`  | The `conditions` and `modifiers` of who is inside, as long as it stays                                             |
+| `beside`  | Another zone where only the end of a turn counts                                                                   |
+| `spared`  | Those it does nothing to                                                                                           |
+| `until`   | When it ends; `heldBy` ties it to the [concentration](/fdw-dnd5/guides/magic/#concentration) of a creature instead |
+
+- An `emanation` moves with its creature. `space.areas.move(ctx, key, zone)` moves the others in a straight line, through who is on the way. `space.areas.end(ctx, key)` ends one, as a wind does with a fog.
+- The methods of `space` make the areas act by themselves. After a `put` of your game, call `space.areas.settle(ctx)`; if not, they act at the end of the turn.
+- Its squares are in `state.space.areas[key].squares`, as `'6,4'`, to show them.
+- To see through it or not is counted flat, from the floor to the ceiling, as the walls. Who is inside counts the heights.
