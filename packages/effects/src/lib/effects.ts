@@ -1,3 +1,4 @@
+import { SIZES } from '@fdw-dnd5/character';
 import { CONDITIONS } from './conditions.js';
 import { isTurnPoint, toTime, toTurns } from './duration.js';
 import type {
@@ -5,10 +6,13 @@ import type {
   EffectInput,
   EndingEvent,
   Modifiers,
+  NumericModifier,
   TurnPoint,
 } from './types.js';
 
 type Effects = readonly ActiveEffect[];
+
+const NUMERIC: readonly NumericModifier[] = ['armorClass', 'armored', 'speed'];
 
 /** What an event includes: a long rest gives what a short one does. */
 export function eventsWithin(event: EndingEvent): EndingEvent[] {
@@ -40,8 +44,18 @@ export function createEffect({
   for (const condition of conditions) {
     if (!CONDITIONS.includes(condition)) throw invalid('condition', condition);
   }
-  for (const [name, value] of Object.entries(modifiers)) {
-    if (!Number.isInteger(value)) throw invalid(name, value);
+  for (const name of NUMERIC) {
+    const value = modifiers[name];
+    if (value !== undefined && !Number.isInteger(value)) {
+      throw invalid(name, value);
+    }
+  }
+  const { size, senses, speeds } = modifiers;
+  if (size !== undefined && !SIZES.includes(size)) throw invalid('size', size);
+  for (const [name, feet] of Object.entries({ ...senses, ...speeds })) {
+    if (feet !== 'walk' && !(Number.isInteger(feet) && feet >= 0)) {
+      throw invalid(name, feet);
+    }
   }
   return {
     id,
@@ -104,12 +118,21 @@ export function applyingEffects(
   );
 }
 
+/** What the effects that count say of a modifier, the latest one last. */
+export function modifiersOf<K extends keyof Modifiers>(
+  effects: Effects,
+  name: K,
+): NonNullable<Modifiers[K]>[] {
+  return applyingEffects(effects).flatMap(({ modifiers }) => {
+    const value = modifiers[name];
+    // In a list of its own: some are lists themselves.
+    return value === undefined ? [] : [value as NonNullable<Modifiers[K]>];
+  });
+}
+
 /** What the effects that count add to a number. */
-export function sumModifiers(effects: Effects, name: keyof Modifiers): number {
-  return applyingEffects(effects).reduce(
-    (sum, { modifiers }) => sum + (modifiers[name] ?? 0),
-    0,
-  );
+export function sumModifiers(effects: Effects, name: NumericModifier): number {
+  return modifiersOf(effects, name).reduce((sum, value) => sum + value, 0);
 }
 
 /**

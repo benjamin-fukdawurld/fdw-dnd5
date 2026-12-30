@@ -86,9 +86,9 @@ const combatant = combatantOf(sheet, {
 });
 ```
 
-:::caution
-What only acts in a fight, as Archery or the breath of a dragonborn, is a name in `feats` or in `features`. It does nothing by itself yet: write its [effect](/fdw-dnd5/guides/effects/).
-:::
+`raised` holds the abilities that each feat has raised.
+
+For the traits and the feats to act in a fight, give `traits: TRAITS` too: see [Traits and feats](/fdw-dnd5/guides/traits/).
 
 ## Add your own
 

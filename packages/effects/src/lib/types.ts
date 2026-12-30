@@ -1,4 +1,5 @@
-import type { Ability } from '@fdw-dnd5/core';
+import type { Senses, Size } from '@fdw-dnd5/character';
+import type { Ability, DamageType } from '@fdw-dnd5/core';
 import type { Condition } from './conditions.js';
 
 /** A point in a fight: the start or the end of a turn. */
@@ -24,13 +25,17 @@ export interface Duration {
 }
 
 /**
- * What may end an effect early. The rules of a fight tell the first three to
- * the bearer; a game may add its own.
+ * What may end an effect early. The rules of a fight tell the bearer those
+ * before the rests; a game may add its own.
  */
 export type EndingEvent =
   | 'attacks'
   | 'deals-damage'
   | 'takes-damage'
+  /** Used an action, a bonus action or a reaction, but to attack. */
+  | 'acts'
+  /** Can take no action any more, dead or not. */
+  | 'incapacitated'
   | 'short-rest'
   | 'long-rest'
   | (string & {});
@@ -43,12 +48,33 @@ export interface RepeatedSave {
   phase: 'start' | 'end';
 }
 
-/** Numbers an effect changes as long as it lasts. */
+/** What an effect changes on its bearer as long as it lasts. */
 export interface Modifiers {
   armorClass?: number;
+  /** Added to the armor class too, but only in armor. */
+  armored?: number;
   /** In feet. */
   speed?: number;
+  /** The latest one counts. */
+  size?: Size;
+  /** The highest one counts, that of the creature included. */
+  senses?: Senses;
+  /** Special speeds, as `senses`; `walk` for that of its feet. */
+  speeds?: Partial<
+    Record<'burrow' | 'climb' | 'fly' | 'swim', number | 'walk'>
+  >;
+  /** Goes through the space of any larger creature. */
+  nimble?: boolean;
+  /** A larger creature is enough to hide behind. */
+  hidesBehind?: boolean;
+  /** Drags for free who it grapples, if no larger than itself. */
+  dragsFreely?: boolean;
+  /** The damage it deals ignores the resistance to these types. */
+  pierces?: DamageType[];
 }
+
+/** Those that add up. */
+export type NumericModifier = 'armorClass' | 'armored' | 'speed';
 
 type Scalar = string | number | boolean | null;
 
@@ -89,7 +115,15 @@ export interface ActiveCondition {
 
 /** When a resource comes back, and how much of it. */
 export interface Recovery {
-  on: 'turn-start' | 'short-rest' | 'long-rest' | 'dawn' | (string & {});
+  on:
+    | 'turn-start'
+    /** The start of any turn, for what is used once per turn. */
+    | 'each-turn'
+    | 'initiative'
+    | 'short-rest'
+    | 'long-rest'
+    | 'dawn'
+    | (string & {});
   /** All of it, a number, or dice such as `1d6+4`. */
   amount: number | 'all' | (string & {});
   /** Only on this or more on a d6: a recharge of 5–6 is `5`. */

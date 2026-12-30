@@ -1,12 +1,13 @@
 import { sizeGap, sizeOf } from '@fdw-dnd5/character';
 import {
   findCombatant,
+  formOf,
   movementCost,
   movementLeft,
   type CombatRefusal,
   type MoveOptions,
 } from '@fdw-dnd5/combat';
-import { isIncapacitated } from '@fdw-dnd5/effects';
+import { isIncapacitated, modifiersOf } from '@fdw-dnd5/effects';
 import {
   cellDistance,
   findPath,
@@ -34,13 +35,15 @@ export type Step =
 
 /** Whether a creature may go through the space of another one. */
 export function canPass(state: OnMap, id: string, other: string): boolean {
-  const mover = findCombatant(state, id).creature;
+  const mover = findCombatant(state, id);
   const met = findCombatant(state, other);
+  const gap = sizeGap(formOf(met), formOf(mover));
   return (
     isAlly(state, id, other) ||
     isIncapacitated(met) ||
-    sizeOf(met.creature) === 'tiny' ||
-    Math.abs(sizeGap(mover, met.creature)) >= 2
+    sizeOf(formOf(met)) === 'tiny' ||
+    Math.abs(gap) >= 2 ||
+    (gap === 1 && modifiersOf(mover.effects, 'nimble').some(Boolean))
   );
 }
 
@@ -54,7 +57,7 @@ export function canStep(
   from: Cell,
   to: Cell,
 ): boolean {
-  const size = sizeOf(findCombatant({ combatants }, id).creature);
+  const size = sizeOf(formOf(findCombatant({ combatants }, id)));
   const [start, end] = [from, to].map((cell) => fitAt(space, size, cell));
   if (!end) return false;
   if (from.x !== to.x && from.y !== to.y) {
@@ -91,7 +94,7 @@ export function stepTo(
   if (!canStep(state, id, from, to)) {
     return { refusal: { code: 'combat.blocked', detail: { x, y } } };
   }
-  const { creature } = findCombatant(state, id);
+  const size = sizeOf(formOf(findCombatant(state, id)));
   const met = occupantsAt(state, id, to);
   const by = met.find((other) => !canPass(state, id, other));
   if (by !== undefined) {
@@ -99,12 +102,12 @@ export function stepTo(
   }
   const slows = (other: string) =>
     !isAlly(state, id, other) &&
-    sizeOf(findCombatant(state, other).creature) !== 'tiny';
+    sizeOf(formOf(findCombatant(state, other))) !== 'tiny';
   return {
     refusal: null,
     difficult:
       met.some(slows) ||
-      fitAt(state.space, sizeOf(creature), to)?.narrow === true ||
+      fitAt(state.space, size, to)?.narrow === true ||
       (movement !== 'fly' &&
         tilesUnder(state, id, to).some(({ difficult }) => difficult)),
   };

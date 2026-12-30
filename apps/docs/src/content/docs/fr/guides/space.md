@@ -52,23 +52,25 @@ Une case peut être :
 
 `space` a les actions qui dépendent des positions. Elles remplacent celles de `combat`, sans la `distance`, le `cover` ni `unseen`. Les autres restent sur `combat`.
 
-| Méthode                                          | Ce que la carte ajoute                                                                              |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `attack(ctx, request)`                           | La distance, l'abri, la lumière, tout ennemi à côté d'un tireur                                     |
-| `grapple`, `shove`                               | La distance ; une créature poussée se déplace                                                       |
-| `move(ctx, id, path, { movement, dragging })`    | Voir [plus bas](#se-déplacer)                                                                       |
-| `jump(ctx, id, to, { running })`                 | Un saut en longueur, en ligne droite                                                                |
-| `mount(ctx, id, mount)`, `dismount(ctx, id, to)` | À 5 pieds au plus ; le cavalier se déplace ensuite avec sa monture                                  |
-| `help`, `firstAid`                               | À 5 pieds au plus                                                                                   |
-| `hide(ctx, id)`                                  | Refusé avec `combat.in-sight` quand un ennemi voit la créature                                      |
-| `search(ctx, id, { skill, target })`             | Plus dur dans une lumière faible, raté quand on ne voit rien ; `sight: false` pour tendre l'oreille |
-| `teleport(ctx, id, to)`                          | Vers la place libre la plus proche, sans provoquer personne                                         |
-| `fall(ctx, id, { to })`                          | De sa hauteur (`elevation`) jusqu'au sol, ou jusqu'à `to`                                           |
-| `put(ctx, id, place)`                            | Déplace une créature, sans aucune règle                                                             |
+| Méthode                                          | Ce que la carte ajoute                                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `attack(ctx, request)`                           | La distance, l'abri, la lumière, tout ennemi à côté d'un tireur                                                |
+| `grapple`, `shove`                               | La distance ; une créature poussée se déplace                                                                  |
+| `move(ctx, id, path, { movement, dragging })`    | Voir [plus bas](#se-déplacer)                                                                                  |
+| `jump(ctx, id, to, { running })`                 | Un saut en longueur, en ligne droite                                                                           |
+| `mount(ctx, id, mount)`, `dismount(ctx, id, to)` | À 5 pieds au plus ; le cavalier se déplace ensuite avec sa monture                                             |
+| `help`, `firstAid`                               | À 5 pieds au plus                                                                                              |
+| `hide(ctx, id)`                                  | Refusé avec `combat.in-sight` quand un ennemi voit la créature                                                 |
+| `search(ctx, id, { skill, target })`             | Plus dur dans une lumière faible, raté quand on ne voit rien ; `sight: false` pour tendre l'oreille            |
+| `teleport(ctx, id, to, { within, sight })`       | Vers la place libre la plus proche, sans provoquer personne ; à `within` pieds au plus, et en vue avec `sight` |
+| `fall(ctx, id, { to })`                          | De sa hauteur (`elevation`) jusqu'au sol, ou jusqu'à `to`                                                      |
+| `put(ctx, id, place)`                            | Déplace une créature, sans aucune règle                                                                        |
 
 `combat.push(ctx, id, by, feet, { pull })`, et les bottes qui l'utilisent, déplacent la créature d'elles-mêmes : droit à l'opposé de `by`, une créature ou un point, jusqu'à ce que quelque chose l'arrête.
 
 Sur la carte, une empoignade finit aussi quand les deux sont à plus de 5 pieds, ou à plus que le `reach` des données de l'effet.
+
+`combat.resize` fait grandir une créature si la place le permet, au besoin en la décalant ; sinon, `combat.no-room`.
 
 ## Se déplacer
 
@@ -83,7 +85,7 @@ if (route) {
 
 - Un chemin impossible est refusé en entier : `combat.blocked` par un mur, `combat.occupied` par une créature, `combat.no-movement`…
 - **Les attaques d'opportunité** sont proposées en route aux ennemis qui voient la créature quitter leur allonge. Si l'une d'elles l'arrête, `path` dit jusqu'où elle est allée, et `refusal` pourquoi. Ce qui est fait reste fait.
-- **Les autres créatures** : on traverse l'espace d'un allié, d'une créature neutralisée ou de taille TP, ou qui a deux tailles d'écart, mais on n'y reste pas. Qui finit quand même son tour dans l'espace d'une autre tombe à terre.
+- **Les autres créatures** : on traverse l'espace d'un allié, d'une créature neutralisée ou de taille TP, ou qui a deux tailles d'écart, mais on n'y reste pas. Un halfelin traverse aussi celui de toute créature plus grande. Qui finit quand même son tour dans l'espace d'une autre tombe à terre.
 - **Une grande créature** se glisse dans un couloir fait pour la taille en dessous, comme dans un terrain difficile.
 - **En l'air**, un pas peut aussi monter ou descendre de 5 pieds : `{ x, y, elevation }`. Votre jeu fait tomber une créature quand `staysAloft` est faux.
 
@@ -103,7 +105,7 @@ Un ennemi frappe avec la première arme qui atteint sa cible, sinon à mains nue
 
 **Les abris.** Des lignes vont d'un coin de l'attaquant aux quatre coins d'une case de la cible ; l'attaquant a le meilleur coin. Les murs donnent un demi-abri quand ils coupent une ou deux lignes, trois quarts pour trois, total pour toutes. Un muret ou une créature sur le passage donne le sien.
 
-**La vue.** La vision dans le noir rend l'obscurité faible, et la lumière faible vive, dans sa portée. La vision aveugle et la vision véritable se passent de lumière. Dans le noir, attaquer qui l'on ne voit pas donne un désavantage, et attaquer sans être vu, un avantage.
+**La vue.** La vision dans le noir rend l'obscurité faible, et la lumière faible vive, dans sa portée. La vision aveugle et la vision véritable se passent de lumière. Un halfelin peut aussi se cacher quand une créature plus grande est sur la ligne droite entre lui et qui le regarde. Dans le noir, attaquer qui l'on ne voit pas donne un désavantage, et attaquer sans être vu, un avantage.
 
 ## Les zones d'effet
 

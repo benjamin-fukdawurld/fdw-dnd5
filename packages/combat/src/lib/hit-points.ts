@@ -65,7 +65,8 @@ export function stabilize(combatant: Combatant): Combatant {
  * Takes damage, the temporary hit points first. At 0, the creature dies, or
  * falls unconscious if it makes death saving throws; it still dies at once if
  * what is left of the damage reaches its maximum. With `knockOut`, it is left
- * unconscious at 1 hit point instead, until the end of a short rest.
+ * unconscious at 1 hit point instead, until the end of a short rest. With
+ * `survive`, it is left at 1 hit point, awake, unless it would die at once.
  */
 export function takeDamage(
   combatant: Combatant,
@@ -73,7 +74,8 @@ export function takeDamage(
   {
     critical = false,
     knockOut = false,
-  }: { critical?: boolean; knockOut?: boolean } = {},
+    survive = false,
+  }: { critical?: boolean; knockOut?: boolean; survive?: boolean } = {},
 ): Combatant {
   checkCount('damage', amount);
   if (combatant.dead || amount === 0) return combatant;
@@ -90,6 +92,9 @@ export function takeDamage(
     },
   };
   if (left < current) return hurt;
+  if (survive && current > 0 && left - current < max) {
+    return { ...hurt, hitPoints: { ...hurt.hitPoints, current: 1 } };
+  }
   if (knockOut && current > 0) {
     return addCondition(
       { ...hurt, hitPoints: { ...hurt.hitPoints, current: 1 } },

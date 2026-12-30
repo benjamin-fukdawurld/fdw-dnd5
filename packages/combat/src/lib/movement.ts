@@ -1,7 +1,8 @@
 import { sizeGap, sizeOf } from '@fdw-dnd5/character';
-import { hasCondition } from '@fdw-dnd5/effects';
+import { hasCondition, modifiersOf } from '@fdw-dnd5/effects';
+import { formOf, ownSpeed } from './conditions.js';
 import { findCombatant } from './state.js';
-import type { CombatState, Movement } from './types.js';
+import type { CombatState, Combatant, Movement } from './types.js';
 
 export interface MoveOptions {
   /** Walks by default. */
@@ -24,22 +25,23 @@ export function movementCost(
   { movement = 'walk', difficult = false, dragging }: MoveOptions = {},
 ): { needed: number; speed: Movement } {
   const mover = findCombatant({ combatants }, id);
-  const own = movement === 'walk' || Boolean(mover.speeds[movement]);
+  const own = movement === 'walk' || ownSpeed(mover, movement) > 0;
   const extra = [
     difficult,
     hasCondition(mover, 'prone'),
     // The speed is there to do without this.
     !own,
     dragging !== undefined &&
-      isHeavy(mover.creature, findCombatant({ combatants }, dragging).creature),
+      isHeavy(mover, findCombatant({ combatants }, dragging)),
   ].filter(Boolean).length;
   return { needed: feet * (1 + extra), speed: own ? movement : 'walk' };
 }
 
 /** Whether dragging a creature slows down who grapples it. */
-function isHeavy(
-  grappler: Parameters<typeof sizeGap>[0],
-  dragged: Parameters<typeof sizeGap>[1],
-): boolean {
-  return sizeOf(dragged) !== 'tiny' && sizeGap(grappler, dragged) < 2;
+function isHeavy(grappler: Combatant, dragged: Combatant): boolean {
+  const gap = sizeGap(formOf(grappler), formOf(dragged));
+  if (gap >= 0 && modifiersOf(grappler.effects, 'dragsFreely').some(Boolean)) {
+    return false;
+  }
+  return sizeOf(formOf(dragged)) !== 'tiny' && gap < 2;
 }

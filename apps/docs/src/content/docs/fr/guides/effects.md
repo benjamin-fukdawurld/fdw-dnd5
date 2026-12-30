@@ -28,11 +28,23 @@ Seul `id` est obligatoire.
 | `endsOn`     | Les événements qui y mettent fin plus tôt                  |
 | `save`       | Un jet de sauvegarde refait à chaque tour, qui y met fin   |
 | `conditions` | Ce que le porteur subit tant qu'il dure                    |
-| `modifiers`  | `armorClass` et `speed`, ajoutés à ceux du porteur         |
+| `modifiers`  | Ce qu'il change chez le porteur, voir plus bas             |
 | `potency`    | De deux effets du même nom, le plus haut compte            |
 | `data`       | Pour sa définition : le dé d'une capacité, un type choisi… |
 
 Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a aussi une [définition](/fdw-dnd5/fr/guides/combat/#les-effets), enregistrée une fois sous son `id`. Un effet dont le nom n'a pas de définition ne fait que ce que disent ses données : vérifiez l'orthographe.
+
+## Ce qu'il change chez le porteur
+
+| `modifiers`             | Ce qui change                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `armorClass`, `speed`   | S'ajoutent à la classe d'armure et à la vitesse                                                               |
+| `armored`               | S'ajoute à la classe d'armure, en armure seulement                                                            |
+| `size`                  | La taille                                                                                                     |
+| `senses`, `speeds`      | Les sens et les autres vitesses ; le plus haut compte. `{ fly: 'walk' }` : aussi vite qu'à pied               |
+| `pierces`               | Les types de dégâts dont il ignore la résistance                                                              |
+| `dragsFreely`           | Traîne sans surcoût qui n'est pas plus grand que lui                                                          |
+| `nimble`, `hidesBehind` | Sur une [carte](/fdw-dnd5/fr/guides/space/) : traverse l'espace d'une créature plus grande, se cache derrière |
 
 ## Deux effets du même nom
 
@@ -46,7 +58,7 @@ Une définition avec `bySource: true` laisse à chaque source le sien, comme une
 
 `until` accepte aussi un moment du combat, comme « jusqu'à la fin de son prochain tour » : `{ id: 'orc', round: 3, phase: 'end' }`.
 
-Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `deals-damage` et `takes-damage`.
+Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `acts` (toute autre action), `incapacitated`, `deals-damage` et `takes-damage`.
 
 ## Les ressources
 
@@ -70,6 +82,8 @@ const resources = {
 ```
 
 `spendResource` lève une erreur s'il n'y en a pas assez ; `resourceLeft` dit ce qui reste. `recoverResources(resources, event, roller)` rend ce qu'un événement rend ; `amount` peut être des dés, comme `1d6+4`.
+
+Un combat rend de lui-même ce qui revient à `initiative`, à `turn-start` (le début de son tour) et à `each-turn` (le début de tout tour, pour ce qui sert une fois par tour).
 
 `inspire(resources)` donne l'inspiration héroïque, qui est aussi une ressource. En combat, qui la détient se voit proposer de relancer un dé de ses tests et de ses dégâts.
 

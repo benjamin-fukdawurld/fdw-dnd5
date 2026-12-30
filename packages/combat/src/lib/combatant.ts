@@ -1,12 +1,17 @@
 import { maxHitPoints, type Sheet } from '@fdw-dnd5/character';
-import { isIncapacitated } from '@fdw-dnd5/effects';
+import {
+  createEffect,
+  createResource,
+  isIncapacitated,
+} from '@fdw-dnd5/effects';
 import {
   UNARMED_STRIKE,
   createGear,
   type Gear,
   type Weapon,
 } from '@fdw-dnd5/equipment';
-import { currentSpeed } from './conditions.js';
+import { currentSpeed, formOf } from './conditions.js';
+import type { Traits } from './definitions.js';
 import type {
   Budget,
   Combatant,
@@ -37,6 +42,7 @@ export function freshBudget(): Budget {
     light: [],
     lightUsed: false,
     cleave: null,
+    followUp: null,
   };
 }
 
@@ -51,6 +57,7 @@ export function createCombatant({
   speed = 30,
   speeds = {},
   underwater = false,
+  shaded = false,
   riding = null,
   attacksPerAction = 1,
   wielded = [],
@@ -94,6 +101,7 @@ export function createCombatant({
     speed,
     speeds: { ...speeds },
     underwater,
+    shaded,
     riding,
     attacksPerAction,
     wielded: [],
@@ -107,23 +115,47 @@ export function createCombatant({
 /**
  * The combatant of a character, from its sheet: its maximum hit points, its
  * speed, its resistances, its training, and death saving throws. What is given
- * replaces it, the gear and the defenses one by one.
+ * replaces it, the gear and the defenses one by one. The features and the feats
+ * found in `traits` give their effects and their resources.
  */
 export function combatantOf(
   sheet: Sheet,
   {
     gear,
     defenses,
+    traits = {},
+    effects = [],
+    resources = {},
     ...rest
   }: Partial<Omit<CombatantInput, 'creature' | 'gear'>> & {
     gear?: Partial<Gear>;
+    traits?: Traits;
   } = {},
 ): Combatant {
+  const known = [...new Set([...sheet.features, ...sheet.feats])]
+    .filter((id) => Object.hasOwn(traits, id))
+    .map((id) => ({ id, trait: traits[id] }));
   return createCombatant({
     hitPoints: maxHitPoints(sheet),
     deathSaves: true,
     speed: sheet.speed,
     ...rest,
+    effects: [
+      ...known.flatMap(({ id, trait }) =>
+        trait.effect
+          ? [createEffect({ id, source: sheet.id, ...trait.effect(sheet) })]
+          : [],
+      ),
+      ...effects,
+    ],
+    resources: {
+      ...Object.fromEntries(
+        known.flatMap(({ id, trait }) =>
+          trait.resource ? [[id, createResource(trait.resource(sheet))]] : [],
+        ),
+      ),
+      ...resources,
+    },
     creature: sheet,
     gear: createGear({ training: sheet.training, ...gear }),
     defenses: { resistances: [...sheet.resistances], ...defenses },
@@ -189,7 +221,7 @@ export function statusOf(combatant: Combatant): Status {
     id: creature.id,
     effects,
     resources,
-    senses: creature.senses ?? {},
+    senses: formOf(combatant).senses ?? {},
     reaction: combatant.budget.reaction && able && !combatant.dead,
     exhaustion,
     dodging: dodging && able && currentSpeed(combatant) > 0,

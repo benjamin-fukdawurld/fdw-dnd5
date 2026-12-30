@@ -1,9 +1,11 @@
+import type { Creature, Sense, Senses } from '@fdw-dnd5/character';
 import {
   CONDITIONS,
   addEffect,
   createEffect,
   hasCondition,
   isIncapacitated,
+  modifiersOf,
   removeEffect,
   sumModifiers,
   type ActiveEffect,
@@ -23,6 +25,34 @@ const MOTIONLESS: readonly Condition[] = [
 
 const MAX_EXHAUSTION = 6;
 
+/** A creature with the size and the senses that its effects give it. */
+export function formOf({
+  creature,
+  effects,
+}: Pick<Combatant, 'creature'> & Bearer): Creature {
+  const size = modifiersOf(effects, 'size').at(-1);
+  const gained = modifiersOf(effects, 'senses');
+  if (size === undefined && gained.length === 0) return creature;
+  const senses: Senses = { ...creature.senses };
+  for (const [sense, feet] of gained.flatMap((more) => Object.entries(more))) {
+    senses[sense as Sense] = Math.max(senses[sense as Sense] ?? 0, feet);
+  }
+  return { ...creature, ...(size && { size }), senses };
+}
+
+/** The speed of a movement before what changes it; 0 without one. */
+export function ownSpeed(
+  { speed, speeds, effects }: Pick<Combatant, 'speed' | 'speeds'> & Bearer,
+  movement: Movement,
+): number {
+  if (movement === 'walk') return speed;
+  const gained = modifiersOf(effects, 'speeds').map((more) => {
+    const feet = more[movement] ?? 0;
+    return feet === 'walk' ? speed : feet;
+  });
+  return Math.max(speeds[movement] ?? 0, ...gained);
+}
+
 /**
  * The speed, in feet, with what the effects and exhaustion change; 0 for a
  * movement that the creature has no speed for.
@@ -32,8 +62,8 @@ export function currentSpeed(
   movement: Movement = 'walk',
 ): number {
   if (hasCondition(combatant, ...MOTIONLESS)) return 0;
-  const { effects, exhaustion, speeds } = combatant;
-  const speed = movement === 'walk' ? combatant.speed : (speeds[movement] ?? 0);
+  const { effects, exhaustion } = combatant;
+  const speed = ownSpeed(combatant, movement);
   if (speed === 0) return 0;
   return Math.max(0, speed + sumModifiers(effects, 'speed') - 5 * exhaustion);
 }

@@ -27,7 +27,7 @@ const { state, initiative } = await combat.begin([doran, goblin], {
 });
 ```
 
-For a character made with [`resolveBuild`](/fdw-dnd5/guides/creation/), `combatantOf(sheet, { gear })` fills in the rest.
+For a character made with [`resolveBuild`](/fdw-dnd5/guides/creation/), `combatantOf(sheet, { gear })` fills in the rest. Its species and its feats act too with [`TRAITS`](/fdw-dnd5/guides/traits/).
 
 `state.turn` holds the order of the turns, `state.combatants` the creatures by id. Your game may add its own fields to the state.
 
@@ -80,14 +80,17 @@ They all take the context of a middleware on the state.
 | `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                  |
 | `leaveReach(ctx, id, threats)`                                              | Offers the opportunity attacks                                   |
 | `spend(ctx, id, cost)`                                                      | Uses an action for what your game does itself                    |
+| `spendAttack(ctx, id)`                                                      | Uses one of the attacks of the Attack action                     |
 | `test(ctx, test)`                                                           | A saving throw or a check, made with `combatTest`                |
 | `damage(ctx, request)`, `heal(ctx, request)`                                | Rolls, then applies                                              |
+| `blast(ctx, { attacker, targets, save, parts })`                            | Rolls the damage once, with a saving throw for each target       |
+| `resize(ctx, id, effect)`                                                   | Puts an effect that changes the size, if the map has the room    |
 | `change(ctx, id, fn)`                                                       | Applies one of the functions below to a combatant                |
 | `apply(ctx, id, effect)`                                                    | Puts an effect on a combatant                                    |
 | `endOn(ctx, id, event)`                                                     | Ends the effects that an event ends                              |
 | `use(ctx, id, resource, amount)`                                            | Uses up a resource                                               |
 | `recover(ctx, id, event)`                                                   | Gives back the resources that an event does                      |
-| `react(ctx, id, source)`                                                    | Offers a reaction; whether it was used                           |
+| `react(ctx, id, source, target)`                                            | Offers a reaction, against `target` or not; whether it was used  |
 
 Most of them take a `cost`, for a feature that makes the action a bonus action, and those that roll take a `situation`.
 
@@ -103,6 +106,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 | `combat.no-ammunition`                                    | Nothing left to shoot                                                       |
 | `combat.loading`                                          | The weapon was already fired with this action                               |
 | `combat.no-extra`                                         | Nothing allows this extra attack, or no longer                              |
+| `combat.no-follow-up`                                     | Only after the Attack action, in the same turn                              |
 | `combat.not-melee`                                        | Only a melee attack knocks out                                              |
 | `combat.not-grappled`                                     | There is no grapple to escape, or to drag with                              |
 | `combat.untrained`                                        | Helping with a skill takes a proficiency                                    |
@@ -114,6 +118,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 | `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | It rides, it does not, or it cannot ride this creature                      |
 | `combat.controlled`                                       | A controlled mount only dashes, disengages and dodges                       |
 | `combat.blocked`, `combat.occupied`, `combat.in-sight`    | On a [map](/fdw-dnd5/guides/space/): a wall, a creature, an enemy that sees |
+| `combat.no-room`, `combat.lit`                            | No room to grow; the creature is in bright light                            |
 | `combat.prevented`                                        | For the effects of your game                                                |
 
 ## Attack
@@ -299,8 +304,10 @@ combat.register(uncannyDodge);
 | -------------------------- | -------------------------------------------------- | ----------- |
 | `onTest`                   | The bearer rolls a d20 test, before the roll       | The test    |
 | `onTargeted`               | An attack is rolled against the bearer             | The test    |
+| `onWitnessed`              | Someone rolled a d20 test, before it is applied    | The test    |
 | `onDamageDealt`            | The bearer deals damage, before the roll           | The damage  |
 | `onDamageTaken`            | The bearer takes damage, before it is resolved     | The damage  |
+| `onHurt`                   | The bearer has lost hit points                     | The state   |
 | `onHealed`                 | The bearer is healed, before the roll              | The healing |
 | `onAttack`                 | The bearer attacks, before the roll                | The state   |
 | `onAttacked`               | The bearer is attacked: rolled, not yet the damage | The state   |
@@ -318,6 +325,7 @@ What belongs to no creature goes straight on a pipeline, between two steps:
 | -------------------------- | --------------------------------------------------- | ------------------------------------------ |
 | `combat.pipelines.test`    | `d20Order`: `roll`, `resolve`                       | Every d20 test, with `roller` and `target` |
 | `combat.pipelines.damage`  | `damageOrder`: `roll`, `resolve`                    | The damage                                 |
+| `combat.pipelines.hurt`    | `hurtOrder`: `react`                                | The whole state, with `pending.damage`     |
 | `combat.pipelines.healing` | `healingOrder`: `roll`, `resolve`                   | The healing                                |
 | `combat.pipelines.attack`  | `attackOrder`: `check`, `roll`, `damage`, `mastery` | The whole state, with `pending.attack`     |
 
@@ -348,7 +356,11 @@ const run = await combat.action(ctx, 'Pray', async (child) => {
 
 `action` runs several things as one: a refusal undoes them all, and the turn goes on. `valueOf` gives the value of an action, or refuses with it. `movementCost` tells what a move would cost.
 
-A game with its own map sets `combat.placement`, to move those who are pushed or thrown off their mount.
+A game with its own map sets `combat.placement`, to move those who are pushed or thrown off their mount. It may also give there the distances (`distance`), the shadows (`isShaded`) and the room to grow (`resized`).
+
+## Exchange two initiatives
+
+`swapInitiative(state, 'ana', 'bo')` exchanges their places, before the first turn. A controlled mount follows its rider.
 
 ## After the fight
 

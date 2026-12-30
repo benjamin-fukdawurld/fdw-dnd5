@@ -250,6 +250,7 @@ describe('a build, step by step', () => {
       training: { armor: ['light', 'heavy'], weapons: ['martial'] },
       feats: [],
       features: ['stubborn', 'style'],
+      raised: {},
     });
     expect(maxHitPoints(sheetOf(done))).toBe(10 + 2 + 1);
   });

@@ -28,11 +28,23 @@ Only `id` is required.
 | `endsOn`     | The events that end it early                             |
 | `save`       | A saving throw made again each turn, which ends it       |
 | `conditions` | What the bearer has as long as it lasts                  |
-| `modifiers`  | `armorClass` and `speed`, added to those of the bearer   |
+| `modifiers`  | What it changes on the bearer, see below                 |
 | `potency`    | Of two effects of one name, the higher one counts        |
 | `data`       | For its definition: the die of a feature, a chosen type… |
 
 Many effects need nothing more. One that changes rolls also has a [definition](/fdw-dnd5/guides/combat/#effects), registered once by its `id`. An effect whose name has no definition does only what its data says: check the spelling.
+
+## What it changes on the bearer
+
+| `modifiers`             | What changes                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `armorClass`, `speed`   | Added to the armor class and to the speed                                                          |
+| `armored`               | Added to the armor class, in armor only                                                            |
+| `size`                  | The size                                                                                           |
+| `senses`, `speeds`      | The senses and the other speeds; the highest counts. `{ fly: 'walk' }`: as fast as on foot         |
+| `pierces`               | The types of damage whose resistance it ignores                                                    |
+| `dragsFreely`           | Drags for free who is no larger than itself                                                        |
+| `nimble`, `hidesBehind` | On a [map](/fdw-dnd5/guides/space/): goes through the space of a larger creature, hides behind one |
 
 ## Two effects of one name
 
@@ -46,7 +58,7 @@ A definition with `bySource: true` lets each source have its own, as for a mark 
 
 `until` also takes a point of the fight, such as “until the end of its next turn”: `{ id: 'orc', round: 3, phase: 'end' }`.
 
-Outside of a fight, `elapseEffects(effects, seconds)` lets time go by, and `endEffectsOn(effects, 'long-rest')` ends what an event ends. A long rest counts as a short one too. A fight tells the bearers `attacks`, `deals-damage` and `takes-damage` by itself.
+Outside of a fight, `elapseEffects(effects, seconds)` lets time go by, and `endEffectsOn(effects, 'long-rest')` ends what an event ends. A long rest counts as a short one too. A fight tells the bearers `attacks`, `acts` (any other action), `incapacitated`, `deals-damage` and `takes-damage` by itself.
 
 ## Resources
 
@@ -70,6 +82,8 @@ const resources = {
 ```
 
 `spendResource` throws when there is not enough; `resourceLeft` tells. `recoverResources(resources, event, roller)` gives back what an event does; `amount` may be dice, such as `1d6+4`.
+
+A fight gives back by itself what comes back on `initiative`, on `turn-start` (the start of its turn) and on `each-turn` (the start of any turn, for what is used once per turn).
 
 `inspire(resources)` gives Heroic Inspiration, which is a resource too. In a fight, its holder is offered to reroll a die of its tests and of its damage.
 

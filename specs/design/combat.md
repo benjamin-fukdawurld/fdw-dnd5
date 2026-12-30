@@ -1,6 +1,6 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md).
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md).
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -21,9 +21,9 @@ interface CombatState extends TurnState<CombatEvents> {
 
 class Combat<C extends CombatState> {
   turn: Turn<CombatEvents, C, CombatRefusal>;
-  pipelines: { test; damage; healing; attack };
-  placement: { pushed; unseated } | null; // la carte, s'il y en a une
-  constructor(roller: Roller, { decide }?);
+  pipelines: { test; damage; healing; attack; hurt };
+  placement: { pushed; unseated; distance?; isShaded?; resized? } | null; // la carte, s'il y en a une
+  constructor(roller: Roller, { decide, traits }?);
   register(definition: EffectDefinition): this; // onTest, onDamageTaken…
   unregister(id): void;
   removeBySource(source): number;
@@ -34,8 +34,11 @@ class Combat<C extends CombatState> {
   test(ctx, test);
   damage(ctx, request);
   heal(ctx, request);
+  blast(ctx, { attacker, targets, save, half, parts }): Promise<Result<Blasted[]>>;
   action(ctx, label, fn): Promise<Result<T>>; // plusieurs choses en une
   spend(ctx, id, cost);
+  spendAttack(ctx, id, cost?); // une attaque de l'action Attaquer
+  resize(ctx, id, effect); // refusé si la carte n'a pas la place
   dash(ctx, id, cost?);
   dodge(ctx, id, cost?);
   move(ctx, id, feet, { movement, difficult, dragging }?);
@@ -53,7 +56,9 @@ class Combat<C extends CombatState> {
   endOn(ctx, id, event): void;
   use(ctx, id, resource, amount?);
   recover(ctx, id, event): void;
-  react(ctx, id, source): Promise<boolean>;
+  react(ctx, id, source, target?): Promise<boolean>;
+  distance(state, a, b): number | null;
+  isShaded(state, id): boolean;
 
   // Les actions, qui rendent leur test quand elles en ont un :
   disengage(ctx, id, cost?);
@@ -75,6 +80,15 @@ class Combat<C extends CombatState> {
   release(ctx, id, target): void;
   leaveReach(ctx, id, threats): Promise<Attack[]>;
 }
+
+// Ce que donne un trait ou un don, sous le nom qu'il a sur la fiche
+interface Trait {
+  effect?(sheet): Omit<EffectInput, 'id' | 'source'>;
+  resource?(sheet): ResourceInput;
+  definition?: Omit<EffectDefinition, 'id'>;
+}
+
+function swapInitiative(state, id, ally): state; // avant le premier tour
 
 // Sur un combattant, sans état ni dés :
 (createCombatant, combatantOf, wield, freeHands, currentSpeed, movementLeft);
@@ -143,3 +157,13 @@ class Combat<C extends CombatState> {
 - **`knockProne` et `push` sont des méthodes**, et non des fonctions pour `change` : le cavalier fait une sauvegarde, donc un jet. Une condition `prone` posée par `change` ne le secoue pas.
 - **Le cavalier d'une monture qui meurt ou s'évanouit** descend sans jet ni chute : c'est `change` qui l'apprend, et il ne lance rien.
 - **`revive` est une fonction pour `change`** : le seul passage qui fait quitter les tours est aussi celui qui les rend.
+- **Le mécanisme des traits est ici, leur contenu dans `srd`.** `combatantOf` et `Combat` reçoivent le même objet `traits` : l'un y prend les effets et les ressources, l'autre les définitions. Un jeu y ajoute les siens.
+- **Un trait est un effet permanent**, sous le nom qu'il a sur la fiche. Ses utilisations sont une ressource du même nom.
+- **`onHurt` est un moment sur l'état**, après la perte de points de vie : une riposte y est possible, ce que le pipeline des dégâts, qui ne travaille que sur le jet, ne permet pas.
+- **`onWitnessed` concerne un tiers.** Les témoins et leur distance sont écrits sur le test avant qu'il soit lancé, car son pipeline n'atteint pas l'état.
+- **Survivre à 0 point de vie se décide dans le jet de dégâts** (`survives`), avant de tomber : la créature ne lâche donc ni son arme ni qui elle empoigne.
+- **Ce qui sert une fois par tour est une ressource**, rendue au début de tout tour (`each-turn`), et non un compteur à part.
+- **`blast` lance les dégâts une fois** et fait faire une sauvegarde à chaque cible. Les sorts de zone du lot 9 l'utiliseront.
+- **`followUp`, dans le budget**, dit que l'action Attaquer a eu lieu à ce tour. Il reste vrai jusqu'à sa fin : que la suite vienne « juste après » est laissé au jeu.
+- **`swapInitiative` est une fonction sur l'état**, et non une question posée par `begin` : le joueur voit tout l'ordre avant de choisir.
+- **Une monture ou un cavalier dont la taille ne convient plus** se séparent.

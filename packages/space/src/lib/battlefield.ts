@@ -1,5 +1,5 @@
 import { SIZES, sizeOf, type Creature, type Size } from '@fdw-dnd5/character';
-import { findCombatant, ridersOf } from '@fdw-dnd5/combat';
+import { findCombatant, formOf, ridersOf } from '@fdw-dnd5/combat';
 import {
   areaCells,
   areaDistance,
@@ -79,10 +79,8 @@ export function areaOf(state: OnMap, id: string, at?: Cell): Area {
 
 /** Whose space it is: the mount of a rider. */
 function bodyOf({ combatants }: OnMap, id: string): Creature {
-  const { creature, riding } = findCombatant({ combatants }, id);
-  return riding
-    ? findCombatant({ combatants }, riding.mount).creature
-    : creature;
+  const { riding } = findCombatant({ combatants }, id);
+  return formOf(findCombatant({ combatants }, riding?.mount ?? id));
 }
 
 /** Whether two creatures share a space for good: a mount and its riders. */
@@ -192,7 +190,7 @@ export function occupantsAt(state: OnMap, id: string, at: Place): string[] {
       distanceBetween(state, id, other, at) === 0,
   );
   const isTiny = (who: string) =>
-    sizeOf(findCombatant({ combatants }, who).creature) === 'tiny';
+    sizeOf(formOf(findCombatant({ combatants }, who))) === 'tiny';
   if (!isTiny(id)) return found;
   // Four tiny creatures each have their own part of a square.
   const tiny = found.filter(isTiny);
@@ -203,9 +201,9 @@ export function occupantsAt(state: OnMap, id: string, at: Place): string[] {
 
 /** Whether a creature may stay in a place. */
 export function isFree(state: OnMap, id: string, at: Place): boolean {
-  const { creature } = findCombatant(state, id);
+  const size = sizeOf(formOf(findCombatant(state, id)));
   return (
-    fitAt(state.space, sizeOf(creature), at) !== null &&
+    fitAt(state.space, size, at) !== null &&
     occupantsAt(state, id, at).length === 0
   );
 }

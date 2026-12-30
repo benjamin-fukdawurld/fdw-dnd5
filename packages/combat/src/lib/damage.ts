@@ -1,5 +1,10 @@
 import type { Bonus } from '@fdw-dnd5/core';
-import { declineAll, hasCondition, type Decide } from '@fdw-dnd5/effects';
+import {
+  declineAll,
+  hasCondition,
+  modifiersOf,
+  type Decide,
+} from '@fdw-dnd5/effects';
 import type { DamageType } from '@fdw-dnd5/equipment';
 import { Pipeline, defineOrders } from '@fdw-kit/pipeline';
 import { parseDice, rollDice, type Dice, type Roller } from '@fdw-tgk/dice';
@@ -28,6 +33,10 @@ const read = (dice: Dice | string) =>
 const sum = (values: readonly number[]) =>
   values.reduce((total, value) => total + value, 0);
 
+/** What some dice are worth when the low ones count for `minimum`. */
+const countDice = (rolls: readonly number[], minimum: number) =>
+  sum(rolls.map((roll) => Math.max(roll, minimum)));
+
 function sumBonuses(bonuses: readonly Bonus[]): number {
   for (const { label, value } of bonuses) {
     if (!Number.isInteger(value)) {
@@ -44,6 +53,7 @@ export function createDamage(
     attacker = null,
     critical = false,
     fixed = false,
+    strike = null,
     halved = [],
     parts,
   }: Omit<DamageRequest, 'target' | 'knockOut'>,
@@ -59,13 +69,16 @@ export function createDamage(
     },
     critical,
     fixed,
+    strike,
     parts: parts.map(({ dice, type, bonuses = [], rolls = [] }) => ({
       dice: read(dice),
       type,
       bonuses,
       rolls,
     })),
+    minimum: 0,
     halved,
+    reductions: [],
     defenses: {
       // Two resistances to a type count once.
       resistances: target.underwater ? [...resistances, 'fire'] : resistances,
@@ -73,6 +86,10 @@ export function createDamage(
       immunities,
     },
     resistsAll: hasCondition(target, 'petrified'),
+    pierced: dealer ? modifiersOf(dealer.effects, 'pierces').flat() : [],
+    hitPoints: target.hitPoints,
+    shaded: target.shaded,
+    survives: false,
     spent: [],
     result: null,
   };
@@ -81,26 +98,38 @@ export function createDamage(
 /**
  * What the damage gives as it stands. An effect can call it before the result
  * is set. The defenses apply to the whole of a type, after everything else:
- * resistance first, then vulnerability.
+ * resistance first, then vulnerability. The reductions come before them, on the
+ * types in the order of the parts.
  */
 export function resolveDamage({
   parts,
+  minimum,
   halved,
+  reductions,
   defenses,
   resistsAll,
+  pierced,
 }: Readonly<Damage>): DamageResult {
   const rolled = new Map<DamageType, number>();
   for (const { dice, type, bonuses, rolls } of parts) {
     if (rolls.length === 0 && dice.count > 0)
       throw new Error('The damage has not been rolled');
-    const amount = sum(rolls) + dice.modifier + sumBonuses(bonuses);
+    const amount =
+      countDice(rolls, minimum) + dice.modifier + sumBonuses(bonuses);
     rolled.set(type, (rolled.get(type) ?? 0) + amount);
   }
 
+  let reduction = Math.max(0, sumBonuses(reductions));
   const types = [...rolled].map(([type, amount]) => {
     const total = Math.max(0, amount);
     let taken = halved.reduce((left) => Math.floor(left / 2), total);
-    if (resistsAll || defenses.resistances.includes(type)) {
+    const spared = Math.min(reduction, taken);
+    reduction -= spared;
+    taken -= spared;
+    if (
+      (resistsAll || defenses.resistances.includes(type)) &&
+      !pierced.includes(type)
+    ) {
       taken = Math.floor(taken / 2);
     }
     if (defenses.vulnerabilities.includes(type)) taken *= 2;
@@ -124,15 +153,17 @@ export function damagePipeline(
     source: COMBAT_RULES,
     order: damageOrder.roll,
     middleware: async (ctx) => {
-      const { critical, parts } = ctx.value;
-      const thrown = parts.map(({ dice, rolls }) =>
-        rolls.length > 0
-          ? rolls
-          : rollDice(
-              { ...dice, count: dice.count * (critical ? 2 : 1) },
-              roller,
-            ).rolls,
-      );
+      const { critical, parts, minimum } = ctx.value;
+      const thrown = parts.map(({ dice, rolls, attempts = 1 }) => {
+        if (rolls.length > 0) return rolls;
+        const count = dice.count * (critical ? 2 : 1);
+        return Array.from(
+          { length: attempts },
+          () => rollDice({ ...dice, count }, roller).rolls,
+        ).reduce((best, other) =>
+          countDice(other, minimum) > countDice(best, minimum) ? other : best,
+        );
+      });
       ctx.update((draft) => {
         thrown.forEach((rolls, index) => {
           draft.parts[index].rolls = [...rolls];

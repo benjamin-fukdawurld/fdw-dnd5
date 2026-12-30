@@ -1,5 +1,6 @@
 import { sizeGap } from '@fdw-dnd5/character';
 import { hasCondition } from '@fdw-dnd5/effects';
+import { formOf } from './conditions.js';
 import type { CombatState } from './types.js';
 
 type Combatants = Pick<CombatState, 'combatants'>;
@@ -30,12 +31,12 @@ export function canCarry(
   rider: string,
 ): boolean {
   const steed = combatants[mount];
-  const { creature, dead, riding } = steed;
+  const { dead, riding } = steed;
   return (
     !dead &&
     !hasCondition(steed, 'unconscious') &&
     !riding &&
-    sizeGap(creature, combatants[rider].creature) >= 1 &&
+    sizeGap(formOf(steed), formOf(combatants[rider])) >= 1 &&
     controllerOf({ combatants }, mount) === null &&
     ridersOf({ combatants }, rider).length === 0
   );

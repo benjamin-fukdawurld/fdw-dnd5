@@ -15,6 +15,7 @@ import {
   inSeconds,
   isIncapacitated,
   lasting,
+  modifiersOf,
   removeEffect,
   sumModifiers,
   toTime,
@@ -103,6 +104,37 @@ describe('two effects of one name', () => {
   it('leave those of other names alone', () => {
     const effects = [strong, from('haste', 'ana', { modifiers: { speed: 5 } })];
     expect(sumModifiers(effects, 'speed')).toBe(15);
+  });
+});
+
+describe('what an effect changes', () => {
+  it('is read from the effects that count, the latest last', () => {
+    const effects = [
+      from('enlarge', 'a', { modifiers: { size: 'large', speed: 10 } }),
+      from('enlarge', 'b', { modifiers: { size: 'huge' } }),
+      from('wings', 'a', {
+        modifiers: { speeds: { fly: 'walk' }, senses: { darkvision: 60 } },
+      }),
+      from('pierce', 'a', { modifiers: { pierces: ['fire', 'cold'] } }),
+      from('shrink', 'a', { modifiers: { size: 'tiny' } }),
+    ];
+    expect(modifiersOf(effects, 'size')).toEqual(['huge', 'tiny']);
+    expect(modifiersOf(effects, 'speeds')).toEqual([{ fly: 'walk' }]);
+    expect(modifiersOf(effects, 'pierces')).toEqual([['fire', 'cold']]);
+    expect(modifiersOf(effects, 'nimble')).toEqual([]);
+    expect(sumModifiers(effects, 'speed')).toBe(0);
+  });
+
+  it.each<[string, EffectInput['modifiers']]>([
+    ['size', { size: 'enormous' as never }],
+    ['fly', { speeds: { fly: 1.5 } }],
+    ['swim', { speeds: { swim: -5 } }],
+    ['darkvision', { senses: { darkvision: NaN } }],
+    ['armored', { armored: 0.5 }],
+  ])('has a possible %s', (name, modifiers) => {
+    expect(() => createEffect({ id: 'x', modifiers })).toThrow(
+      `Invalid ${name} of "x"`,
+    );
   });
 });
 

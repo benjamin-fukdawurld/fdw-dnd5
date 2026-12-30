@@ -9,10 +9,12 @@ import {
   hasCondition,
   isIncapacitated,
   sumModifiers,
+  type Condition,
 } from '@fdw-dnd5/effects';
 import { armorClass, weaponAttack, type Weapon } from '@fdw-dnd5/equipment';
 import { before, type MiddlewareConfig } from '@fdw-kit/pipeline';
 import { statusOf } from './combatant.js';
+import { ownSpeed } from './conditions.js';
 import { coverBonus } from './cover.js';
 import { canSee } from './senses.js';
 import type {
@@ -33,11 +35,15 @@ export function weaponReach({ properties }: Weapon): number {
   return properties.includes('reach') ? 2 * ADJACENT : ADJACENT;
 }
 
-/** Puts a test of the sheet in the fight, with the state of who rolls. */
+/**
+ * Puts a test of the sheet in the fight, with the state of who rolls. `against`
+ * is what a success avoids or ends.
+ */
 export function combatTest(
   combatant: Combatant,
   test: SheetTest,
   purpose: CombatTest['purpose'] = null,
+  against: readonly Condition[] = [],
 ): CombatTest {
   return {
     ...test,
@@ -45,6 +51,8 @@ export function combatTest(
     target: null,
     weapon: null,
     purpose,
+    against: [...against],
+    witnesses: [],
     spent: [],
   };
 }
@@ -78,13 +86,17 @@ export function currentArmorClass({
   gear,
   effects,
 }: Pick<Combatant, 'creature' | 'gear' | 'effects'>): number {
-  return armorClass(creature, gear).total + sumModifiers(effects, 'armorClass');
+  return (
+    armorClass(creature, gear).total +
+    sumModifiers(effects, 'armorClass') +
+    (gear.armor ? sumModifiers(effects, 'armored') : 0)
+  );
 }
 
 /** Whether water slows down a blow: not one that pierces, nor a swimmer. */
-function isImpeded({ speeds }: Combatant, weapon: Weapon): boolean {
+function isImpeded(attacker: Combatant, weapon: Weapon): boolean {
   return (
-    !speeds.swim &&
+    ownSpeed(attacker, 'swim') === 0 &&
     weapon.damageType !== 'piercing' &&
     weapon.category !== 'unarmed'
   );
@@ -145,6 +157,8 @@ export function attackTest(
     roller,
     target: { ...aimed, distance, ...(unseen.length > 0 && { unseen }) },
     purpose: null,
+    against: [],
+    witnesses: [],
     spent: [],
   };
 }

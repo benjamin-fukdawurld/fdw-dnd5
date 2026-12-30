@@ -1,7 +1,9 @@
 import {
+  abilityBonus,
   jumpDistance,
   savingThrow,
   sizeGap,
+  sizeOf,
   skillCheck,
   type JumpKind,
   type SheetTest,
@@ -25,6 +27,7 @@ import {
   resourceLeft,
   spendResource,
   toTurns,
+  type Condition,
   type Decide,
   type EffectInput,
   type EndingEvent,
@@ -42,8 +45,16 @@ import {
   defineOrders,
   type Middleware,
 } from '@fdw-kit/pipeline';
-import { rollDice, type Roller } from '@fdw-tgk/dice';
-import { Turn, createCursor, leave, moveBefore, rejoin } from '@fdw-tgk/turn';
+import { parseDice, rollDice, type Roller } from '@fdw-tgk/dice';
+import {
+  Turn,
+  createCursor,
+  leave,
+  moveBefore,
+  rejoin,
+  swap,
+  type TurnCursor,
+} from '@fdw-tgk/turn';
 import {
   checkCount,
   findWeapon,
@@ -56,6 +67,7 @@ import {
   applyEffect,
   currentSpeed,
   endEffect,
+  formOf,
   removeCondition,
   withEffects,
 } from './conditions.js';
@@ -65,7 +77,11 @@ import {
   damagePipeline,
   healingPipeline,
 } from './damage.js';
-import { registerEffect, type EffectDefinition } from './definitions.js';
+import {
+  registerEffect,
+  type EffectDefinition,
+  type Traits,
+} from './definitions.js';
 import {
   KNOCKED_OUT,
   failDeathSave,
@@ -114,6 +130,8 @@ import type {
   Aid,
   Attack,
   AttackRequest,
+  BlastRequest,
+  Blasted,
   CombatEvents,
   CombatRefusal,
   CombatState,
@@ -132,6 +150,7 @@ import type {
   Spendable,
   StudySkill,
   Threat,
+  Witness,
 } from './types.js';
 
 /**
@@ -143,6 +162,9 @@ export const attackOrder = defineOrders(['check', 'roll', 'damage', 'mastery']);
 /** What the rules do in the phases of a turn, to place an effect around. */
 export const startOrder = defineOrders(['refresh', 'saves', 'death-save']);
 export const endOrder = defineOrders(['saves', 'expire']);
+
+/** What follows from damage already taken. */
+export const hurtOrder = defineOrders(['react']);
 
 const actionOrder = defineOrders(['action']);
 
@@ -190,7 +212,46 @@ export function afterFight({
   }));
 }
 
-/** What a map does when a fight moves creatures against their will. */
+/** Puts the controlled mounts right before their riders, with their count. */
+function withMounts(
+  cursor: TurnCursor,
+  combatants: readonly Combatant[],
+): TurnCursor {
+  // Nobody plays yet: the first one may still move.
+  let turn: TurnCursor = { ...cursor, current: null };
+  for (const { creature, riding } of combatants) {
+    if (riding?.controlled) turn = moveBefore(turn, riding.mount, creature.id);
+  }
+  return { ...turn, current: turn.order[0]?.id ?? null };
+}
+
+/**
+ * Exchanges the initiatives of two creatures right after they are rolled, as
+ * the Alert feat allows. Throws once a turn was played, and if one of them is
+ * incapacitated. Whether the other one is willing is up to the game.
+ */
+export function swapInitiative<C extends CombatState>(
+  state: C,
+  id: string,
+  ally: string,
+): C {
+  const { turn, combatants } = state;
+  if (turn.round !== 1 || turn.current !== turn.order[0].id) {
+    throw new Error('The fight has already started');
+  }
+  for (const who of [id, ally]) {
+    if (isOut(findCombatant(state, who))) {
+      throw new Error(`"${who}" is incapacitated`);
+    }
+  }
+  const swapped = swap({ ...turn, current: null }, id, ally);
+  return { ...state, turn: withMounts(swapped, Object.values(combatants)) };
+}
+
+/**
+ * What a map does when a fight moves creatures against their will, and what it
+ * knows. Without the optional ones, it is up to the game.
+ */
 export interface Placement<C extends CombatState> {
   /** Called for each `combat.pushed`, before a rider may fall off. */
   pushed(
@@ -199,6 +260,25 @@ export interface Placement<C extends CombatState> {
   ): void | Promise<void>;
   /** Called for each `combat.unseated`: the rider is still on the mount. */
   unseated(ctx: Context<C>, fall: { id: string; mount: string }): void;
+  /** Between two creatures, in feet. */
+  distance?(state: Readonly<C>, a: string, b: string): number;
+  /** Whether a creature is in dim light or darkness. */
+  isShaded?(state: Readonly<C>, id: string): boolean;
+  /** Makes room for a creature whose size has changed; whether there is. */
+  resized?(ctx: Context<C>, id: string): boolean;
+}
+
+/** Whether an attack takes both hands: not that of a lance on a mount. */
+function isInBothHands(
+  { riding }: Combatant,
+  { properties }: Weapon,
+  twoHands = false,
+): boolean {
+  return (
+    twoHands ||
+    (properties.includes('two-handed') &&
+      !(riding && properties.includes('mounted')))
+  );
 }
 
 /** Takes the first of these weapons out of the hands. */
@@ -222,6 +302,8 @@ export class Combat<C extends CombatState = CombatState> {
     readonly test: Pipeline<CombatTest, CombatRefusal>;
     readonly damage: Pipeline<Damage, CombatRefusal>;
     readonly healing: Pipeline<Healing, CombatRefusal>;
+    /** On the whole state, after the damage in `pending.damage` was taken. */
+    readonly hurt: Pipeline<C, CombatRefusal>;
     /** On the whole state; the attack is in `pending.attack`. */
     readonly attack: Pipeline<C, CombatRefusal>;
   };
@@ -231,10 +313,15 @@ export class Combat<C extends CombatState = CombatState> {
   /** The map of the fight, if there is one: it moves who is pushed. */
   placement: Placement<C> | null = null;
   private readonly registered = new Set<string>();
+  /** The effects that act on the tests of the others. */
+  private readonly witnessing = new Set<string>();
 
   constructor(
     readonly roller: Roller,
-    { decide = declineAll }: { decide?: Decide } = {},
+    {
+      decide = declineAll,
+      traits = {},
+    }: { decide?: Decide; traits?: Traits } = {},
   ) {
     this.decide = decide;
     const test = d20Pipeline<CombatTest, CombatRefusal>(roller);
@@ -264,11 +351,18 @@ export class Combat<C extends CombatState = CombatState> {
       test,
       damage: damagePipeline(roller, decide),
       healing: healingPipeline(roller),
+      hurt: new Pipeline<C, CombatRefusal>(),
       attack: new Pipeline<C, CombatRefusal>(),
     };
     this.registerAttack();
     for (const next of nextRollDefinitions<C>()) this.register(next);
     this.registerTurn();
+    for (const [id, { definition }] of Object.entries(traits)) {
+      // It only knows the state of a fight, which that of the game extends.
+      if (definition) {
+        this.register({ ...definition, id } as EffectDefinition<C>);
+      }
+    }
   }
 
   /** Makes the effects of a name act, whoever bears them. */
@@ -277,6 +371,7 @@ export class Combat<C extends CombatState = CombatState> {
       throw new Error(`"${definition.id}" is already registered`);
     }
     this.registered.add(definition.id);
+    if (definition.onWitnessed) this.witnessing.add(definition.id);
     registerEffect(this, definition);
     return this;
   }
@@ -284,16 +379,18 @@ export class Combat<C extends CombatState = CombatState> {
   /** Forgets a definition; the effects of its name do nothing any more. */
   unregister(id: string): void {
     this.registered.delete(id);
+    this.witnessing.delete(id);
     this.removeBySource(effectSource(id));
   }
 
   /** Removes what a source registered, in the pipelines and the turn. */
   removeBySource(source: unknown): number {
-    const { test, damage, healing, attack } = this.pipelines;
+    const { test, damage, healing, hurt, attack } = this.pipelines;
     return (
       test.removeBySource(source) +
       damage.removeBySource(source) +
       healing.removeBySource(source) +
+      hurt.removeBySource(source) +
       attack.removeBySource(source) +
       this.turn.removeBySource(source)
     );
@@ -326,6 +423,7 @@ export class Combat<C extends CombatState = CombatState> {
       const paid = result.value.spent.reduce(pay, combatant);
       ready[id] = {
         ...paid,
+        resources: recoverResources(paid.resources, 'initiative', this.roller),
         effects: paid.effects.flatMap((effect) => {
           const { source } = effect;
           const anchor = source !== null && ids.includes(source) ? source : id;
@@ -341,28 +439,19 @@ export class Combat<C extends CombatState = CombatState> {
     rolled.sort((a, b) => b.total - a.total || b.dexterity - a.dexterity);
 
     // Checks that nobody is there twice.
-    let turn = createCursor(
+    const turn = createCursor(
       rolled.map(({ test, total }) => ({
         id: test.creature,
         initiative: total,
       })),
     );
-    for (const { creature, riding } of combatants) {
-      if (!riding) continue;
-      findCombatant({ combatants: ready }, riding.mount);
-      if (!riding.controlled) continue;
-      // Nobody plays yet: the first one may still move.
-      const moved = moveBefore(
-        { ...turn, current: null },
-        riding.mount,
-        creature.id,
-      );
-      turn = { ...moved, current: moved.order[0].id };
+    for (const { riding } of combatants) {
+      if (riding) findCombatant({ combatants: ready }, riding.mount);
     }
 
     return {
       state: {
-        turn,
+        turn: withMounts(turn, combatants),
         events: [],
         combatants: ready,
         pending: { attack: null, test: null, damage: null, healing: null },
@@ -404,7 +493,9 @@ export class Combat<C extends CombatState = CombatState> {
       for (const other of Object.keys(ctx.value.combatants)) {
         this.free(ctx, other, id);
       }
+      this.endOn(ctx, id, 'incapacitated');
     }
+    if (sizeOf(formOf(changed)) !== sizeOf(formOf(old))) this.refit(ctx, id);
     if (isLimp(changed) && !isLimp(old)) {
       for (const rider of [id, ...ridersOf(ctx.value, id)]) {
         this.throwOff(ctx, rider);
@@ -414,7 +505,8 @@ export class Combat<C extends CombatState = CombatState> {
 
   /** Runs a d20 test, such as a saving throw made with `combatTest`. */
   test(ctx: Context<C>, test: CombatTest): Promise<Result<CombatTest>> {
-    return this.resolve(ctx, 'test', test, async (child) => {
+    const witnesses = this.witnessesOf(ctx.value, test);
+    return this.resolve(ctx, 'test', { ...test, witnesses }, async (child) => {
       const run = await child.run(
         this.pipelines.test,
         ({ pending }) => pending.test as CombatTest,
@@ -439,11 +531,10 @@ export class Combat<C extends CombatState = CombatState> {
       attacker !== null && Object.hasOwn(combatants, attacker)
         ? combatants[attacker]
         : null;
-    const damage = createDamage(
-      findCombatant(ctx.value, target),
-      request,
-      dealer,
-    );
+    const damage = {
+      ...createDamage(findCombatant(ctx.value, target), request, dealer),
+      shaded: this.isShaded(ctx.value, target),
+    };
     return this.resolve(ctx, 'damage', damage, async (child) => {
       const run = await child.run(
         this.pipelines.damage,
@@ -451,7 +542,7 @@ export class Combat<C extends CombatState = CombatState> {
       );
       if (run.status === 'failure') return run;
       this.settle(child, run.value);
-      const { result, critical } = run.value;
+      const { result, critical, survives: survive } = run.value;
       if (!result) throw new Error('The damage was not resolved');
       if (result.total > 0 && !findCombatant(child.value, target).dead) {
         this.record(child, {
@@ -459,12 +550,63 @@ export class Combat<C extends CombatState = CombatState> {
           data: { id: target, amount: result.total },
         });
         this.change(child, target, (combatant) =>
-          takeDamage(combatant, result.total, { critical, knockOut }),
+          takeDamage(combatant, result.total, { critical, knockOut, survive }),
         );
         this.endOn(child, target, 'takes-damage');
         if (dealer) this.endOn(child, dealer.creature.id, 'deals-damage');
+        valueOf(child, await child.run(this.pipelines.hurt, (value) => value));
       }
       return run;
+    });
+  }
+
+  /**
+   * Hurts several creatures at once, as a breath or an explosion: one roll of
+   * the damage, and a saving throw for each of them. The dead are left out. In
+   * place of an attack, see `spendAttack`.
+   */
+  blast(
+    ctx: Context<C>,
+    { attacker = null, targets, save, half = true, parts }: BlastRequest,
+  ): Promise<Result<Blasted[]>> {
+    return this.action(ctx, 'Blast', async (child) => {
+      const thrown = parts.map(({ dice, ...part }) => {
+        const read = typeof dice === 'string' ? parseDice(dice) : dice;
+        return {
+          ...part,
+          dice: read,
+          rolls: rollDice(read, this.roller).rolls,
+        };
+      });
+      const done: Blasted[] = [];
+      for (const { id, situation } of targets) {
+        const victim = findCombatant(child.value, id);
+        if (victim.dead) continue;
+        const { difficulty } = save;
+        const made = await this.roll(
+          child,
+          victim,
+          savingThrow(victim.creature, save.ability, {
+            ...situation,
+            difficulty,
+          }),
+        );
+        const saved = made.result?.success === true;
+        const damage =
+          saved && !half
+            ? null
+            : valueOf(
+                child,
+                await this.damage(child, {
+                  target: id,
+                  attacker,
+                  halved: saved ? ['save'] : [],
+                  parts: thrown,
+                }),
+              );
+        done.push({ id, save: made, damage });
+      }
+      return done;
     });
   }
 
@@ -529,6 +671,34 @@ export class Combat<C extends CombatState = CombatState> {
     this.change(ctx, id, (value) => applyEffect(value, { ...effect, until }));
   }
 
+  /**
+   * Puts an effect that may change the size of a creature. Refused without the
+   * room for it, on a map.
+   */
+  resize(ctx: Context<C>, id: string, input: EffectInput): Promise<Result<C>> {
+    return this.act(ctx, 'Resize', async (child) => {
+      const size = () => sizeOf(formOf(findCombatant(child.value, id)));
+      const before = size();
+      this.apply(child, id, input);
+      if (size() !== before && this.placement?.resized?.(child, id) === false) {
+        child.refuse({ code: 'combat.no-room', detail: { id } });
+      }
+    });
+  }
+
+  /** Between two creatures, in feet; `null` when no map says it. */
+  distance(state: Readonly<C>, a: string, b: string): number | null {
+    if (a === b) return 0;
+    return this.placement?.distance?.(state, a, b) ?? null;
+  }
+
+  /** Whether a creature is in dim light or darkness, by the map or the game. */
+  isShaded(state: Readonly<C>, id: string): boolean {
+    return (
+      this.placement?.isShaded?.(state, id) ?? findCombatant(state, id).shaded
+    );
+  }
+
   /** Ends what an event ends on a combatant: a rest, an attack made… */
   endOn(ctx: Context<C>, id: string, event: EndingEvent): void {
     this.change(ctx, id, (value) =>
@@ -569,9 +739,14 @@ export class Combat<C extends CombatState = CombatState> {
    * Offers a reaction to a creature that can use one, and uses it; whether it
    * did. In the pipeline of a roll, `reactInRoll` does the same.
    */
-  async react(ctx: Context<C>, id: string, source: string): Promise<boolean> {
+  async react(
+    ctx: Context<C>,
+    id: string,
+    source: string,
+    target?: string,
+  ): Promise<boolean> {
     if (!statusOf(findCombatant(ctx.value, id)).reaction) return false;
-    const question = { creature: id, source };
+    const question = { creature: id, source, ...(target && { target }) };
     if (!(await ask(this.decide, 'reaction', question, ctx.signal))) {
       return false;
     }
@@ -586,6 +761,20 @@ export class Combat<C extends CombatState = CombatState> {
   spend(ctx: Context<C>, id: string, cost: Cost): Promise<Result<C>> {
     return this.act(ctx, 'Spend', async (child) => {
       this.pay(child, id, cost);
+    });
+  }
+
+  /**
+   * Uses one of the attacks of the Attack action, for what takes its place: the
+   * breath of a dragonborn…
+   */
+  spendAttack(
+    ctx: Context<C>,
+    id: string,
+    cost: Cost = 'action',
+  ): Promise<Result<C>> {
+    return this.act(ctx, 'Spend an attack', async (child) => {
+      this.payAttack(child, id, cost);
     });
   }
 
@@ -958,7 +1147,7 @@ export class Combat<C extends CombatState = CombatState> {
           detail: { weapon: UNARMED_STRIKE.id },
         });
       }
-      return this.overpower(child, request, (difficulty) => {
+      return this.overpower(child, request, 'grappled', (difficulty) => {
         this.change(child, target, (value) =>
           addCondition(value, {
             condition: 'grappled',
@@ -981,7 +1170,7 @@ export class Combat<C extends CombatState = CombatState> {
   ): Promise<Result<CombatTest>> {
     const { attacker, target } = request;
     return this.action(ctx, 'Shove', (child) =>
-      this.overpower(child, request, () =>
+      this.overpower(child, request, effect === 'prone' ? effect : null, () =>
         effect === 'push'
           ? this.push(child, target, attacker, SHOVE)
           : this.knockProne(child, target, attacker),
@@ -1022,6 +1211,7 @@ export class Combat<C extends CombatState = CombatState> {
         child,
         combatant,
         skill ? test(skill) : betterTest(test('athletics'), test('acrobatics')),
+        ['grappled'],
       );
       if (made.result?.success) this.free(child, id, grapple.source);
       return made;
@@ -1325,8 +1515,12 @@ export class Combat<C extends CombatState = CombatState> {
     ctx: Context<C>,
     combatant: Combatant,
     test: SheetTest,
+    against: readonly Condition[] = [],
   ): Promise<CombatTest> {
-    return valueOf(ctx, await this.test(ctx, combatTest(combatant, test)));
+    return valueOf(
+      ctx,
+      await this.test(ctx, combatTest(combatant, test, null, against)),
+    );
   }
 
   /** Pays for an action, then makes the check it asks for. */
@@ -1348,11 +1542,13 @@ export class Combat<C extends CombatState = CombatState> {
   private async overpower(
     ctx: Context<C>,
     request: ManeuverRequest,
+    condition: Condition | null,
     fn: (difficulty: number) => void | Promise<void>,
   ): Promise<CombatTest> {
     const { attacker, target, distance, cost = 'action' } = request;
     checkCount('distance', distance);
-    const { creature } = findCombatant(ctx.value, attacker);
+    const striker = findCombatant(ctx.value, attacker);
+    const { creature } = striker;
     const victim = findCombatant(ctx.value, target);
     this.checkTarget(ctx, attacker, target);
     if (distance > ADJACENT) {
@@ -1361,7 +1557,7 @@ export class Combat<C extends CombatState = CombatState> {
         detail: { distance, max: ADJACENT },
       });
     }
-    if (sizeGap(victim.creature, creature) > 1) {
+    if (sizeGap(formOf(victim), formOf(striker)) > 1) {
       ctx.refuse({ code: 'combat.too-large', detail: { id: target } });
     }
     this.payAttack(ctx, attacker, cost);
@@ -1374,6 +1570,7 @@ export class Combat<C extends CombatState = CombatState> {
       ctx,
       victim,
       request.save ? chosen[request.save] : betterTest(strength, dexterity),
+      condition ? [condition] : [],
     );
     if (!save.result?.success) await fn(difficulty);
     return save;
@@ -1399,6 +1596,33 @@ export class Combat<C extends CombatState = CombatState> {
       )
         ? removeCondition(value, 'grappled', grappler)
         : value,
+    );
+  }
+
+  /** After a change of size: who no longer fits on a mount falls from it. */
+  private refit(ctx: Context<C>, id: string): void {
+    for (const rider of [id, ...ridersOf(ctx.value, id)]) {
+      const { riding } = findCombatant(ctx.value, rider);
+      if (!riding) continue;
+      const [steed, load] = [riding.mount, rider].map((who) =>
+        formOf(findCombatant(ctx.value, who)),
+      );
+      if (sizeGap(steed, load) < 1) this.throwOff(ctx, rider);
+    }
+  }
+
+  /** Those who may act on a test, in the order of the fight. */
+  private witnessesOf(state: Readonly<C>, { creature }: CombatTest): Witness[] {
+    return Object.entries(state.combatants).flatMap(([id, combatant]) =>
+      !combatant.dead &&
+      combatant.effects.some((effect) => this.witnessing.has(effect.id))
+        ? [
+            {
+              ...statusOf(combatant),
+              distance: this.distance(state, creature, id),
+            },
+          ]
+        : [],
     );
   }
 
@@ -1465,6 +1689,7 @@ export class Combat<C extends CombatState = CombatState> {
   private settle(ctx: Context<C>, { spent }: Spendable): void {
     for (const spending of spent) {
       this.change(ctx, spending.creature, (value) => pay(value, spending));
+      if ('cost' in spending) this.endOn(ctx, spending.creature, 'acts');
     }
   }
 
@@ -1476,14 +1701,14 @@ export class Combat<C extends CombatState = CombatState> {
     const id = ctx.value.turn.current as string;
     const { dead, effects } = findCombatant(ctx.value, id);
     if (dead) return;
-    for (const { id: effect, source, save } of effects) {
+    for (const { id: effect, source, save, conditions } of effects) {
       if (save?.phase !== phase) continue;
       const combatant = findCombatant(ctx.value, id);
       const { ability, difficulty } = save;
       const test = savingThrow(combatant.creature, ability, { difficulty });
       const { result } = valueOf(
         ctx,
-        await this.test(ctx, combatTest(combatant, test)),
+        await this.test(ctx, combatTest(combatant, test, null, conditions)),
       );
       if (!result) throw new Error(`The save of "${effect}" was not resolved`);
       if (result.success) {
@@ -1543,12 +1768,18 @@ export class Combat<C extends CombatState = CombatState> {
     }
   }
 
-  /** `mount` for the actions that a controlled mount may take. */
+  /**
+   * `mount` for the actions that a controlled mount may take. An attack ends by
+   * itself, once rolled, what `acts` would end before it.
+   */
   private pay(
     ctx: Context<C>,
     id: string,
     cost: Cost,
-    { mount = false }: { mount?: boolean } = {},
+    {
+      mount = false,
+      attack = false,
+    }: { mount?: boolean; attack?: boolean } = {},
   ): void {
     const { budget } = this.checkAble(ctx, id);
     if (cost !== 'reaction') {
@@ -1562,18 +1793,25 @@ export class Combat<C extends CombatState = CombatState> {
     this.edit(ctx, id, (combatant) => {
       combatant.budget[cost] = false;
     });
+    if (!attack) this.endOn(ctx, id, 'acts');
   }
 
   /** One Attack action pays for all the attacks it gives. */
-  private payAttack(ctx: Context<C>, id: string, cost: Cost | null): void {
+  private payAttack(
+    ctx: Context<C>,
+    id: string,
+    cost: Cost | null,
+    { attack = false }: { attack?: boolean } = {},
+  ): void {
     const { budget, attacksPerAction } = this.checkAble(ctx, id);
     if (cost === null) return;
-    if (cost !== 'action') return this.pay(ctx, id, cost);
+    if (cost !== 'action') return this.pay(ctx, id, cost, { attack });
     this.checkTurn(ctx, id);
     const more = budget.attacks > 0;
-    if (!more) this.pay(ctx, id, cost);
+    if (!more) this.pay(ctx, id, cost, { attack });
     this.edit(ctx, id, (combatant) => {
-      if (!more) combatant.budget.fired = [];
+      if (!more)
+        Object.assign(combatant.budget, { fired: [], followUp: 'attack' });
       combatant.budget.attacks = more
         ? budget.attacks - 1
         : attacksPerAction - 1;
@@ -1638,7 +1876,8 @@ export class Combat<C extends CombatState = CombatState> {
     ) {
       ctx.refuse(refusal);
     }
-    if (mastery !== 'nick') this.pay(ctx, attacker, 'bonusAction');
+    if (mastery !== 'nick')
+      this.pay(ctx, attacker, 'bonusAction', { attack: true });
     this.edit(ctx, attacker, (draft) => {
       draft.budget.lightUsed = true;
     });
@@ -1680,9 +1919,10 @@ export class Combat<C extends CombatState = CombatState> {
   private checkHands(
     ctx: Context<C>,
     attacker: Combatant,
-    { id, properties }: Weapon,
+    weapon: Weapon,
     twoHands: boolean,
   ): void {
+    const { id, properties } = weapon;
     if (properties.includes('natural')) return;
     const detail = { weapon: id };
     if (!attacker.wielded.includes(id)) {
@@ -1690,9 +1930,7 @@ export class Combat<C extends CombatState = CombatState> {
     }
     // The other hand holds the weapon too, or loads it.
     const both =
-      twoHands ||
-      (properties.includes('two-handed') &&
-        !(attacker.riding && properties.includes('mounted'))) ||
+      isInBothHands(attacker, weapon, twoHands) ||
       properties.includes('ammunition');
     if (both && handsLeft(ctx.value, attacker.creature.id) < 1) {
       ctx.refuse({ code: 'combat.no-free-hand', detail });
@@ -1736,7 +1974,7 @@ export class Combat<C extends CombatState = CombatState> {
         this.checkHands(ctx, attacker, weapon, twoHands);
         if (extra) this.payExtra(ctx, attack, extra);
         else {
-          this.payAttack(ctx, request.attacker, cost);
+          this.payAttack(ctx, request.attacker, cost, { attack: true });
           if (cost === 'action') this.track(ctx, attack);
         }
 
@@ -1783,16 +2021,25 @@ export class Combat<C extends CombatState = CombatState> {
       order: attackOrder.damage,
       middleware: async (ctx) => {
         const { attack, request, attacker, weapon } = read(ctx);
-        const result = attack.test?.result;
-        if (result?.success) {
+        const { test } = attack;
+        const result = test?.result;
+        if (test && result?.success) {
           const run = await this.damage(ctx, {
             target: request.target,
             attacker: request.attacker,
             critical: result.critical,
             knockOut: request.knockOut,
+            strike: {
+              weapon,
+              thrown: attack.thrown,
+              twoHands: isInBothHands(attacker, weapon, request.twoHands),
+              ability: abilityBonus(attacker.creature, test.ability),
+              natural: result.natural,
+              extra: request.extra ?? null,
+            },
             parts: [
               weaponDamage(attacker.creature, weapon, {
-                ability: attack.test?.ability,
+                ability: test.ability,
                 twoHands:
                   request.twoHands || weapon.properties.includes('two-handed'),
                 extra: request.extra !== undefined,
@@ -1850,6 +2097,9 @@ export class Combat<C extends CombatState = CombatState> {
           this.edit(ctx, other, (combatant) => {
             combatant.budget.cleave = null;
           });
+        }
+        for (const other of Object.keys(ctx.value.combatants)) {
+          this.recover(ctx, other, 'each-turn');
         }
         if (!findCombatant(ctx.value, id).dead) {
           this.recover(ctx, id, 'turn-start');

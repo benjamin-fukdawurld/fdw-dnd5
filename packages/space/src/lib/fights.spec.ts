@@ -294,7 +294,8 @@ describe('a whole fight on a map, at random', () => {
           });
 
           let { state } = await space.begin(Object.values(all), field);
-          while (left.length > 0 && state.turn.order.length > 1) {
+          // The last two may die in the same turn.
+          while (left.length > 0 && state.turn.current !== null) {
             const run = await combat.turn.run(state);
             if (run.status === 'failure') throw new Error(run.reason.code);
             expect(replay(state, run.journal)).toEqual(run.value);

@@ -7,6 +7,7 @@ import {
 } from '@fdw-dnd5/effects';
 import type { Combat } from './combat.js';
 import { findWeapon } from './combatant.js';
+import { formOf } from './conditions.js';
 import type { EffectDefinition, EffectHook } from './definitions.js';
 import { strikeDifficulty } from './maneuvers.js';
 import { findCombatant, nextRoundOf, valueOf, type Context } from './state.js';
@@ -152,7 +153,7 @@ export async function applyMastery<C extends CombatState>(
       break;
     case 'push':
       // Large or smaller.
-      if (sizeGap(victim.creature, { size: 'large' }) <= 0) {
+      if (sizeGap(formOf(victim), { size: 'large' }) <= 0) {
         await combat.push(ctx, target, attacker, PUSH);
       }
       break;
@@ -179,7 +180,7 @@ export async function applyMastery<C extends CombatState>(
       const save = savingThrow(victim.creature, 'constitution', { difficulty });
       const { result } = valueOf(
         ctx,
-        await combat.test(ctx, combatTest(victim, save)),
+        await combat.test(ctx, combatTest(victim, save, null, ['prone'])),
       );
       if (!result?.success) {
         await combat.knockProne(ctx, target, attacker);

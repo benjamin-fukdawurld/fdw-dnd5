@@ -897,6 +897,7 @@ describe('a turn', () => {
         light: [{ weapon: 'dagger', thrown: true }],
         lightUsed: true,
         cleave: { weapon: 'greataxe', target: 'orc', used: true },
+        followUp: 'attack',
       },
     };
     const { combatants } = await turn(fight(spent));

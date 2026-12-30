@@ -1,6 +1,6 @@
 # `@fdw-dnd5/effects`
 
-Statut : implémenté le 29 décembre 2026 (lot 4).
+Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7).
 
 Le socle de tout ce qui dure : les effets actifs, les conditions, les durées, les ressources, et les décisions que les règles demandent au jeu. [`combat`](combat.md) les fait agir.
 
@@ -17,11 +17,23 @@ interface ActiveEffect {
   save: { ability; difficulty; phase } | null;
   potency: number;
   conditions: Condition[];
-  modifiers: { armorClass?; speed? };
+  modifiers: {
+    armorClass?;
+    armored?;
+    speed?; // s'ajoutent
+    size?;
+    senses?;
+    speeds?;
+    nimble?;
+    hidesBehind?;
+    dragsFreely?;
+    pierces?;
+  };
   data: Record<string, Scalar | Scalar[]>;
 }
 
-(createEffect, addEffect, removeEffect, applyingEffects, sumModifiers);
+(createEffect, addEffect, removeEffect, applyingEffects);
+(sumModifiers, modifiersOf);
 (expireEffects, elapseEffects, endEffectsOn, effectsInTurns, effectsInTime);
 (conditionsOf, hasCondition, isIncapacitated);
 (lasting, inSeconds, toTurns, toTime);
@@ -53,3 +65,7 @@ function effectMiddleware(
 - **Trois sortes de questions suffisent** : une réaction, un dé à relancer, un choix parmi des options. La liste est fermée, pour qu'une interface puisse toutes les traiter. `null` décline toujours ; une réponse qui n'était pas proposée plante.
 - **Une réaction peut nommer sa cible** (`target`), pour qu'une interface dise contre qui : une attaque d'opportunité le fait.
 - **Un nom sans définition n'est pas une erreur** : beaucoup d'effets ne sont que des données. Une faute de frappe passe donc inaperçue ; les catalogues de `srd` le vérifieront.
+- **Ce qui se lit sans dés ni pipeline est un `modifier`** : la taille, les sens, les vitesses, le droit de passer ou de se cacher. Les fonctions pures de `combat` et de `space` n'ont pas à connaître le nom d'un trait.
+- **Un sens ou une vitesse ne s'ajoute pas** : le plus haut compte, celui de la créature compris. `'walk'` suit la vitesse de marche, même quand elle change.
+- **`acts` et `attacks` sont deux événements** : une attaque garde l'avantage de l'effet qu'elle termine.
+- **`effects` dépend de `character`**, pour les types de la taille et des sens.

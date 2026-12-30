@@ -4,6 +4,14 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 7, étape 2 : les traits et les dons en combat.** Le lot 7 est terminé. Ce qui dépend d'un sort ou d'un repos est aux lots 8 à 10.
+  - `srd` gagne `@fdw-dnd5/srd/traits` ([design](design/srd.md)) : les traits des neuf espèces, Vigilant, Agresseur sauvage, Lutteur, les quatre styles de combat et les faveurs épiques. Ce qui aide toujours agit tout seul, le reste se demande au joueur ou s'appelle à son tour.
+  - `combatantOf` pose les effets et les ressources d'après la fiche, et `Combat` reçoit leurs définitions.
+  - `combat` gagne deux moments (`onHurt`, `onWitnessed`), `blast` pour une zone, `spendAttack`, `resize` et `swapInitiative`. `effects` change aussi la taille, les sens et les vitesses.
+  - `space` limite une téléportation, fait grandir une créature, et laisse un halfelin passer et se cacher derrière plus grand que lui.
+  - `@fdw-tgk/turn` gagne `swap`, qui échange deux places.
+  - Un guide, un tutoriel, « Le souffle du dragon », avec un exemple vivant, testé. Des combats tirés au hasard opposent des créatures aux traits et aux dons tirés au hasard.
+  - Le test au hasard de `space` échouait quand les deux derniers combattants mouraient au même tour : il s'arrête désormais là.
 - **Lot 7, étape 1 : créer un personnage et le faire évoluer**, selon le [design](design/character.md) de `character`. Les traits et les dons qui n'agissent qu'en combat sont l'étape 2.
   - `character` garde les décisions du joueur dans un `Build`. `resolveBuild` en tire la fiche, les choix restants et les erreurs, niveau par niveau.
   - Les trois méthodes pour les caractéristiques, les espèces, les historiques, les langues, l'alignement, les dons et leurs prérequis, l'expérience, le multiclassage, les dés de vie lancés.

@@ -3,6 +3,7 @@ import {
   endOrder,
   findCombatant,
   findWeapon,
+  formOf,
   movementCost,
   movementLeft,
   valueOf,
@@ -32,18 +33,27 @@ import {
   checkElevation,
   closestPlace,
   distanceBetween,
+  fitAt,
   groupOf,
   isAlly,
   isFree,
   isTogether,
   occupantsAt,
+  squaresOf,
   othersOn,
   tilesUnder,
   tokenOf,
   type OnMap,
 } from './battlefield.js';
 import { canStep, stepTo, type RouteOptions } from './routes.js';
-import { lineOfAttack, sees, sightSituation, watchersOf } from './sight.js';
+import {
+  isShaded,
+  lineOfAttack,
+  sees,
+  sightSituation,
+  viewOfArea,
+  watchersOf,
+} from './sight.js';
 import type { Battlefield, Moved, Place, SpaceState } from './types.js';
 import { centerOf } from './zones.js';
 
@@ -81,6 +91,9 @@ export class Space<C extends SpaceState = SpaceState> {
         const place = this.beside(ctx.value, id, mount);
         if (place) this.put(ctx, id, place);
       },
+      distance: distanceBetween,
+      isShaded,
+      resized: (ctx, id) => this.settle(ctx, id),
     };
     combat.turn.end.use({
       label: 'Shared space',
@@ -198,14 +211,44 @@ export class Space<C extends SpaceState = SpaceState> {
   /**
    * Makes a creature appear elsewhere, or in the closest free place, without
    * provoking anyone. It leaves its mount, and takes along who rides it.
+   * `within` is how far it can go, in feet, and `sight` asks it to see where.
    */
-  teleport(ctx: Context<C>, id: string, to: Place): Promise<Result<Place>> {
+  teleport(
+    ctx: Context<C>,
+    id: string,
+    to: Place,
+    {
+      within = Infinity,
+      sight = false,
+    }: { within?: number; sight?: boolean } = {},
+  ): Promise<Result<Place>> {
     checkElevation(to.elevation ?? 0);
     return this.combat.action(ctx, 'Teleport', async (child) => {
+      const from = tokenOf(child.value, id);
+      const far = (place: Place) =>
+        SQUARE *
+        Math.max(
+          Math.abs(place.x - from.x),
+          Math.abs(place.y - from.y),
+          Math.abs((place.elevation ?? 0) - from.elevation) / SQUARE,
+        );
+      const feet = far(to);
+      if (feet > within) {
+        child.refuse({ code: 'combat.too-far', detail: { feet, max: within } });
+      }
+      const area = { x: to.x, y: to.y, size: 1 };
+      if (sight && !viewOfArea(child.value, id, area, feet)) {
+        return this.block(child, to);
+      }
       this.combat.change(child, id, (value) =>
         value.riding ? { ...value, riding: null } : value,
       );
-      const place = closestPlace(child.value, id, to);
+      const place = closestPlace(
+        child.value,
+        id,
+        to,
+        (at) => far(at) <= within,
+      );
       if (!place) return this.block(child, to);
       this.put(child, id, place);
       this.loosen(child, id);
@@ -583,13 +626,37 @@ export class Space<C extends SpaceState = SpaceState> {
 
   /** Who ends its turn in the space of another one falls prone. */
   private async crowd(ctx: Context<C>, id: string): Promise<void> {
-    const { creature, dead, riding } = findCombatant(ctx.value, id);
-    if (dead || riding || sizeOf(creature) === 'tiny') return;
+    const combatant = findCombatant(ctx.value, id);
+    const { dead, riding } = combatant;
+    const form = formOf(combatant);
+    if (dead || riding || sizeOf(form) === 'tiny') return;
     const isCrowded = occupantsAt(ctx.value, id, tokenOf(ctx.value, id)).some(
-      (other) =>
-        sizeGap(creature, findCombatant(ctx.value, other).creature) <= 0,
+      (other) => sizeGap(form, formOf(findCombatant(ctx.value, other))) <= 0,
     );
     if (isCrowded) await this.combat.knockProne(ctx, id);
+  }
+
+  /** Finds the room for the new size of a creature, over where it stands. */
+  private settle(ctx: Context<C>, id: string): boolean {
+    const { value } = ctx;
+    const combatant = findCombatant(value, id);
+    // On its mount, it has no space of its own.
+    if (combatant.riding) return true;
+    const token = tokenOf(value, id);
+    const form = formOf(combatant);
+    const size = squaresOf(form);
+    const place = closestPlace(value, id, token, ({ x, y }) => {
+      const [dx, dy] = [token.x - x, token.y - y];
+      return (
+        Math.min(dx, dy) >= 0 &&
+        Math.max(dx, dy) < size &&
+        fitAt(value.space, sizeOf(form), { x, y })?.narrow === false
+      );
+    });
+    if (!place) return false;
+    this.put(ctx, id, place);
+    this.loosen(ctx, id);
+    return true;
   }
 
   /** A free place within 5 feet of a creature, the closest to `near`. */

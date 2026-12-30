@@ -14,7 +14,13 @@
       "path": "../character/tsconfig.lib.json"
     },
     {
+      "path": "../combat/tsconfig.lib.json"
+    },
+    {
       "path": "../core/tsconfig.lib.json"
+    },
+    {
+      "path": "../effects/tsconfig.lib.json"
     },
     {
       "path": "../equipment/tsconfig.lib.json"

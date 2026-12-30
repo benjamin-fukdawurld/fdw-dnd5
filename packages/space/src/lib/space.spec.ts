@@ -9,7 +9,12 @@ import {
   type CombatantInput,
   type Context,
 } from '@fdw-dnd5/combat';
-import { hasCondition, type Decide } from '@fdw-dnd5/effects';
+import {
+  createEffect,
+  hasCondition,
+  type Decide,
+  type Modifiers,
+} from '@fdw-dnd5/effects';
 import { createGear, type Weapon } from '@fdw-dnd5/equipment';
 import { defineOrders } from '@fdw-kit/pipeline';
 import { loadedRoller } from '@fdw-tgk/dice';
@@ -27,6 +32,7 @@ import {
   distanceBetween,
   findRoute,
   fitAt,
+  isShaded,
   isFree,
   lightAt,
   occupantsAt,
@@ -618,7 +624,133 @@ describe('pushed and pulled', () => {
   });
 });
 
+/** What a feature changes on who has it. */
+const having = (modifiers: Modifiers) => ({
+  effects: [createEffect({ id: 'trait', modifiers })],
+});
+
+describe('what the features of a creature change on the map', () => {
+  it('goes through a creature one size larger, but does not stay there', async () => {
+    const { state, space } = await fight('Ab.', {
+      A: { size: 'small', ...having({ nimble: true }) },
+      b: {},
+    });
+    expect(canPass(state, 'A', 'b')).toBe(true);
+    expect(canPass(state, 'b', 'A')).toBe(false);
+    expect(findRoute(state, 'A', at(2, 0))?.feet).toBe(15);
+    expect(findRoute(state, 'A', at(1, 0))).toBeNull();
+    expect(space).toBeInstanceOf(Space);
+    const plain = await fight('Ab.', { A: { size: 'small' } });
+    expect(canPass(plain.state, 'A', 'b')).toBe(false);
+  });
+
+  it('hides behind a larger creature', async () => {
+    const small = { size: 'small', ...having({ hidesBehind: true }) } as const;
+    const drawing = '.....\nA.C.b\n.....';
+    const hidden = await fight(drawing, { A: small }, { dice: [18] });
+    expect(watchersOf(hidden.state, 'A')).toEqual([]);
+    const { value } = await play(hidden, (ctx) => hidden.space.hide(ctx, 'A'));
+    expect(value.status).toBe('success');
+    // Not one of its size, nor beside the way, nor without knowing how.
+    const same = await fight(drawing, { A: small, C: { size: 'small' } });
+    expect(watchersOf(same.state, 'A')).toEqual(['b']);
+    const beside = await fight('..C..\n.....\nA...b', { A: small });
+    expect(watchersOf(beside.state, 'A')).toEqual(['b']);
+    const plain = await fight(drawing, { A: { size: 'small' } });
+    expect(watchersOf(plain.state, 'A')).toEqual(['b']);
+  });
+
+  it('feels and sees with the senses it gains', async () => {
+    const senses = { tremorsense: 60, darkvision: 60 };
+    const { state } = await fight(
+      'A..b',
+      { A: having({ senses }) },
+      {
+        ambient: 'dark',
+      },
+    );
+    expect(viewOf(state, 'A', 'b')).toBe('dim');
+    expect(perceives(state, 'A', 'b')).toBe(true);
+    expect(viewOf(state, 'b', 'A')).toBeNull();
+  });
+
+  it('grows where there is room, over where it stands', async () => {
+    const grow = async (drawing: string) => {
+      const game = await fight(drawing);
+      const { state, value } = await play(game, (ctx) =>
+        game.combat.resize(ctx, 'A', {
+          id: 'form',
+          modifiers: { size: 'large' },
+        }),
+      );
+      return refusalOf(value) ?? [spot(state, 'A'), areaOf(state, 'A').size];
+    };
+    expect(await grow('A..\n...')).toEqual([at(0, 0), 2]);
+    // The wall is on its right, and an enemy below.
+    expect(await grow('...\n.A#\n.b.')).toEqual([at(0, 0), 2]);
+    expect(await grow('#.#\n.A.\n#.#')).toBe('combat.no-room');
+    expect(await grow('.b.\nbAb\n.b.'.replaceAll('b', '#'))).toBe(
+      'combat.no-room',
+    );
+  });
+
+  it('grows on its mount, if it is large enough', async () => {
+    const game = await fight('m...\n....\n....', {
+      R: { riding: { mount: 'm', controlled: false } },
+      m: { size: 'huge', side: 'heroes' },
+    });
+    const { state } = await play(game, (ctx) =>
+      game.combat.resize(ctx, 'R', {
+        id: 'form',
+        modifiers: { size: 'large' },
+      }),
+    );
+    expect(state.combatants['R'].riding).not.toBeNull();
+    expect(spot(state, 'R')).toEqual(at(0, 0));
+  });
+
+  it('is in the shadows when all of its space is', async () => {
+    const lights = { torch: { at: at(0, 0), bright: 5, dim: 5 } };
+    const { state, combat } = await fight(
+      '.A.b\n..C.\n....',
+      { C: { size: 'large' } },
+      { ambient: 'dark', lights },
+    );
+    expect(['A', 'b', 'C'].map((id) => isShaded(state, id))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(combat.isShaded(state, 'b')).toBe(true);
+    expect(combat.distance(state, 'A', 'b')).toBe(10);
+  });
+});
+
 describe('teleported, falling, jumping', () => {
+  it('goes only so far, and only where it sees', async () => {
+    const game = await fight('A...#.b');
+    const { value, state } = await play(game, async (ctx) => {
+      const go = (x: number, elevation = 0) =>
+        game.space.teleport(ctx, 'A', at(x, 0, elevation), {
+          within: 15,
+          sight: true,
+        });
+      return [
+        refusalOf(await go(4)),
+        refusalOf(await go(0, 20)),
+        refusalOf(await go(3)),
+        refusalOf(await go(5)),
+      ];
+    });
+    expect(value).toEqual([
+      'combat.too-far',
+      'combat.too-far',
+      undefined,
+      'combat.blocked',
+    ]);
+    expect(spot(state, 'A')).toEqual(at(3, 0));
+  });
+
   it('appears in the closest free place', async () => {
     const game = await fight('Ab.#');
     const { value } = await play(game, async (ctx) => [

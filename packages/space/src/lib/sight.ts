@@ -1,11 +1,13 @@
-import type { Situation } from '@fdw-dnd5/character';
+import { sizeGap, type Situation } from '@fdw-dnd5/character';
 import {
   canSee,
   findCombatant,
+  formOf,
   statusOf,
   type Cover,
   type Side,
 } from '@fdw-dnd5/combat';
+import { modifiersOf } from '@fdw-dnd5/effects';
 import {
   areaCells,
   cellKey,
@@ -114,6 +116,7 @@ function bodiesBetween(
   state: OnMap,
   origin: string | null,
   target: string,
+  accept: (id: string) => boolean = () => true,
 ): Set<string> {
   const ends = [target, ...(origin === null ? [] : [origin])];
   const heights = ends.map((id) => heightsOf(state, id));
@@ -124,7 +127,8 @@ function bodiesBetween(
     return (
       !ends.some((end) => isTogether(state, id, end)) &&
       body.low < high &&
-      body.high > low
+      body.high > low &&
+      accept(id)
     );
   });
   return new Set(
@@ -157,6 +161,13 @@ export function lightAt(state: OnMap, cell: Cell): Illumination {
   return LEVELS[best];
 }
 
+/** Whether a creature is in dim light or darkness, all of its space. */
+export function isShaded(state: OnMap, id: string): boolean {
+  return areaCells(areaOf(state, id)).every(
+    (cell) => lightAt(state, cell) !== 'bright',
+  );
+}
+
 /**
  * How well the light, the fog and the obstacles let a creature see another
  * one, with its senses: `clear`, `dim` when lightly obscured, or `null`. The
@@ -167,15 +178,24 @@ export function viewOf(
   seer: string,
   target: string,
 ): 'clear' | 'dim' | null {
-  const { space } = state;
   const distance = distanceBetween(state, seer, target);
+  return viewOfArea(state, seer, areaOf(state, target), distance);
+}
+
+/** The same, of a part of the map at some distance. */
+export function viewOfArea(
+  state: OnMap,
+  seer: string,
+  to: Area,
+  distance: number,
+): 'clear' | 'dim' | null {
+  const { space } = state;
   const from = areaOf(state, seer);
-  const to = areaOf(state, target);
   const {
     blindsight = 0,
     darkvision = 0,
     truesight = 0,
-  } = findCombatant(state, seer).creature.senses ?? {};
+  } = formOf(findCombatant(state, seer)).senses ?? {};
   if (blindsight >= distance && hasLineOfSight(from, to, wallsOf(space))) {
     return 'clear';
   }
@@ -212,7 +232,7 @@ export function sees(state: OnMap, seer: string, target: string): boolean {
  * on the ground with `tremorsense`, even behind a wall.
  */
 export function perceives(state: OnMap, seer: string, target: string): boolean {
-  const { tremorsense = 0 } = findCombatant(state, seer).creature.senses ?? {};
+  const { tremorsense = 0 } = formOf(findCombatant(state, seer)).senses ?? {};
   return (
     sees(state, seer, target) ||
     (tremorsense >= distanceBetween(state, seer, target) &&
@@ -250,13 +270,34 @@ export function sightSituation(
 
 /**
  * Who keeps a creature from hiding: the enemies that see it. Out of the sight
- * of all of them, it is behind something, or heavily obscured.
+ * of all of them, it is behind something, or heavily obscured. For some, being
+ * behind a larger creature is enough.
  */
 export function watchersOf(state: OnMap, id: string): string[] {
   return othersOn(state, id).filter(
     (other) =>
       !isAlly(state, id, other) &&
       !isTogether(state, id, other) &&
-      sees(state, other, id),
+      sees(state, other, id) &&
+      !isBehindLarger(state, id, other),
   );
+}
+
+/** Whether larger creatures hide one that knows how to use them. */
+function isBehindLarger(state: OnMap, id: string, seer: string): boolean {
+  const hider = findCombatant(state, id);
+  if (!modifiersOf(hider.effects, 'hidesBehind').some(Boolean)) return false;
+  const bodies = bodiesBetween(
+    state,
+    seer,
+    id,
+    (other) => sizeGap(formOf(findCombatant(state, other)), formOf(hider)) >= 1,
+  );
+  // In the way from the middle of one to the middle of the other.
+  const [start, end] = [seer, id].map((who): Vantage => {
+    const { x, y, size } = areaOf(state, who);
+    const point = { x: x + size / 2, y: y + size / 2 };
+    return { point, cells: cellsAround(point) };
+  });
+  return !isLineClear(start, end, (cell) => bodies.has(cellKey(cell)));
 }

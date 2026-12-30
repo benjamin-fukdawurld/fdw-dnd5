@@ -61,6 +61,12 @@
       "import": "./dist/tools.js",
       "default": "./dist/tools.js"
     },
+    "./traits": {
+      "@fdw-dnd5/source": "./src/traits.ts",
+      "types": "./dist/traits.d.ts",
+      "import": "./dist/traits.js",
+      "default": "./dist/traits.js"
+    },
     "./weapons": {
       "@fdw-dnd5/source": "./src/weapons.ts",
       "types": "./dist/weapons.d.ts",
@@ -74,8 +80,12 @@
   ],
   "dependencies": {
     "@fdw-dnd5/character": "0.0.1",
+    "@fdw-dnd5/combat": "0.0.1",
     "@fdw-dnd5/core": "0.0.1",
+    "@fdw-dnd5/effects": "0.0.1",
     "@fdw-dnd5/equipment": "0.0.1",
+    "@fdw-kit/pipeline": "0.0.1",
+    "@fdw-tgk/dice": "0.0.1",
     "tslib": "^2.3.0"
   }
 }

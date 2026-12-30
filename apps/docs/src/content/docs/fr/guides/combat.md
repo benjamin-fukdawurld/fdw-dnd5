@@ -27,7 +27,7 @@ const { state, initiative } = await combat.begin([doran, goblin], {
 });
 ```
 
-Pour un personnage fait avec [`resolveBuild`](/fdw-dnd5/fr/guides/creation/), `combatantOf(sheet, { gear })` remplit le reste.
+Pour un personnage fait avec [`resolveBuild`](/fdw-dnd5/fr/guides/creation/), `combatantOf(sheet, { gear })` remplit le reste. Son espèce et ses dons agissent aussi avec [`TRAITS`](/fdw-dnd5/fr/guides/traits/).
 
 `state.turn` contient l'ordre des tours, `state.combatants` les créatures par identifiant. Votre jeu peut ajouter ses champs à l'état.
 
@@ -80,14 +80,17 @@ Toutes prennent le contexte d'un middleware posé sur l'état.
 | `grapple`, `shove`, `escape`, `release`                                     | Voir [plus bas](#empoigner-et-bousculer)                                 |
 | `leaveReach(ctx, id, threats)`                                              | Propose les attaques d'opportunité                                       |
 | `spend(ctx, id, cost)`                                                      | Utilise une action pour ce que votre jeu fait lui-même                   |
+| `spendAttack(ctx, id)`                                                      | Utilise une des attaques de l'action Attaquer                            |
 | `test(ctx, test)`                                                           | Une sauvegarde ou un test, préparé avec `combatTest`                     |
 | `damage(ctx, request)`, `heal(ctx, request)`                                | Lance, puis applique                                                     |
+| `blast(ctx, { attacker, targets, save, parts })`                            | Lance les dégâts une fois, avec une sauvegarde pour chaque cible         |
+| `resize(ctx, id, effect)`                                                   | Pose un effet qui change la taille, si la carte a la place               |
 | `change(ctx, id, fn)`                                                       | Applique à un combattant une des fonctions vues plus bas                 |
 | `apply(ctx, id, effect)`                                                    | Pose un effet sur un combattant                                          |
 | `endOn(ctx, id, event)`                                                     | Met fin aux effets qu'un événement termine                               |
 | `use(ctx, id, resource, amount)`                                            | Dépense une ressource                                                    |
 | `recover(ctx, id, event)`                                                   | Rend les ressources qu'un événement rend                                 |
-| `react(ctx, id, source)`                                                    | Propose une réaction ; dit si elle a servi                               |
+| `react(ctx, id, source, target)`                                            | Propose une réaction ; dit si elle a servi                               |
 
 La plupart acceptent un `cost`, pour une capacité qui en fait une action bonus, et celles qui lancent un dé une `situation`.
 
@@ -103,6 +106,7 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 | `combat.no-ammunition`                                    | Plus rien à tirer                                                                      |
 | `combat.loading`                                          | L'arme a déjà tiré avec cette action                                                   |
 | `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                                   |
+| `combat.no-follow-up`                                     | Ne se fait qu'après l'action Attaquer, au même tour                                    |
 | `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                             |
 | `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                                     |
 | `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                                      |
@@ -114,6 +118,7 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 | `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | Elle chevauche, elle ne chevauche pas, ou ne peut pas monter cette créature            |
 | `combat.controlled`                                       | Une monture contrôlée ne fait que foncer, se désengager et esquiver                    |
 | `combat.blocked`, `combat.occupied`, `combat.in-sight`    | Sur une [carte](/fdw-dnd5/fr/guides/space/) : un mur, une créature, un ennemi qui voit |
+| `combat.no-room`, `combat.lit`                            | La place manque pour grandir ; la créature est en pleine lumière                       |
 | `combat.prevented`                                        | Pour les effets de votre jeu                                                           |
 
 ## Attaquer
@@ -299,8 +304,10 @@ combat.register(uncannyDodge);
 | -------------------------- | -------------------------------------------------------- | ---------- |
 | `onTest`                   | Le porteur fait un test de d20, avant le jet             | Le test    |
 | `onTargeted`               | Une attaque est lancée contre le porteur                 | Le test    |
+| `onWitnessed`              | Quelqu'un a fait un test de d20, avant qu'il s'applique  | Le test    |
 | `onDamageDealt`            | Le porteur inflige des dégâts, avant le jet              | Les dégâts |
 | `onDamageTaken`            | Le porteur subit des dégâts, avant leur calcul           | Les dégâts |
+| `onHurt`                   | Le porteur a perdu des points de vie                     | L'état     |
 | `onHealed`                 | Le porteur est soigné, avant le jet                      | Les soins  |
 | `onAttack`                 | Le porteur attaque, avant le jet                         | L'état     |
 | `onAttacked`               | Le porteur est attaqué : le jet est fait, pas les dégâts | L'état     |
@@ -318,6 +325,7 @@ Ce qui n'appartient à aucune créature se pose directement sur un pipeline, ent
 | -------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
 | `combat.pipelines.test`    | `d20Order` : `roll`, `resolve`                       | Tous les tests de d20, avec `roller` et `target` |
 | `combat.pipelines.damage`  | `damageOrder` : `roll`, `resolve`                    | Les dégâts                                       |
+| `combat.pipelines.hurt`    | `hurtOrder` : `react`                                | Tout l'état, avec `pending.damage`               |
 | `combat.pipelines.healing` | `healingOrder` : `roll`, `resolve`                   | Les soins                                        |
 | `combat.pipelines.attack`  | `attackOrder` : `check`, `roll`, `damage`, `mastery` | Tout l'état, avec `pending.attack`               |
 
@@ -348,7 +356,11 @@ const run = await combat.action(ctx, 'Prier', async (child) => {
 
 `action` fait plusieurs choses en une : un refus les défait toutes, et le tour continue. `valueOf` donne la valeur d'une action, ou refuse avec elle. `movementCost` dit ce que coûterait un déplacement.
 
-Un jeu qui a sa propre carte remplit `combat.placement`, pour déplacer ceux qui sont poussés ou désarçonnés.
+Un jeu qui a sa propre carte remplit `combat.placement`, pour déplacer ceux qui sont poussés ou désarçonnés. Il peut aussi y donner les distances (`distance`), les ombres (`isShaded`) et la place pour grandir (`resized`).
+
+## Échanger deux initiatives
+
+`swapInitiative(state, 'ana', 'bo')` échange leurs places, avant le premier tour. Une monture contrôlée suit son cavalier.
 
 ## Après le combat
 

@@ -52,23 +52,25 @@ A square may be:
 
 `space` has the actions that depend on the positions. They take the place of those of `combat`, without the `distance`, the `cover` and `unseen`. The others stay on `combat`.
 
-| Method                                           | What the map adds                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `attack(ctx, request)`                           | The distance, the cover, the light, any enemy next to a shooter                    |
-| `grapple`, `shove`                               | The distance; a creature that is pushed moves                                      |
-| `move(ctx, id, path, { movement, dragging })`    | See [below](#move)                                                                 |
-| `jump(ctx, id, to, { running })`                 | A long jump, in a straight line                                                    |
-| `mount(ctx, id, mount)`, `dismount(ctx, id, to)` | Within 5 feet; the rider then moves with the mount                                 |
-| `help`, `firstAid`                               | Within 5 feet                                                                      |
-| `hide(ctx, id)`                                  | Refused with `combat.in-sight` when an enemy sees the creature                     |
-| `search(ctx, id, { skill, target })`             | Harder in a dim light, failed when nothing is seen; `sight: false` to use the ears |
-| `teleport(ctx, id, to)`                          | To the closest free place, without provoking anyone                                |
-| `fall(ctx, id, { to })`                          | From its elevation down to the floor, or to `to`                                   |
-| `put(ctx, id, place)`                            | Moves a creature, without any rule                                                 |
+| Method                                           | What the map adds                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `attack(ctx, request)`                           | The distance, the cover, the light, any enemy next to a shooter                                   |
+| `grapple`, `shove`                               | The distance; a creature that is pushed moves                                                     |
+| `move(ctx, id, path, { movement, dragging })`    | See [below](#move)                                                                                |
+| `jump(ctx, id, to, { running })`                 | A long jump, in a straight line                                                                   |
+| `mount(ctx, id, mount)`, `dismount(ctx, id, to)` | Within 5 feet; the rider then moves with the mount                                                |
+| `help`, `firstAid`                               | Within 5 feet                                                                                     |
+| `hide(ctx, id)`                                  | Refused with `combat.in-sight` when an enemy sees the creature                                    |
+| `search(ctx, id, { skill, target })`             | Harder in a dim light, failed when nothing is seen; `sight: false` to use the ears                |
+| `teleport(ctx, id, to, { within, sight })`       | To the closest free place, without provoking anyone; `within` some feet, and in view with `sight` |
+| `fall(ctx, id, { to })`                          | From its elevation down to the floor, or to `to`                                                  |
+| `put(ctx, id, place)`                            | Moves a creature, without any rule                                                                |
 
 `combat.push(ctx, id, by, feet, { pull })`, and the masteries that use it, move the creature by themselves: straight away from `by`, a creature or a point, until something stops it.
 
 On the map, a grapple also ends when the two are more than 5 feet apart, or more than the `reach` in the data of the effect.
+
+`combat.resize` makes a creature grow if there is room, moving it a little if it has to; if not, `combat.no-room`.
 
 ## Move
 
@@ -83,7 +85,7 @@ if (route) {
 
 - A path that is not possible is refused as a whole: `combat.blocked` by a wall, `combat.occupied` by a creature, `combat.no-movement`…
 - **Opportunity attacks** are offered on the way to the enemies that see the creature leave their reach. If one stops it, `path` says how far it went, and `refusal` why. What was done stays done.
-- **Other creatures**: one goes through the space of an ally, of an incapacitated or tiny creature, or of one two sizes larger or smaller, but does not stay there. Who still ends its turn in the space of another falls prone.
+- **Other creatures**: one goes through the space of an ally, of an incapacitated or tiny creature, or of one two sizes larger or smaller, but does not stay there. A halfling also goes through that of any larger creature. Who still ends its turn in the space of another falls prone.
 - **A large creature** squeezes into a corridor made for one size smaller, as in a difficult terrain.
 - **In the air**, a step may also go 5 feet up or down: `{ x, y, elevation }`. Your game makes a creature fall when `staysAloft` is false.
 
@@ -103,7 +105,7 @@ An enemy strikes with the first weapon that reaches, then with its hands. To cho
 
 **Cover.** Lines go from a corner of the attacker to the four corners of a square of the target; the attacker has the best corner. Walls give half cover when they stop one or two lines, three-quarters for three, total for all. A low wall or a creature in the way gives its own.
 
-**Sight.** Darkvision makes the darkness dim, and a dim light bright, within its range. Blindsight and truesight do without light. In the dark, an attack against who is not seen has disadvantage, and one from who is not seen has advantage.
+**Sight.** Darkvision makes the darkness dim, and a dim light bright, within its range. Blindsight and truesight do without light. A halfling can also hide when a larger creature is on the straight line between it and who watches. In the dark, an attack against who is not seen has disadvantage, and one from who is not seen has advantage.
 
 ## Areas of effect
 

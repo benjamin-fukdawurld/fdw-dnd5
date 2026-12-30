@@ -1,8 +1,13 @@
+import type { Sheet } from '@fdw-dnd5/character';
 import { d20Order } from '@fdw-dnd5/core';
 import {
   effectMiddleware,
+  applyingEffects,
+  effectSource,
   type ActiveEffect,
+  type EffectInput,
   type EffectName,
+  type Resource,
 } from '@fdw-dnd5/effects';
 import {
   after,
@@ -11,7 +16,13 @@ import {
   type Order,
   type Pipeline,
 } from '@fdw-kit/pipeline';
-import { attackOrder, endOrder, startOrder, type Combat } from './combat.js';
+import {
+  attackOrder,
+  endOrder,
+  hurtOrder,
+  startOrder,
+  type Combat,
+} from './combat.js';
 import { damageOrder, healingOrder } from './damage.js';
 import { findCombatant } from './state.js';
 import type {
@@ -21,6 +32,7 @@ import type {
   CombatTest,
   Damage,
   Healing,
+  Witness,
 } from './types.js';
 
 /** What an effect does at one moment. */
@@ -31,6 +43,17 @@ export interface EffectHook<V, C extends CombatState = CombatState> {
     ctx: IMiddlewareContext<V, CombatRefusal>,
     effect: ActiveEffect,
     combat: Combat<C>,
+  ): void | Promise<void>;
+}
+
+/** What an effect does to the test of someone, whoever it is. */
+export interface WitnessHook<C extends CombatState = CombatState> {
+  order?: Order;
+  apply(
+    ctx: IMiddlewareContext<CombatTest, CombatRefusal>,
+    effect: ActiveEffect,
+    combat: Combat<C>,
+    witness: Witness,
   ): void | Promise<void>;
 }
 
@@ -45,10 +68,17 @@ export interface EffectDefinition<
   onTest?: EffectHook<CombatTest, C>;
   /** An attack is rolled against the bearer; before the roll. */
   onTargeted?: EffectHook<CombatTest, C>;
+  /**
+   * Someone has rolled a d20 test, the bearer included; before it is applied,
+   * with the result in it.
+   */
+  onWitnessed?: WitnessHook<C>;
   /** The bearer deals damage, unless it is `fixed`; before the roll. */
   onDamageDealt?: EffectHook<Damage, C>;
   /** The bearer takes damage; before it is resolved. */
   onDamageTaken?: EffectHook<Damage, C>;
+  /** The bearer has lost hit points; on the state, with `pending.damage`. */
+  onHurt?: EffectHook<C, C>;
   /** The bearer is healed; before the roll. */
   onHealed?: EffectHook<Healing, C>;
   /** The bearer attacks; on the state, before the roll. */
@@ -60,6 +90,22 @@ export interface EffectDefinition<
   /** The turn of the bearer ends, before the saving throws. */
   onTurnEnd?: EffectHook<C, C>;
 }
+
+/**
+ * What a feature or a feat of a sheet does in a fight. `combatantOf` puts its
+ * effect and its resource on the combatant, both of its name; the `traits` of
+ * `Combat` register its definition.
+ */
+export interface Trait {
+  /** What is always there; none for a feature that is only used. */
+  effect?(sheet: Sheet): Omit<EffectInput, 'id' | 'source' | 'until'>;
+  /** Its uses. */
+  resource?(sheet: Sheet): Pick<Resource, 'max'> & Partial<Resource>;
+  definition?: Omit<EffectDefinition, 'id'>;
+}
+
+/** By the name that the sheet has in its `features` or its `feats`. */
+export type Traits = Readonly<Record<string, Trait>>;
 
 /** Registers the middlewares of a definition, for each moment it has. */
 export function registerEffect<C extends CombatState>(
@@ -115,6 +161,11 @@ export function registerEffect<C extends CombatState>(
     before(damageOrder.resolve),
     ({ bearers }) => bearers.target.effects,
   );
+  on(pipelines.hurt, definition.onHurt, hurtOrder.react, (state) => {
+    const { target } = state.pending.damage as Damage;
+    const { dead, effects } = findCombatant(state, target);
+    return dead ? [] : effects;
+  });
   on(
     pipelines.healing,
     onHealed,
@@ -133,6 +184,23 @@ export function registerEffect<C extends CombatState>(
     before(attackOrder.damage),
     fighter('target'),
   );
+  const { id, bySource, onWitnessed } = definition;
+  if (onWitnessed) {
+    pipelines.test.use({
+      label: id,
+      source: effectSource(id),
+      order: onWitnessed.order ?? after(d20Order.resolve),
+      middleware: async (ctx) => {
+        for (const witness of ctx.value.witnesses) {
+          const named = witness.effects.filter((effect) => effect.id === id);
+          for (const effect of applyingEffects(named, { bySource })) {
+            await onWitnessed.apply(ctx, effect, combat, witness);
+          }
+        }
+        await ctx.next();
+      },
+    });
+  }
   on(turn.start, definition.onTurnStart, after(startOrder.refresh), current);
   on(turn.end, definition.onTurnEnd, before(endOrder.saves), current);
 }

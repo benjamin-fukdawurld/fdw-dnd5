@@ -18,6 +18,7 @@ Each domain has its own entry point, so that a game only loads what it uses.
 | `@fdw-dnd5/srd/backgrounds` | `BACKGROUNDS`, the 4 backgrounds, and `BACKGROUND_NAMES`                             |
 | `@fdw-dnd5/srd/classes`     | `CLASSES`, the 12 classes, and `CLASS_NAMES`                                         |
 | `@fdw-dnd5/srd/feats`       | `FEATS`, the 17 feats, and `FEAT_NAMES`                                              |
+| `@fdw-dnd5/srd/traits`      | `TRAITS`, what the [traits and the feats](/fdw-dnd5/guides/traits/) do in a fight    |
 | `@fdw-dnd5/srd/tools`       | `TOOLS`, the 37 tools, `toolsOf(category)`, and `TOOL_NAMES`                         |
 | `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, and `LANGUAGE_NAMES`                         |
 | `@fdw-dnd5/srd`             | `ATTRIBUTION`, the text that the license asks for                                    |

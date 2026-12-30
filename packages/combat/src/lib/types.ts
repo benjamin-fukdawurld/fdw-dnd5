@@ -54,6 +54,8 @@ export interface Budget {
   lightUsed: boolean;
   /** The hit that allows a Cleave in the turn being played, by anyone. */
   cleave: { weapon: string; target: string; used: boolean } | null;
+  /** The action just taken, for a feature that may follow it once. */
+  followUp: 'attack' | null;
 }
 
 export type Cost = 'action' | 'bonusAction' | 'reaction';
@@ -95,6 +97,8 @@ export interface Combatant {
   speeds: Speeds;
   /** The game says when a creature goes under, and comes out. */
   underwater: boolean;
+  /** In dim light or darkness, when no map says it. */
+  shaded: boolean;
   /** `null` on its own feet. */
   riding: Riding | null;
   /** How many attacks one Attack action gives. */
@@ -120,6 +124,7 @@ export type CombatantInput = Pick<Combatant, 'creature'> &
       | 'speed'
       | 'speeds'
       | 'underwater'
+      | 'shaded'
       | 'riding'
       | 'attacksPerAction'
       | 'wielded'
@@ -166,6 +171,16 @@ export interface CombatTest extends SheetTest, Spendable {
   target: (Status & { distance: number; unseen?: Side[] }) | null;
   weapon: Weapon | null;
   purpose: 'initiative' | 'death-save' | null;
+  /** The conditions that a success avoids or ends. */
+  against: Condition[];
+  /** Those who may change how it ends: see `onWitnessed`. */
+  witnesses: Witness[];
+}
+
+/** Someone who may act on the test of anyone, itself included. */
+export interface Witness extends Status {
+  /** From who rolls, in feet; `null` when only the game knows. */
+  distance: number | null;
 }
 
 export interface DamagePart {
@@ -174,6 +189,23 @@ export interface DamagePart {
   bonuses: Bonus[];
   /** Thrown by the pipeline, unless given: one roll may hurt several targets. */
   rolls: number[];
+  /** How many times the dice are thrown, for the best total; 1 by default. */
+  attempts?: number;
+  /** The effect that added it. */
+  source?: string;
+}
+
+/** The hit that damage comes from. */
+export interface Strike {
+  weapon: Weapon;
+  thrown: boolean;
+  /** Whether both hands hold the weapon. */
+  twoHands: boolean;
+  /** What the ability of the attack may add. */
+  ability: Bonus;
+  /** The d20 that counts. */
+  natural: number | null;
+  extra: 'light' | 'cleave' | null;
 }
 
 export interface DamageResult {
@@ -191,14 +223,28 @@ export interface Damage extends Spendable {
   bearers: { target: Status; attacker: Status | null };
   /** Twice the dice. */
   critical: boolean;
+  /** `null` when it is not that of an attack roll. */
+  strike: Strike | null;
   /** Nothing the attacker has may raise it, as for a Graze. */
   fixed: boolean;
   parts: DamagePart[];
+  /** What a lower die counts for; 0 by default. */
+  minimum: number;
   /** What halves the damage, as a successful save. Each one does. */
   halved: string[];
+  /** Then taken off the whole, type by type, before the resistances. */
+  reductions: Bonus[];
   defenses: Omit<Defenses, 'conditions'>;
   /** Resistant to every type, as when petrified. */
   resistsAll: boolean;
+  /** The types whose resistance does not count. */
+  pierced: DamageType[];
+  /** Those of the target, before the damage. */
+  hitPoints: HitPoints;
+  /** The target is in dim light or darkness. */
+  shaded: boolean;
+  /** Leaves the target at 1 hit point, unless it dies at once. */
+  survives: boolean;
   /** `null` until it is resolved. */
   result: DamageResult | null;
 }
@@ -208,6 +254,7 @@ export interface DamageRequest {
   attacker?: string | null;
   critical?: boolean;
   fixed?: boolean;
+  strike?: Strike | null;
   /** Leaves the target unconscious at 1 hit point rather than at 0. */
   knockOut?: boolean;
   halved?: string[];
@@ -217,6 +264,25 @@ export interface DamageRequest {
     bonuses?: Bonus[];
     rolls?: number[];
   }[];
+}
+
+/** A roll of damage on several creatures, each with its saving throw. */
+export interface BlastRequest {
+  attacker?: string | null;
+  /** With what the situation brings to each save, as a cover. */
+  targets: { id: string; situation?: Omit<Situation, 'difficulty'> }[];
+  save: { ability: Ability; difficulty: number };
+  /** Whether a success still takes half of it; it does by default. */
+  half?: boolean;
+  parts: Omit<DamageRequest['parts'][number], 'rolls'>[];
+}
+
+/** What a blast did to one creature. */
+export interface Blasted {
+  id: string;
+  save: CombatTest;
+  /** `null` when the save avoids it all. */
+  damage: Damage | null;
 }
 
 /** Healing, from its dice to its total. Plain data. */
@@ -415,6 +481,12 @@ export type CombatRefusal =
   | { code: 'combat.not-melee'; detail: { weapon: string } }
   | { code: 'combat.not-grappled'; detail: { id: string } }
   | { code: 'combat.untrained'; detail: { skill: Skill } }
+  /** Not in dim light nor darkness. */
+  | { code: 'combat.lit'; detail: { id: string } }
+  /** Nothing it just did allows this. */
+  | { code: 'combat.no-follow-up'; detail: { id: string } }
+  /** On a map: no room for its new size. */
+  | { code: 'combat.no-room'; detail: { id: string } }
   /** On a map: nothing goes there, a wall or the border. */
   | { code: 'combat.blocked'; detail: { x: number; y: number } }
   /** On a map: a creature is in the way, or already there. */

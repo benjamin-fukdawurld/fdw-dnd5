@@ -1,6 +1,6 @@
 # `@fdw-dnd5/space`
 
-Statut : implémenté le 30 décembre 2026 (lot 6).
+Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7).
 
 La carte d'un combat : les positions, et tout ce que [`combat`](combat.md) demande sinon au jeu. Le package pose les règles de D&D sur [`@fdw-tgk/grid`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -24,7 +24,8 @@ class Space<C extends SpaceState> {
   begin(combatants, battlefield, situations?);
   move(ctx, id, path, { movement, dragging }?): Promise<Moved>;
   jump(ctx, id, to, { running, situation }?): Promise<Moved & { landing }>;
-  (teleport, fall, mount, dismount, put);
+  teleport(ctx, id, to, { within, sight }?);
+  (fall, mount, dismount, put);
   (attack, grapple, shove, help, firstAid, hide, search);
 }
 
@@ -32,6 +33,7 @@ class Space<C extends SpaceState> {
 (createBattlefield, tokenOf, areaOf, distanceBetween, fitAt);
 (occupantsAt, isFree, closestPlace);
 (canPass, canStep, stepTo, findRoute, squaresInReach);
+(isShaded, viewOfArea, isBehindLarger);
 (coverFrom, lightAt, viewOf, sees, perceives, watchersOf);
 (lineOfAttack, sightSituation, coverSituation);
 (centerOf, aim, squaresIn, creaturesIn);
@@ -58,3 +60,6 @@ class Space<C extends SpaceState> {
 - **Une seule arme par attaque d'opportunité proposée**, choisie par le jeu (`opportunity`) : la question au joueur reste oui ou non.
 - **Une créature traînée reste à 5 pieds**, à la place libre la plus proche de la sienne. S'il n'y en a pas, l'empoignade finit.
 - **Une place manquante plante** (« is not on the map ») : une créature oubliée fausserait tout sans bruit.
+- **Une créature qui grandit garde ses cases** : son espace s'étend d'un côté ou de l'autre, là où il y a la place. Sinon, le changement est refusé.
+- **Être derrière une créature plus grande** (halfelin), c'est l'avoir sur la ligne droite entre les deux milieux. Quatre lignes de coin à coin ne seraient presque jamais toutes coupées par une seule créature.
+- **Être dans l'ombre**, c'est n'avoir aucune case en pleine lumière.

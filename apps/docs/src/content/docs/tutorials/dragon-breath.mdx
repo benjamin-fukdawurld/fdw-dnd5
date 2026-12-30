@@ -1,0 +1,19 @@
+---
+title: The breath of a dragon
+description: A dragonborn takes off and breathes fire on an orc and a halfling, each with the traits of its species.
+---
+
+import Example from '../../../components/Example.astro';
+
+Rhaz is a dragonborn of level 5. Two raiders face him: Grish, an orc, and Pim, a halfling. Each of them has the traits of its species, without a line of rules in the game. The dice are loaded, so that the fight is always the same.
+
+<Example name="dragon" />
+
+1. **`TRAITS` goes to two places.** `combatantOf` finds there what the sheet gives: the effects of the creature, and its uses. `Combat` finds there what these effects do.
+2. **Pim rolled a 1 for initiative.** A halfling rolls it again, and nobody had to ask.
+3. **`spreadWings` is a bonus action.** Rhaz now flies as fast as he walks.
+4. **`breathe` takes the place of an attack.** The map says who is in the cone. The damage is rolled once, 8 and 7, and Pim halves it with a saving throw.
+5. **Grish should have fallen.** The orc had 12 hit points and took 15. `decide` is asked, and Grish stays up at 1 hit point.
+6. **The other attack is still there.** Rhaz lands next to Grish and strikes. The trait of the orc was used up: this time, Grish falls.
+
+Next: every trait and every feat, in the [guide to the traits](/fdw-dnd5/guides/traits/).

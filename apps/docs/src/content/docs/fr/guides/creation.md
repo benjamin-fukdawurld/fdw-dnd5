@@ -86,9 +86,9 @@ const combatant = combatantOf(sheet, {
 });
 ```
 
-:::caution
-Ce qui n'agit qu'en combat, comme Archerie ou le souffle d'un drakéide, est un nom dans `feats` ou dans `features`. Il ne fait encore rien tout seul : écrivez son [effet](/fdw-dnd5/fr/guides/effects/).
-:::
+`raised` retient les caractéristiques que chaque don a augmentées.
+
+Pour que les traits et les dons agissent en combat, donnez aussi `traits: TRAITS` : voir [Les traits et les dons](/fdw-dnd5/fr/guides/traits/).
 
 ## Ajouter les siens
 

@@ -74,6 +74,8 @@ export interface Sheet extends Character {
   /** In the order they were taken; twice for one taken again. */
   feats: string[];
   features: string[];
+  /** By feat, the abilities it raised, once for each point. */
+  raised: Record<string, Ability[]>;
 }
 
 /** A choice of the character, made or not. */
@@ -206,6 +208,7 @@ class Resolver {
   private readonly resistances = new Set<DamageType>();
   private readonly features = new Set<string>();
   private readonly feats: string[] = [];
+  private readonly raised: Record<string, Ability[]> = {};
   private readonly classes: ClassLevel[] = [];
   private readonly pending: Pending[] = [];
   /** The answers to the choice that a feat taken again must change. */
@@ -522,6 +525,7 @@ class Resolver {
         break;
       case 'ability':
         this.scores[option as Ability] += 1;
+        if (feat) (this.raised[feat.id] ??= []).push(option as Ability);
         break;
       case 'feat':
         this.takeFeat(option, path);
@@ -567,6 +571,7 @@ class Resolver {
       training: { armor: [...this.armor], weapons: [...this.weapons] },
       feats: [...this.feats],
       features: [...this.features],
+      raised: { ...this.raised },
     };
   }
 }

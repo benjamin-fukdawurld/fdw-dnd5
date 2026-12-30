@@ -18,6 +18,7 @@ Chaque domaine a son point d'entrée : un jeu ne charge que ce qu'il utilise.
 | `@fdw-dnd5/srd/backgrounds` | `BACKGROUNDS`, les 4 historiques, et `BACKGROUND_NAMES`                                       |
 | `@fdw-dnd5/srd/classes`     | `CLASSES`, les 12 classes, et `CLASS_NAMES`                                                   |
 | `@fdw-dnd5/srd/feats`       | `FEATS`, les 17 dons, et `FEAT_NAMES`                                                         |
+| `@fdw-dnd5/srd/traits`      | `TRAITS`, ce que font en combat les [traits et les dons](/fdw-dnd5/fr/guides/traits/)         |
 | `@fdw-dnd5/srd/tools`       | `TOOLS`, les 37 outils, `toolsOf(category)`, et `TOOL_NAMES`                                  |
 | `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, et `LANGUAGE_NAMES`                                   |
 | `@fdw-dnd5/srd`             | `ATTRIBUTION`, le texte que la licence demande                                                |

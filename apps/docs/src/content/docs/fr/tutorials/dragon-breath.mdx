@@ -1,0 +1,19 @@
+---
+title: Le souffle du dragon
+description: Un drakéide s'envole et souffle le feu sur un orc et un halfelin, chacun avec les traits de son espèce.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Rhaz est un drakéide de niveau 5. Deux pillards lui font face : Grish, un orc, et Pim, un halfelin. Chacun a les traits de son espèce, sans une ligne de règles dans le jeu. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="dragon" />
+
+1. **`TRAITS` sert à deux endroits.** `combatantOf` y trouve ce que donne la fiche : les effets de la créature, et ses utilisations. `Combat` y trouve ce que font ces effets.
+2. **Pim a fait 1 à l'initiative.** Un halfelin relance ce dé, sans que personne ait à le demander.
+3. **`spreadWings` est une action bonus.** Rhaz vole maintenant aussi vite qu'il marche.
+4. **`breathe` remplace une attaque.** La carte dit qui est dans le cône. Les dégâts sont lancés une fois, 8 et 7, et Pim les divise par deux avec sa sauvegarde.
+5. **Grish aurait dû tomber.** L'orc avait 12 points de vie et en perd 15. `decide` est interrogée, et Grish reste debout à 1 point de vie.
+6. **Il reste l'autre attaque.** Rhaz se pose à côté de Grish et frappe. Le trait de l'orc a déjà servi : cette fois, Grish tombe.
+
+Ensuite : chaque trait et chaque don, dans le [guide des traits](/fdw-dnd5/fr/guides/traits/).

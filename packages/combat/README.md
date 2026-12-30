@@ -7,7 +7,7 @@ in them.
 
 - Guide: `apps/docs/src/content/docs/guides/combat.md`
 - Tutorials, with live examples, in `apps/docs/src/content/docs/tutorials`:
-  `fight-a-goblin.mdx`, `two-blades.mdx`, `bridge-charge.mdx`
+  `fight-a-goblin.mdx`, `two-blades.mdx`, `bridge-charge.mdx`, `dragon-breath.mdx`
 - Design (French): `specs/design/combat.md`
 
 ```sh

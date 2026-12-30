@@ -1,6 +1,6 @@
 # `@fdw-dnd5/character`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lot 5, étape 2), puis le 30 décembre 2026 par la création et l'évolution (lot 7, étape 1).
+Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lot 5, étape 2), puis le 30 décembre 2026 par la création et l'évolution (lot 7).
 
 La fiche d'une créature, et les tests de d20 qui en viennent. Le package remplit les tests ; le pipeline de [`core`](core.md) les lance.
 
@@ -99,4 +99,5 @@ interface Catalog { common?; species; backgrounds; classes; feats; tools; langua
 - **Ce qui est déjà maîtrisé n'est plus proposé.** Un choix qui n'a plus assez d'options en demande moins, pour ne jamais bloquer.
 - **L'alignement est facultatif** : aucune règle n'en dépend encore.
 - **`levelUp` reste pour une fiche écrite à la main.** Il ne propose aucun choix.
-- **Un trait qui n'agit qu'en combat n'est qu'un nom** dans `features` ou `feats`. Son effet est à l'étape 2 du lot 7.
+- **Un trait qui n'agit qu'en combat n'est qu'un nom** dans `features` ou `feats`. Son effet est dans `@fdw-dnd5/srd/traits`, que `combat` fait agir.
+- **La fiche retient ce que chaque don a augmenté** (`raised`) : la Faveur d'assaut irrésistible compte avec cette caractéristique.

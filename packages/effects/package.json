@@ -19,6 +19,7 @@
     "!**/*.tsbuildinfo"
   ],
   "dependencies": {
+    "@fdw-dnd5/character": "0.0.1",
     "@fdw-dnd5/core": "0.0.1",
     "@fdw-kit/pipeline": "0.0.1",
     "@fdw-tgk/dice": "0.0.1",

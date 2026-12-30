@@ -14,11 +14,10 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 | Lot | Sujet                                      | Packages            | Dépend de |
 | --- | ------------------------------------------ | ------------------- | --------- |
-| 7   | Les traits et les dons en combat           | `combat`, `srd`     |           |
-| 8   | L'inventaire, les repos et la santé        | `equipment`, `rest` | 7         |
+| 8   | L'inventaire, les repos et la santé        | `equipment`, `rest` |           |
 | 9   | La magie : le moteur                       | `magic`             | 8         |
 | 10  | La magie : les sorts                       | `srd`               | 9         |
-| 11  | Les classes                                | `classes`, `srd`    | 7, 8, 10  |
+| 11  | Les classes                                | `classes`, `srd`    | 8, 10     |
 | 12  | Les monstres et les rencontres             | `monsters`, `srd`   | 10        |
 | 13  | Les objets magiques                        | `equipment`, `srd`  | 8, 10     |
 | 14  | L'exploration et les interactions sociales | `adventure`         | 8         |
@@ -26,21 +25,12 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
 
-## Lot 7 : les traits et les dons en combat
-
-**Étape 2.** La création et les niveaux sont faits ; les traits des espèces et les dons ne sont encore que des noms sur la fiche. Leur donner un effet :
-
-- Les espèces : les avantages aux sauvegardes et aux tests, la chance du halfelin, le souffle du drakéide, les ascendances du goliath, l'endurance et la ruée de l'orc, ce qui change la taille, la vitesse ou les sens pour un temps.
-- Les dons : l'initiative de Vigilant, Agresseur sauvage, Lutteur, les quatre styles de combat, les faveurs épiques.
-- Leurs ressources et leur récupération, posées par `combatantOf` d'après la fiche.
-- Ce qui dépend d'un sort ou d'un repos attend les lots 8 à 10 (Rappel de sort, la transe de l'elfe, l'inspiration de l'humain).
-
 ## Lot 8 : l'inventaire, les repos et la santé
 
-- L'inventaire : les contenants, le poids et la capacité de charge, la monnaie, l'achat et la vente.
+- L'inventaire : les contenants, le poids et la capacité de charge (celle du goliath comprise), la monnaie, l'achat et la vente.
 - La force exigée par une armure lourde ; mettre et retirer une armure.
 - Le matériel d'aventurier et les consommables ; les outils et la fabrication.
-- **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption.
+- **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption. La transe de l'elfe et l'inspiration de l'humain, à ajouter à `srd/traits`.
 - L'équipement de départ des historiques et des classes, ou leur argent, dans la création.
 - Les poisons, les maladies magiques, la faim, la soif, la suffocation.
 - `srd` : le matériel, les outils, les montures et les véhicules, les poisons.
@@ -57,6 +47,7 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 - Les réactions magiques (Bouclier, Contresort) et la dissipation.
 - Lancer en armure non maîtrisée.
 - Dans la création : le choix des sorts, ceux des lignages (elfe, gnome, tieffelin) et d'Initié à la magie.
+- L'action Magie, qui permet aussi la téléportation de la Faveur de voyage dimensionnel (`followUp`).
 - Une dizaine de sorts choisis pour couvrir chaque mécanisme, avant le catalogue.
 
 ## Lot 10 : la magie, les sorts
@@ -66,6 +57,7 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 - Un sort courant se décrit en données ; seul un sort à part demande du code.
 - Un sort dont l'effet revient au meneur (Souhait, Illusion majeure) donne ses cibles, sa durée et son texte, et laisse le jeu trancher.
 - Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12.
+- La Faveur de rappel de sort, dans `srd/traits`.
 - Un test vérifie que le catalogue est complet, et liste les sorts sans automatisme.
 
 ## Lot 11 : les classes
@@ -169,6 +161,15 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 - **Tirer à côté d'un ennemi** : tous comptent sur la carte, et pas seulement la cible.
 - **Une monture qui se déplace** provoque pour elle-même, pas pour son cavalier.
 - **`loading`** : la limite se compte par arme, et non pour toutes les armes à recharger d'une même action.
+- **Les traits et les dons** (`srd/traits`) :
+  - un coup critique double aussi le dé de feu ou de froid du goliath ;
+  - l'endurance de pierre se soustrait après la moitié d'une sauvegarde, et avant la résistance ;
+  - la chance du halfelin est automatique, et ne relance que le dé qui a fait 1 ;
+  - passer par l'espace d'une créature plus grande demande au moins une taille d'écart ;
+  - être derrière une créature plus grande, c'est l'avoir sur la ligne droite entre les deux milieux ;
+  - la Faveur du destin se propose après le jet, seulement si elle peut changer le résultat ;
+  - se téléporter après l'action Attaquer (à tout moment du tour, le « juste après » étant laissé au jeu) fait perdre les attaques qui restent ;
+  - une attaque garde l'avantage de l'invisibilité donnée par l'esprit nocturne, puis y met fin.
 
 ## Déscopé pour l'instant
 

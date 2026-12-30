@@ -1,6 +1,7 @@
 import attack from './attack.js';
 import character from './character.js';
 import crypt from './crypt.js';
+import dragon from './dragon.js';
 import effects from './effects.js';
 import fight from './fight.js';
 import gear from './gear.js';
@@ -134,6 +135,18 @@ describe('the live examples', () => {
       'archer, burned: 0 hit points',
       'brute, saved: 8 hit points',
       'Mira ends in (5, 3)',
+    ]);
+  });
+
+  it('dragon: flies, burns two raiders, then strikes', async () => {
+    expect(await output(dragon)).toEqual([
+      'breath-weapon, draconic-flight',
+      'rhaz 18, pim 11, grish 9',
+      'grish uses relentless-endurance',
+      'grish: 1 HP left',
+      'pim: 13 HP left',
+      'combat.damaged, combat.damaged, combat.damaged, combat.downed',
+      'Breaths left: 2',
     ]);
   });
 

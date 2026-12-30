@@ -1,10 +1,10 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7, étape 1) par ce qui fait un personnage.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat.
 
-Le contenu du SRD 5.2.1, en données simples pour les packages de règles.
+Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`).
 
-**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, le prix, le poids et la force exigée par une armure lourde (lot 8), les munitions comme objets (lot 8), l'équipement de départ (lot 8), les capacités des classes (lot 11), les sorts des lignages (lot 10).
+**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, le prix, le poids et la force exigée par une armure lourde (lot 8), les munitions comme objets (lot 8), l'équipement de départ (lot 8), les capacités des classes (lot 11), les sorts des lignages et d'Initié à la magie (lot 9), Rappel de sort (lot 10), la transe de l'elfe et l'inspiration de l'humain (lot 8).
 
 ## L'API
 
@@ -32,6 +32,11 @@ const TOOLS; // 37 outils, et toolsOf(category)
 // @fdw-dnd5/srd/catalog
 const CATALOG: Catalog; // le tout, pour resolveBuild
 
+// @fdw-dnd5/srd/traits
+const TRAITS: Traits; // pour combatantOf et new Combat
+(breathe, spreadWings, senseStone, growLarge, cloudsJaunt);
+(adrenalineRush, blinkSteps, mergeWithShadows); // (combat, ctx, id)
+
 // @fdw-dnd5/srd
 const ATTRIBUTION: string;
 ```
@@ -48,3 +53,11 @@ const ATTRIBUTION: string;
 - **`catalog` réunit ce qui fait un personnage**, dans sa propre entrée : qui ne veut que les armes ne charge pas le reste.
 - **Une option qui est aussi un trait porte son nom** (`drow`, `clouds-jaunt`) : la fiche la retrouve dans `features`.
 - **Les classes n'ont que leurs bases** : le dé de vie, les maîtrises, les dons et le style de combat. Le lot 11 ajoute leurs capacités au même endroit.
+- **`traits` est la seule entrée qui a du code**, et la seule qui dépend de `combat`. Les autres restent des données : qui ne veut que les armes ne charge pas le combat.
+- **Trois façons d'agir.** Ce qui aide toujours agit tout seul. Ce qui se dépense au moment d'un jet se demande à `decide`. Ce que le joueur fait à son tour est une fonction.
+- **Une utilisation gratuite est un `choice` à une seule option**, la créature concernée ; `null` décline. Une réaction est une `reaction`. Aucune nouvelle sorte de question.
+- **Rien n'est demandé pour rien** : ni sans utilisation, ni quand la réponse ne changerait pas le résultat. La Faveur du destin ne se propose que si 2d4 peuvent suffire, et dans le seul sens utile.
+- **La chance du halfelin passe avant l'inspiration héroïque**, qui ne se dépense donc pas sur un 1 déjà relancé.
+- **Le dé de feu ou de froid du goliath s'ajoute aux dégâts de l'attaque**, au lieu d'en être d'autres : une cible à terre ne rate pas deux sauvegardes contre la mort pour un seul coup.
+- **Les téléportations se paient ici et se font sur la carte** : `srd` ne dépend pas de `space`.
+- **Savoir s'il y a de la pierre** sous un nain reste au jeu.
