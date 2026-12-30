@@ -1,10 +1,10 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7, étape 1) par ce qui fait un personnage.
 
 Le contenu du SRD 5.2.1, en données simples pour les packages de règles.
 
-**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, le prix, le poids et la force exigée par une armure lourde (lot 8), les munitions comme objets (lot 8).
+**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, le prix, le poids et la force exigée par une armure lourde (lot 8), les munitions comme objets (lot 8), l'équipement de départ (lot 8), les capacités des classes (lot 11), les sorts des lignages (lot 10).
 
 ## L'API
 
@@ -17,6 +17,20 @@ const WEAPON_NAMES: Record<WeaponId, { en: string; fr: string }>;
 const ARMORS: { 'leather-armor': Armor; … }; // les 12 armures
 const SHIELDS: { shield: Shield };
 const ARMOR_NAMES: Record<ArmorId | ShieldId, { en: string; fr: string }>;
+
+// @fdw-dnd5/srd/species, backgrounds, classes, feats, tools
+const SPECIES: { dwarf: Species; … }; // 9 espèces
+const BACKGROUNDS; // 4 historiques
+const CLASSES; // 12 classes : maîtrises et niveaux qui donnent un don
+const FEATS; // 17 dons
+const TOOLS; // 37 outils, et toolsOf(category)
+// chacun avec ses noms : SPECIES_NAMES, TRAIT_NAMES…
+
+// @fdw-dnd5/srd/languages
+(STANDARD_LANGUAGES, RARE_LANGUAGES, LANGUAGE_NAMES);
+
+// @fdw-dnd5/srd/catalog
+const CATALOG: Catalog; // le tout, pour resolveBuild
 
 // @fdw-dnd5/srd
 const ATTRIBUTION: string;
@@ -31,3 +45,6 @@ const ATTRIBUTION: string;
 - **Les noms français sont les nôtres** : le SRD français n'est pas dans la copie locale.
 - **L'attribution est exportée**, car la licence demande au jeu de la montrer. Elle est aussi dans le `README.md`.
 - **Les données viennent de la copie locale** du SRD, converties une fois par un script jetable. Les tests vérifient le nombre par catégorie et la cohérence de chaque objet.
+- **`catalog` réunit ce qui fait un personnage**, dans sa propre entrée : qui ne veut que les armes ne charge pas le reste.
+- **Une option qui est aussi un trait porte son nom** (`drow`, `clouds-jaunt`) : la fiche la retrouve dans `features`.
+- **Les classes n'ont que leurs bases** : le dé de vie, les maîtrises, les dons et le style de combat. Le lot 11 ajoute leurs capacités au même endroit.

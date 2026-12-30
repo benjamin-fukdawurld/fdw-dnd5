@@ -1,4 +1,4 @@
-import { SIZES, type Creature, type Size } from '@fdw-dnd5/character';
+import { SIZES, sizeGap, type Creature, type Size } from '@fdw-dnd5/character';
 import {
   CONDITIONS,
   createEffect,
@@ -189,7 +189,14 @@ const action = fc.oneof(
       controlled: fc.boolean(),
     }),
   },
-  fc.record({ kind: fc.constant('revive' as const), id: who, amount }),
+  {
+    weight: 2,
+    arbitrary: fc.record({
+      kind: fc.constant('revive' as const),
+      id: who,
+      amount,
+    }),
+  },
   fc.record({
     kind: fc.constantFrom('dash' as const, 'dodge' as const, 'spend' as const),
     id: who,
@@ -313,8 +320,19 @@ async function act(combat: Combat, ctx: Context, made: Action) {
       });
     case 'fall':
       return combat.fall(ctx, id(made.id), made.feet, { liquid: made.flag });
-    case 'mount':
+    case 'mount': {
+      // Nobody rides itself: that draw goes to whose turn it is, on someone
+      // larger if there is any, to have some riders in every run.
+      const rider = ctx.value.turn.current;
+      if (made.id === made.target && rider) {
+        const { combatants } = ctx.value;
+        const steed = Object.values(combatants).find(
+          ({ creature }) => sizeGap(creature, combatants[rider].creature) > 0,
+        );
+        if (steed) return combat.mount(ctx, rider, steed.creature.id, made);
+      }
       return combat.mount(ctx, id(made.id), id(made.target), made);
+    }
     case 'dismount':
       return combat.dismount(ctx, id(made.id));
     case 'topple':
@@ -323,11 +341,15 @@ async function act(combat: Combat, ctx: Context, made: Action) {
     case 'push':
       await combat.push(ctx, id(made.id), id(made.target), 5);
       return null;
-    case 'revive':
-      combat.change(ctx, id(made.id), (value) =>
-        revive(value, made.amount + 1),
-      );
+    case 'revive': {
+      // One of the dead if there is any, to have some in every run.
+      const dead = Object.values(ctx.value.combatants)
+        .filter((combatant) => combatant.dead)
+        .map(({ creature }) => creature.id);
+      const target = dead[made.id % dead.length] ?? id(made.id);
+      combat.change(ctx, target, (value) => revive(value, made.amount + 1));
       return null;
+    }
     case 'dash':
     case 'dodge':
     case 'spend':
@@ -376,7 +398,10 @@ async function act(combat: Combat, ctx: Context, made: Action) {
         { attacker: id(made.target), weapon: 'bite' },
       ]);
       return null;
-    case 'hurt':
+    case 'hurt': {
+      const { hitPoints, deathSaves } = ctx.value.combatants[id(made.id)];
+      // Enough to fall, for some of those who then make death saving throws.
+      const falls = made.critical && deathSaves !== null;
       return combat.damage(ctx, {
         target: id(made.id),
         critical: made.critical,
@@ -384,10 +409,13 @@ async function act(combat: Combat, ctx: Context, made: Action) {
           {
             dice: '1d6',
             type: 'fire',
-            bonuses: [{ label: 'Trap', value: made.amount }],
+            bonuses: [
+              { label: 'Trap', value: falls ? hitPoints.current : made.amount },
+            ],
           },
         ],
       });
+    }
     case 'heal':
       return combat.heal(ctx, {
         target: id(made.id),

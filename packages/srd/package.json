@@ -19,6 +19,48 @@
       "import": "./dist/armors.js",
       "default": "./dist/armors.js"
     },
+    "./backgrounds": {
+      "@fdw-dnd5/source": "./src/backgrounds.ts",
+      "types": "./dist/backgrounds.d.ts",
+      "import": "./dist/backgrounds.js",
+      "default": "./dist/backgrounds.js"
+    },
+    "./catalog": {
+      "@fdw-dnd5/source": "./src/catalog.ts",
+      "types": "./dist/catalog.d.ts",
+      "import": "./dist/catalog.js",
+      "default": "./dist/catalog.js"
+    },
+    "./classes": {
+      "@fdw-dnd5/source": "./src/classes.ts",
+      "types": "./dist/classes.d.ts",
+      "import": "./dist/classes.js",
+      "default": "./dist/classes.js"
+    },
+    "./feats": {
+      "@fdw-dnd5/source": "./src/feats.ts",
+      "types": "./dist/feats.d.ts",
+      "import": "./dist/feats.js",
+      "default": "./dist/feats.js"
+    },
+    "./languages": {
+      "@fdw-dnd5/source": "./src/languages.ts",
+      "types": "./dist/languages.d.ts",
+      "import": "./dist/languages.js",
+      "default": "./dist/languages.js"
+    },
+    "./species": {
+      "@fdw-dnd5/source": "./src/species.ts",
+      "types": "./dist/species.d.ts",
+      "import": "./dist/species.js",
+      "default": "./dist/species.js"
+    },
+    "./tools": {
+      "@fdw-dnd5/source": "./src/tools.ts",
+      "types": "./dist/tools.d.ts",
+      "import": "./dist/tools.js",
+      "default": "./dist/tools.js"
+    },
     "./weapons": {
       "@fdw-dnd5/source": "./src/weapons.ts",
       "types": "./dist/weapons.d.ts",
@@ -31,6 +73,8 @@
     "!**/*.tsbuildinfo"
   ],
   "dependencies": {
+    "@fdw-dnd5/character": "0.0.1",
+    "@fdw-dnd5/core": "0.0.1",
     "@fdw-dnd5/equipment": "0.0.1",
     "tslib": "^2.3.0"
   }

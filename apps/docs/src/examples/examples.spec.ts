@@ -4,6 +4,7 @@ import crypt from './crypt.js';
 import effects from './effects.js';
 import fight from './fight.js';
 import gear from './gear.js';
+import hero from './hero.js';
 import initiative from './initiative.js';
 import ride from './ride.js';
 import skirmish from './skirmish.js';
@@ -71,6 +72,26 @@ describe('the live examples', () => {
       'critical: true, 12 damage',
       'Round 1, the orc is paralyzed',
       'Round 2, the orc is free',
+    ]);
+  });
+
+  it('hero: answers each choice, then gains three levels', async () => {
+    expect(await output(hero)).toEqual([
+      'common/languages: 2 to pick',
+      'background/soldier/abilities: 3 to pick',
+      'background/soldier/gaming-set: 1 to pick',
+      'class/fighter/1/skills: 2 to pick',
+      'class/fighter/1/fighting-style: 1 to pick',
+      '---',
+      'class/fighter/1/skills: 1 to pick',
+      'class/fighter/1/skills: athletics is already-known',
+      '---',
+      'Complete',
+      '---',
+      'class/fighter/4/feat: 1 to pick',
+      'Strength 18, 43 hit points',
+      'savage-attacker, defense, grappler',
+      'Resists poison, wears chain-mail',
     ]);
   });
 

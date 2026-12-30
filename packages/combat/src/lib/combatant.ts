@@ -1,5 +1,11 @@
+import { maxHitPoints, type Sheet } from '@fdw-dnd5/character';
 import { isIncapacitated } from '@fdw-dnd5/effects';
-import { UNARMED_STRIKE, createGear, type Weapon } from '@fdw-dnd5/equipment';
+import {
+  UNARMED_STRIKE,
+  createGear,
+  type Gear,
+  type Weapon,
+} from '@fdw-dnd5/equipment';
 import { currentSpeed } from './conditions.js';
 import type {
   Budget,
@@ -96,6 +102,32 @@ export function createCombatant({
     budget: freshBudget(),
   };
   return wield(combatant, wielded);
+}
+
+/**
+ * The combatant of a character, from its sheet: its maximum hit points, its
+ * speed, its resistances, its training, and death saving throws. What is given
+ * replaces it, the gear and the defenses one by one.
+ */
+export function combatantOf(
+  sheet: Sheet,
+  {
+    gear,
+    defenses,
+    ...rest
+  }: Partial<Omit<CombatantInput, 'creature' | 'gear'>> & {
+    gear?: Partial<Gear>;
+  } = {},
+): Combatant {
+  return createCombatant({
+    hitPoints: maxHitPoints(sheet),
+    deathSaves: true,
+    speed: sheet.speed,
+    ...rest,
+    creature: sheet,
+    gear: createGear({ training: sheet.training, ...gear }),
+    defenses: { resistances: [...sheet.resistances], ...defenses },
+  });
 }
 
 /**

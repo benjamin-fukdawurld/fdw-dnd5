@@ -1,0 +1,117 @@
+---
+title: Créer et faire évoluer un personnage
+description: Des caractéristiques au niveau 20, choix par choix, avec @fdw-dnd5/character.
+sidebar:
+  order: 4.5
+---
+
+`createCharacter` prend une fiche déjà remplie. Pour laisser un joueur la remplir, `@fdw-dnd5/character` fait l'inverse : vous gardez les **décisions** dans un `Build`, et `resolveBuild` en tire la fiche, ce qui reste à choisir et ce qui ne va pas.
+
+```ts
+import { createBuild, pick, resolveBuild } from '@fdw-dnd5/character';
+import { CATALOG } from '@fdw-dnd5/srd/catalog';
+
+let borin = createBuild({
+  id: 'borin',
+  species: 'dwarf',
+  background: 'soldier',
+  levels: [{ class: 'fighter' }],
+});
+borin = pick(borin, 'class/fighter/1/skills', 'survival', 'perception');
+
+const { sheet, missing, choices, issues, complete } = resolveBuild(
+  borin,
+  CATALOG,
+);
+```
+
+Un `Build` est une donnée simple : enregistrez-le, et recalculez la fiche au chargement. Les étapes se font dans n'importe quel ordre.
+
+## Quoi afficher
+
+| Champ      | Contenu                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `missing`  | Les étapes pas encore faites : `abilities`, `species`, `background`, `class`                           |
+| `choices`  | Chaque choix, fait ou non : `path`, ses `options`, ce qui est pris (`picked`) et ce qui reste (`left`) |
+| `issues`   | Ce qu'il faut corriger : `path`, un `code` à traduire et la valeur refusée, `value`                    |
+| `unused`   | Les réponses que plus rien ne demande                                                                  |
+| `sheet`    | Le personnage à ce stade ; `null` sans classe ou sans toutes les caractéristiques                      |
+| `complete` | Rien ne manque, ne reste à choisir ni à corriger                                                       |
+
+Une réponse peut ouvrir d'autres choix : un don qui augmente une caractéristique demande laquelle. Ils arrivent à la résolution suivante, sous le chemin de la réponse, comme `class/fighter/4/feat/grappler/ability`.
+
+Une réponse refusée ne compte pas, mais les autres du même choix comptent. Si le joueur change d'espèce, les réponses de la première attendent dans `unused` : elles reviennent avec elle.
+
+L'alignement est facultatif : il n'est jamais dans `missing`.
+
+## Les caractéristiques
+
+`abilities` contient les valeurs **avant** les augmentations de l'historique, et la façon de les obtenir :
+
+| `method`         | Ce qui est vérifié                                            |
+| ---------------- | ------------------------------------------------------------- |
+| `standard-array` | 15, 14, 13, 12, 10 et 8, chacun une fois                      |
+| `point-cost`     | De 8 à 15, pour 27 points ; `pointCost(scores)` donne le coût |
+| `rolled`         | Les six nombres de `rolls`, que donne `rollScores(roller)`    |
+| `free`           | De 1 à 30, pour un jeu qui a sa propre méthode                |
+
+Pour augmenter une caractéristique de 2, la choisir deux fois : `pick(borin, 'background/soldier/abilities', 'strength', 'strength', 'constitution')`.
+
+## Gagner un niveau
+
+Ajouter un niveau au `Build`, dans la même classe ou dans une autre :
+
+```ts
+borin = { ...borin, levels: [...borin.levels, { class: 'fighter', roll: 9 }] };
+```
+
+- `roll` est le résultat du dé de vie. Sans lui, le niveau prend la valeur fixe.
+- Une autre classe demande 13 dans ses caractéristiques principales et dans celles des classes déjà prises. `canMulticlass(sheet.abilities, CATALOG.classes.wizard)` le dit d'avance. Elle donne moins de maîtrises qu'une première classe.
+- Avec `experience`, les points doivent suffire pour le niveau. Laisser `null` si le meneur décide des passages de niveau. `levelFor(points)` et `experienceFor(level)` lisent la table.
+- Un don est jugé sur ce qu'était le personnage à ce niveau : une valeur atteinte au niveau 8 n'ouvre pas un don au niveau 4.
+- `bonusFeats` ajoute les dons offerts par le meneur. Au-delà du niveau 20, `bonusFeatsFor(points)` dit combien.
+
+`levelUp`, dans le [guide des personnages](/fdw-dnd5/fr/guides/character/), sert à une fiche écrite à la main. Il ne propose aucun choix : avec un `Build`, c'est là qu'il faut ajouter le niveau.
+
+## La fiche
+
+Une `Sheet` est un `Character`, pour tous les [tests](/fdw-dnd5/fr/guides/character/#les-tests), avec son espèce, ses langues, ses outils, sa vitesse, ses résistances, ses maîtrises d'armes et d'armures (`training`), ses dons (`feats`) et ses traits (`features`).
+
+`combatantOf` la prépare pour un [combat](/fdw-dnd5/fr/guides/combat/) :
+
+```ts
+const combatant = combatantOf(sheet, {
+  gear: { armor: ARMORS['chain-mail'], weapons: [WEAPONS.longsword] },
+  wielded: ['longsword'],
+});
+```
+
+:::caution
+Ce qui n'agit qu'en combat, comme Archerie ou le souffle d'un drakéide, est un nom dans `feats` ou dans `features`. Il ne fait encore rien tout seul : écrivez son [effet](/fdw-dnd5/fr/guides/effects/).
+:::
+
+## Ajouter les siens
+
+Un catalogue est un objet simple. On ajoute une espèce, un historique, une classe ou un don à celui du SRD :
+
+```ts
+const catalog: Catalog = {
+  ...CATALOG,
+  species: {
+    ...CATALOG.species,
+    catfolk: {
+      id: 'catfolk',
+      size: 'medium',
+      speed: 35,
+      senses: { darkvision: 60 },
+      features: ['nine-lives'],
+      choices: [
+        { id: 'instinct', kind: 'skill', from: ['stealth', 'acrobatics'] },
+      ],
+      levels: { 5: { features: ['pounce'] } },
+    },
+  },
+};
+```
+
+Tout donne les mêmes `Grants` : des maîtrises, des sens, une vitesse, des traits, des dons et des choix. Un choix de type `option` donne ses propres `Grants`, qui peuvent contenir d'autres choix.

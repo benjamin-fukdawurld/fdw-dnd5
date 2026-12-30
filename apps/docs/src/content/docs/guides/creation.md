@@ -1,0 +1,117 @@
+---
+title: Create and advance a character
+description: From the ability scores to level 20, choice by choice, with @fdw-dnd5/character.
+sidebar:
+  order: 4.5
+---
+
+`createCharacter` takes a sheet that is already filled in. To let a player fill it in, `@fdw-dnd5/character` works the other way round: you keep the **decisions** in a `Build`, and `resolveBuild` works out the sheet, what is left to choose, and what is wrong.
+
+```ts
+import { createBuild, pick, resolveBuild } from '@fdw-dnd5/character';
+import { CATALOG } from '@fdw-dnd5/srd/catalog';
+
+let borin = createBuild({
+  id: 'borin',
+  species: 'dwarf',
+  background: 'soldier',
+  levels: [{ class: 'fighter' }],
+});
+borin = pick(borin, 'class/fighter/1/skills', 'survival', 'perception');
+
+const { sheet, missing, choices, issues, complete } = resolveBuild(
+  borin,
+  CATALOG,
+);
+```
+
+A build is plain data: save it, and work out the sheet again when you load it. The steps can be taken in any order.
+
+## What to show
+
+| Field      | What it holds                                                                     |
+| ---------- | --------------------------------------------------------------------------------- |
+| `missing`  | The steps not taken: `abilities`, `species`, `background`, `class`                |
+| `choices`  | Every choice, made or not: its `path`, its `options`, what is `picked` and `left` |
+| `issues`   | What to correct: the `path`, a `code` to translate, and the `value` refused       |
+| `unused`   | The picks that nothing asks for any more                                          |
+| `sheet`    | The character so far; `null` without a class or all the scores                    |
+| `complete` | Nothing is missing, left or wrong                                                 |
+
+A pick may open other choices: a feat that raises an ability asks which one. They come right away in the next resolution, under the path of the pick, as `class/fighter/4/feat/grappler/ability`.
+
+A refused pick does not count, but the others of the same choice do. If the player changes species, the picks of the first one wait in `unused`: they are back if the species is.
+
+The alignment is optional, so it is never `missing`.
+
+## The ability scores
+
+`abilities` holds the scores **before** the background raises them, and how they were found:
+
+| `method`         | What is checked                                                 |
+| ---------------- | --------------------------------------------------------------- |
+| `standard-array` | 15, 14, 13, 12, 10 and 8, each one once                         |
+| `point-cost`     | From 8 to 15, for 27 points; `pointCost(scores)` gives the cost |
+| `rolled`         | The six numbers of `rolls`, that `rollScores(roller)` gives     |
+| `free`           | From 1 to 30, for a game with its own way                       |
+
+To raise an ability by 2, pick it twice: `pick(borin, 'background/soldier/abilities', 'strength', 'strength', 'constitution')`.
+
+## Gain a level
+
+Add a level to the build, in the same class or in another one:
+
+```ts
+borin = { ...borin, levels: [...borin.levels, { class: 'fighter', roll: 9 }] };
+```
+
+- `roll` is what the hit die gave. Without it, the level takes the fixed value.
+- Another class needs 13 in its primary abilities and in those of the classes already taken. `canMulticlass(sheet.abilities, CATALOG.classes.wizard)` tells it beforehand. It gives fewer proficiencies than a first class.
+- With `experience`, the points must be enough for the level. Leave it `null` if the game master says when to gain a level. `levelFor(points)` and `experienceFor(level)` read the table.
+- A feat is judged on what the character was at that level: a score reached at level 8 does not open a feat at level 4.
+- `bonusFeats` adds the feats that the game master gives. Past level 20, `bonusFeatsFor(points)` says how many.
+
+`levelUp`, in the [guide to characters](/fdw-dnd5/guides/character/), is for a sheet written by hand. It gives no choice: with a build, add the level there.
+
+## The sheet
+
+A `Sheet` is a `Character`, for all the [tests](/fdw-dnd5/guides/character/#the-tests), with its species, its languages, its tools, its speed, its resistances, its training, its `feats` and its `features`.
+
+`combatantOf` makes it ready for a [fight](/fdw-dnd5/guides/combat/):
+
+```ts
+const combatant = combatantOf(sheet, {
+  gear: { armor: ARMORS['chain-mail'], weapons: [WEAPONS.longsword] },
+  wielded: ['longsword'],
+});
+```
+
+:::caution
+What only acts in a fight, as Archery or the breath of a dragonborn, is a name in `feats` or in `features`. It does nothing by itself yet: write its [effect](/fdw-dnd5/guides/effects/).
+:::
+
+## Add your own
+
+A catalog is a plain object. Add a species, a background, a class or a feat to that of the SRD:
+
+```ts
+const catalog: Catalog = {
+  ...CATALOG,
+  species: {
+    ...CATALOG.species,
+    catfolk: {
+      id: 'catfolk',
+      size: 'medium',
+      speed: 35,
+      senses: { darkvision: 60 },
+      features: ['nine-lives'],
+      choices: [
+        { id: 'instinct', kind: 'skill', from: ['stealth', 'acrobatics'] },
+      ],
+      levels: { 5: { features: ['pounce'] } },
+    },
+  },
+};
+```
+
+Everything gives the same `Grants`: proficiencies, senses, a speed, features, feats, and choices. A choice of kind `option` gives grants of its own, which may hold other choices.

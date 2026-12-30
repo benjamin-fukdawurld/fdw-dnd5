@@ -1,6 +1,6 @@
 ---
 title: The content of the SRD
-description: Weapons, armors and shields ready to use, with @fdw-dnd5/srd.
+description: Weapons, armors, species, backgrounds, classes and feats ready to use, with @fdw-dnd5/srd.
 sidebar:
   order: 9
 ---
@@ -9,11 +9,18 @@ sidebar:
 
 Each domain has its own entry point, so that a game only loads what it uses.
 
-| Entry point             | Content                                               |
-| ----------------------- | ----------------------------------------------------- |
-| `@fdw-dnd5/srd/weapons` | `WEAPONS`, the 38 weapons, and `WEAPON_NAMES`         |
-| `@fdw-dnd5/srd/armors`  | `ARMORS`, the 12 armors, `SHIELDS`, and `ARMOR_NAMES` |
-| `@fdw-dnd5/srd`         | `ATTRIBUTION`, the text that the license asks for     |
+| Entry point                 | Content                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------ |
+| `@fdw-dnd5/srd/weapons`     | `WEAPONS`, the 38 weapons, and `WEAPON_NAMES`                                        |
+| `@fdw-dnd5/srd/armors`      | `ARMORS`, the 12 armors, `SHIELDS`, and `ARMOR_NAMES`                                |
+| `@fdw-dnd5/srd/catalog`     | `CATALOG`, all of the six below, to [create a character](/fdw-dnd5/guides/creation/) |
+| `@fdw-dnd5/srd/species`     | `SPECIES`, the 9 species, `SPECIES_NAMES` and `TRAIT_NAMES`                          |
+| `@fdw-dnd5/srd/backgrounds` | `BACKGROUNDS`, the 4 backgrounds, and `BACKGROUND_NAMES`                             |
+| `@fdw-dnd5/srd/classes`     | `CLASSES`, the 12 classes, and `CLASS_NAMES`                                         |
+| `@fdw-dnd5/srd/feats`       | `FEATS`, the 17 feats, and `FEAT_NAMES`                                              |
+| `@fdw-dnd5/srd/tools`       | `TOOLS`, the 37 tools, `toolsOf(category)`, and `TOOL_NAMES`                         |
+| `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, and `LANGUAGE_NAMES`                         |
+| `@fdw-dnd5/srd`             | `ATTRIBUTION`, the text that the license asks for                                    |
 
 ```ts
 import { ARMORS, SHIELDS } from '@fdw-dnd5/srd/armors';
@@ -31,7 +38,11 @@ WEAPON_NAMES.longsword.fr; // 'Épée longue'
 
 The ids are in English, in the type `WeaponId` or `ArmorId`. The names are in English and in French; the French ones are ours.
 
-The cost and the weight are not there yet, nor the strength that a heavy armor asks for.
+Not there yet:
+
+- the cost and the weight, the strength that a heavy armor asks for, and the equipment that a background or a class gives;
+- the features of the classes, except the feats, the fighting style and the names of their magic;
+- the spells of a lineage or of Magic Initiate.
 
 ## The license
 

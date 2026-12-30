@@ -1,6 +1,10 @@
+export * from './lib/build.js';
 export * from './lib/character.js';
+export * from './lib/experience.js';
 export * from './lib/jump.js';
+export * from './lib/scores.js';
 export * from './lib/size.js';
 export * from './lib/skills.js';
 export * from './lib/tests.js';
+export type * from './lib/options.js';
 export type * from './lib/types.js';

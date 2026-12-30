@@ -83,6 +83,41 @@ export function skillCheck(
   );
 }
 
+/**
+ * A check with a tool, and with a skill if one goes with it. The proficiency
+ * counts once, whether it is with the tool or with the skill; with both, the
+ * check has advantage.
+ */
+export function toolCheck(
+  creature: Creature,
+  tool: { id: string; ability: Ability },
+  {
+    ability = tool.ability,
+    skill = null,
+    ...situation
+  }: Situation & { ability?: Ability; skill?: Skill | null } = {},
+): SheetTest {
+  const trained = creature.tools?.includes(tool.id) ?? false;
+  const skilled = skill !== null && creature.skills[skill] !== undefined;
+  const bonuses = skilled
+    ? skillBonuses(creature, skill, ability)
+    : [abilityBonus(creature, ability)];
+  if (trained && !skilled) {
+    bonuses.push({ label: 'proficiency', value: creature.proficiencyBonus });
+  }
+  const advantage = [
+    ...(situation.advantage ?? []),
+    ...(trained && skilled ? [tool.id] : []),
+  ];
+  return {
+    ...sheetTest(creature, { kind: 'check', ability, skill }, bonuses, {
+      ...situation,
+      advantage,
+    }),
+    tool: tool.id,
+  };
+}
+
 export function savingThrow(
   creature: Creature,
   ability: Ability,

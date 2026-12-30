@@ -4,6 +4,14 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 7, étape 1 : créer un personnage et le faire évoluer**, selon le [design](design/character.md) de `character`. Les traits et les dons qui n'agissent qu'en combat sont l'étape 2.
+  - `character` garde les décisions du joueur dans un `Build`. `resolveBuild` en tire la fiche, les choix restants et les erreurs, niveau par niveau.
+  - Les trois méthodes pour les caractéristiques, les espèces, les historiques, les langues, l'alignement, les dons et leurs prérequis, l'expérience, le multiclassage, les dés de vie lancés.
+  - Les tests d'outils (`toolCheck`), avec l'avantage de qui maîtrise aussi la compétence.
+  - `srd` gagne les 9 espèces, les 4 historiques, les 12 classes (leurs maîtrises et leurs dons), les 17 dons, les 37 outils et les langues, avec leurs noms.
+  - `combat` gagne `combatantOf`, qui prépare un combattant depuis une fiche. `DamageType` passe d'`equipment` à `core`, qui le partage avec `character`.
+  - Un guide, un tutoriel, « Un héros, choix par choix », avec un exemple vivant, testé. Des personnages tirés au hasard, du niveau 1 au niveau 20, vont tous au bout de leur création.
+  - Les combats tirés au hasard échouaient environ une fois sur dix : une situation rare (un retour, un cavalier, un mourant) n'était pas toujours atteinte. Le tirage y mène désormais.
 - **Lot 6, la carte et les positions : `@fdw-dnd5/space`**, selon son [design](design/space.md). Le lot 6 est terminé. La carte est facultative : sans elle, le jeu donne toujours les distances et les cibles.
   - Les cases, les lignes et les chemins sont dans un nouveau package de `fdw-tgk`, `@fdw-tgk/grid`, sans règle de D&D.
   - Le déplacement case par case, avec l'espace de chaque taille, le terrain difficile, les autres créatures, les passages étroits et la hauteur. Les attaques d'opportunité sont proposées en route.

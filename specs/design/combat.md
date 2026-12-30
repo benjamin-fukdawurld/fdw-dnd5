@@ -77,7 +77,7 @@ class Combat<C extends CombatState> {
 }
 
 // Sur un combattant, sans état ni dés :
-(createCombatant, wield, freeHands, currentSpeed, movementLeft);
+(createCombatant, combatantOf, wield, freeHands, currentSpeed, movementLeft);
 (applyEffect, endEffect, addCondition, removeCondition, exhaust);
 (currentArmorClass, afterFight);
 (movementCost, staysAloft, canSee, coverBonus, controllerOf, ridersOf);

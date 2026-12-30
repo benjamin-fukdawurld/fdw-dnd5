@@ -10,7 +10,7 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 ### `packages/character`
 
-- **Vérifié** : le bonus de maîtrise d'après toutes les classes, les fiches impossibles, le passage de niveau (classe connue, nouvelle, dé de vie différent, niveau 21), les points de vie maximum et leur minimum par niveau, les bonus de chaque forme de test, l'expertise, une caractéristique inhabituelle, la situation ajoutée à la fiche, les scores passifs, la taille et les sens d'une fiche et leur comparaison, la distance d'un saut, un test de la fiche lancé dans le pipeline.
+- **Vérifié** : le bonus de maîtrise d'après toutes les classes, les fiches impossibles, le passage de niveau (classe connue, nouvelle, dé de vie différent, niveau 21), les points de vie maximum et leur minimum par niveau, les bonus de chaque forme de test, l'expertise, une caractéristique inhabituelle, la situation ajoutée à la fiche, les scores passifs, la taille et les sens d'une fiche et leur comparaison, la distance d'un saut, un test de la fiche lancé dans le pipeline, un test d'outil avec ou sans compétence ; les dés de vie lancés et impossibles ; les trois méthodes de caractéristiques et leurs valeurs refusées, la table d'expérience dans les deux sens (`scores.spec.ts`) ; la création (`build.spec.ts`) : chaque étape manquante, chaque type de choix, chaque code d'erreur, les choix ouverts par une réponse, les réponses mises de côté, les maîtrises et les prérequis d'une seconde classe, un don jugé à son niveau, repris ou repris autrement.
 
 ### `packages/equipment`
 
@@ -23,7 +23,7 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 ### `packages/combat`
 
-- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, chaque moment d'une définition, des sorts du SRD (Bénédiction, Bouclier, Immobilisation de personne, Invisibilité), les réactions et les ressources payées avec un jet, l'inspiration héroïque, les sauvegardes répétées, l'entrée et la sortie d'un combat, une attaque au milieu d'une autre, le journal rejoué ; chaque action du tour et chaque botte d'arme (`actions.spec.ts`), l'empoignade et ses fins, l'attaque d'opportunité et chaque cas où elle n'est pas proposée, les attaques supplémentaires, le rechargement, l'aide consommée par le bon jet, la cachette trouvée, le déplacement préparé, la cible assommée ; les créatures et leur milieu (`environment.spec.ts`) : chaque vitesse et son surcoût, le saut, la chute et le plongeon, les limites de taille, les sens, les abris, l'eau, la monture contrôlée ou non, chaque refus de monter, chaque façon de tomber de selle, le retour d'un mort ; ce qu'une carte apporte (`map.spec.ts`) : qui ne voit pas l'autre, qui est poussé ou désarçonné, le coût d'un déplacement, une action du jeu défaite par son refus.
+- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, chaque moment d'une définition, des sorts du SRD (Bénédiction, Bouclier, Immobilisation de personne, Invisibilité), les réactions et les ressources payées avec un jet, l'inspiration héroïque, les sauvegardes répétées, l'entrée et la sortie d'un combat, une attaque au milieu d'une autre, le journal rejoué, un combattant tiré d'une fiche ; chaque action du tour et chaque botte d'arme (`actions.spec.ts`), l'empoignade et ses fins, l'attaque d'opportunité et chaque cas où elle n'est pas proposée, les attaques supplémentaires, le rechargement, l'aide consommée par le bon jet, la cachette trouvée, le déplacement préparé, la cible assommée ; les créatures et leur milieu (`environment.spec.ts`) : chaque vitesse et son surcoût, le saut, la chute et le plongeon, les limites de taille, les sens, les abris, l'eau, la monture contrôlée ou non, chaque refus de monter, chaque façon de tomber de selle, le retour d'un mort ; ce qu'une carte apporte (`map.spec.ts`) : qui ne voit pas l'autre, qui est poussé ou désarçonné, le coût d'un déplacement, une action du jeu défaite par son refus.
 - **Vérifié au hasard** : des combats entiers, de deux à quatre créatures (`fights.spec.ts`). Après chaque action, l'état respecte les règles et une action refusée n'a rien changé ; chaque mort et chaque retour sont annoncés une fois ; une monture contrôlée précède son cavalier dans les tours ; le journal se rejoue ; l'état survit à une sauvegarde ; les mêmes dés donnent le même combat.
 
 ### `packages/space`
@@ -34,7 +34,8 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 ### `packages/srd`
 
-- **Vérifié** : le nombre d'armes et d'armures par catégorie, la cohérence de chacune (identifiant, dés lisibles, portée, propriétés), quelques valeurs du SRD, un nom unique dans chaque langue, l'attribution.
+- **Vérifié** : le nombre d'armes et d'armures par catégorie, la cohérence de chacune (identifiant, dés lisibles, portée, propriétés), quelques valeurs du SRD, un nom unique dans chaque langue, l'attribution ; ce qui fait un personnage (`characters.spec.ts`) : le nombre d'entrées, les identifiants cités qui existent tous, les niveaux qui donnent un don, un nain guerrier de niveau 4 entier.
+- **Vérifié au hasard** : des personnages de toute espèce et de une à trois classes, du niveau 1 au niveau 20. Chacun peut être terminé sans erreur, ses caractéristiques restent dans leurs bornes, et sa sauvegarde redonne la même fiche.
 - **Manques** : chaque valeur comparée à celle du SRD, car sa copie est hors du dépôt.
 
 ### `apps/docs`
@@ -56,13 +57,13 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 | Package            |   Lines | Branches | Functions | Statements |
 | ------------------ | ------: | -------: | --------: | ---------: |
-| apps/docs          | 100.0 % |   79.2 % |   100.0 % |    100.0 % |
-| packages/character | 100.0 % |   98.1 % |   100.0 % |    100.0 % |
+| apps/docs          | 100.0 % |   79.5 % |   100.0 % |    100.0 % |
+| packages/character | 100.0 % |   98.7 % |   100.0 % |    100.0 % |
 | packages/combat    | 100.0 % |   99.5 % |   100.0 % |    100.0 % |
 | packages/core      | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/effects   | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/equipment | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/space     | 100.0 % |   98.1 % |   100.0 % |     99.8 % |
-| packages/srd       | 100.0 % |        – |         – |    100.0 % |
+| packages/srd       | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 
 <!-- coverage:end -->

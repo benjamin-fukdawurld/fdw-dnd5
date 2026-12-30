@@ -2,7 +2,8 @@
 
 The content of the System Reference Document 5.2.1, as plain data for the other
 packages, named in English and in French. One entry point per domain:
-`@fdw-dnd5/srd/weapons`, `@fdw-dnd5/srd/armors`.
+`@fdw-dnd5/srd/weapons`, `/armors`, `/species`, `/backgrounds`, `/classes`,
+`/feats`, `/tools`, `/languages`, and `/catalog` for all that makes a character.
 
 - Guide: `apps/docs/src/content/docs/guides/srd.md`
 - Tutorial, with a live example: `apps/docs/src/content/docs/tutorials/bridge-charge.mdx`

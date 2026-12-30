@@ -14,7 +14,7 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 | Lot | Sujet                                      | Packages            | Dépend de |
 | --- | ------------------------------------------ | ------------------- | --------- |
-| 7   | Créer un personnage et le faire évoluer    | `character`, `srd`  |           |
+| 7   | Les traits et les dons en combat           | `combat`, `srd`     |           |
 | 8   | L'inventaire, les repos et la santé        | `equipment`, `rest` | 7         |
 | 9   | La magie : le moteur                       | `magic`             | 8         |
 | 10  | La magie : les sorts                       | `srd`               | 9         |
@@ -26,16 +26,14 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
 
-## Lot 7 : créer un personnage et le faire évoluer
+## Lot 7 : les traits et les dons en combat
 
-- Les caractéristiques : le tableau standard, l'achat par points, les dés.
-- L'espèce et ses traits, l'historique et ses augmentations de caractéristique, les langues, l'alignement.
-- **Les dons** : d'origine, généraux, styles de combat, faveurs épiques, avec leurs prérequis.
-- La maîtrise des outils et ses tests, avec la compétence qui s'y ajoute.
-- Les points d'expérience, le passage de niveau, l'augmentation de caractéristique, les points de vie tirés aux dés en option.
-- Le multiclassage : les prérequis et les maîtrises gagnées.
-- La création par étapes, avec les choix restants et leurs erreurs, pour qu'une interface puisse la suivre.
-- `srd` : les espèces, les historiques et les dons.
+**Étape 2.** La création et les niveaux sont faits ; les traits des espèces et les dons ne sont encore que des noms sur la fiche. Leur donner un effet :
+
+- Les espèces : les avantages aux sauvegardes et aux tests, la chance du halfelin, le souffle du drakéide, les ascendances du goliath, l'endurance et la ruée de l'orc, ce qui change la taille, la vitesse ou les sens pour un temps.
+- Les dons : l'initiative de Vigilant, Agresseur sauvage, Lutteur, les quatre styles de combat, les faveurs épiques.
+- Leurs ressources et leur récupération, posées par `combatantOf` d'après la fiche.
+- Ce qui dépend d'un sort ou d'un repos attend les lots 8 à 10 (Rappel de sort, la transe de l'elfe, l'inspiration de l'humain).
 
 ## Lot 8 : l'inventaire, les repos et la santé
 
@@ -43,6 +41,7 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 - La force exigée par une armure lourde ; mettre et retirer une armure.
 - Le matériel d'aventurier et les consommables ; les outils et la fabrication.
 - **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption.
+- L'équipement de départ des historiques et des classes, ou leur argent, dans la création.
 - Les poisons, les maladies magiques, la faim, la soif, la suffocation.
 - `srd` : le matériel, les outils, les montures et les véhicules, les poisons.
 
@@ -57,6 +56,7 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 - Lancer à un niveau supérieur, l'amélioration des sorts mineurs avec le niveau.
 - Les réactions magiques (Bouclier, Contresort) et la dissipation.
 - Lancer en armure non maîtrisée.
+- Dans la création : le choix des sorts, ceux des lignages (elfe, gnome, tieffelin) et d'Initié à la magie.
 - Une dizaine de sorts choisis pour couvrir chaque mécanisme, avant le catalogue.
 
 ## Lot 10 : la magie, les sorts
@@ -70,7 +70,8 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 
 ## Lot 11 : les classes
 
-- Le moteur : les tables de progression, les capacités par niveau, la sous-classe, les choix à faire et à refaire.
+- Le moteur : les tables de progression, les capacités par niveau, la sous-classe, les choix à faire et à refaire. Les maîtrises, les dons et le style de combat de chaque classe sont déjà dans `srd/classes`.
+- Les choix à ajouter à la création : l'expertise, les bottes d'arme, changer de style de combat, les sorts mineurs à la place d'un style (paladin, rôdeur).
 - **Étape 1, les martiaux** : barbare, guerrier, moine, roublard.
 - **Étape 2, les demi-lanceurs et le soutien** : paladin, rôdeur, barde, clerc.
 - **Étape 3, les lanceurs** : druide, ensorceleur, magicien, occultiste. La forme sauvage du druide attend le lot 12.
@@ -140,6 +141,12 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 - **La chute** : 1d6 tous les 10 pieds, 20d6 au plus, et le plongeon (réaction, difficulté 15).
 - **Les sens** : ce que voient la vision aveugle et la vision véritable.
 - **Le retour d'un mort** : un niveau d'épuisement en moins, et les effets qui durent encore.
+
+**La création** (`character`, `srd`)
+
+- **Les maîtrises gagnées en se multiclassant**, classe par classe : absentes de la copie locale, écrites de mémoire.
+- **La table d'expérience** : seuls les niveaux 1, 10 et 20 sont dans la copie locale.
+- **Les prérequis des dons** « capacité Incantation » : la magie de pacte de l'occultiste ne compte pas.
 
 **La carte** (`space`), d'après le SRD et un résumé du glossaire en ligne
 

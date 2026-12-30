@@ -27,6 +27,8 @@ const { state, initiative } = await combat.begin([doran, goblin], {
 });
 ```
 
+Pour un personnage fait avec [`resolveBuild`](/fdw-dnd5/fr/guides/creation/), `combatantOf(sheet, { gear })` remplit le reste.
+
 `state.turn` contient l'ordre des tours, `state.combatants` les créatures par identifiant. Votre jeu peut ajouter ses champs à l'état.
 
 ## Jouer les tours

@@ -13,6 +13,13 @@ const references = [
   ['space'],
   ['srd'],
   ['srd', 'armors'],
+  ['srd', 'backgrounds'],
+  ['srd', 'catalog'],
+  ['srd', 'classes'],
+  ['srd', 'feats'],
+  ['srd', 'languages'],
+  ['srd', 'species'],
+  ['srd', 'tools'],
   ['srd', 'weapons'],
 ].map(([name, entry]) => {
   const [plugin, sidebarGroup] = createStarlightTypeDocPlugin();

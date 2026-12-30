@@ -11,7 +11,7 @@ sidebar:
 
 A `Creature` has abilities, a proficiency bonus, saving throws and skills. That is enough for a monster: write it as a plain object, from its stat block.
 
-A `Character` is a creature with classes. `createCharacter` checks it and works out its proficiency bonus:
+A `Character` is a creature with classes. To build one with a player, from its species to its feats, see [Create and advance a character](/fdw-dnd5/guides/creation/). `createCharacter` checks it and works out its proficiency bonus:
 
 ```ts
 const mira = createCharacter({
@@ -32,9 +32,9 @@ const mira = createCharacter({
 
 With several classes, put the one of level 1 first: it gives its whole hit die.
 
-- `levelUp(mira, { name: 'rogue', hitDie: 8 })` returns the character one level higher. A new name opens a new class.
+- `levelUp(mira, { name: 'rogue', hitDie: 8 })` returns the character one level higher. A new name opens a new class. `roll` gives what the hit die rolled.
 - `characterLevel(mira)` adds up the levels.
-- `maxHitPoints(mira)` uses the fixed value of the hit dice. Add what a feat gives yourself.
+- `maxHitPoints(mira)` uses the rolls of the hit dice, or their fixed value, and adds `hitPointsPerLevel`, as for a dwarf.
 
 ## Size and senses
 
@@ -46,11 +46,12 @@ They act in a [fight](/fdw-dnd5/guides/combat/#move).
 
 ## The tests
 
-| Function                             | Bonuses                                        |
-| ------------------------------------ | ---------------------------------------------- |
-| `abilityCheck(creature, 'strength')` | The ability                                    |
-| `skillCheck(creature, 'stealth')`    | The ability, and the proficiency once or twice |
-| `savingThrow(creature, 'dexterity')` | The ability, and the proficiency if it has it  |
+| Function                             | Bonuses                                                     |
+| ------------------------------------ | ----------------------------------------------------------- |
+| `abilityCheck(creature, 'strength')` | The ability                                                 |
+| `skillCheck(creature, 'stealth')`    | The ability, and the proficiency once or twice              |
+| `savingThrow(creature, 'dexterity')` | The ability, and the proficiency if it has it               |
+| `toolCheck(creature, tool)`          | The ability, and the proficiency with the tool or the skill |
 
 Each returns a `SheetTest`, to run in a `d20Pipeline<SheetTest>`. A last argument brings the situation:
 
@@ -63,6 +64,8 @@ skillCheck(mira, 'stealth', {
 ```
 
 `skillCheck` also takes an `ability`, to replace the usual one: strength to intimidate.
+
+`toolCheck` takes a tool of `@fdw-dnd5/srd/tools`, and a `skill` if one goes with it. Knowing both gives advantage: the proficiency still counts once.
 
 `passiveScore(mira, 'perception')` needs no roll. Its third argument, `'advantage'` or `'disadvantage'`, is worth 5.
 

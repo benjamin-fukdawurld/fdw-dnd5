@@ -1,6 +1,6 @@
 ---
 title: Le contenu du SRD
-description: Des armes, des armures et des boucliers prêts à l'emploi, avec @fdw-dnd5/srd.
+description: Des armes, des armures, des espèces, des historiques, des classes et des dons prêts à l'emploi, avec @fdw-dnd5/srd.
 sidebar:
   order: 9
 ---
@@ -9,11 +9,18 @@ sidebar:
 
 Chaque domaine a son point d'entrée : un jeu ne charge que ce qu'il utilise.
 
-| Point d'entrée          | Contenu                                               |
-| ----------------------- | ----------------------------------------------------- |
-| `@fdw-dnd5/srd/weapons` | `WEAPONS`, les 38 armes, et `WEAPON_NAMES`            |
-| `@fdw-dnd5/srd/armors`  | `ARMORS`, les 12 armures, `SHIELDS`, et `ARMOR_NAMES` |
-| `@fdw-dnd5/srd`         | `ATTRIBUTION`, le texte que la licence demande        |
+| Point d'entrée              | Contenu                                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `@fdw-dnd5/srd/weapons`     | `WEAPONS`, les 38 armes, et `WEAPON_NAMES`                                                    |
+| `@fdw-dnd5/srd/armors`      | `ARMORS`, les 12 armures, `SHIELDS`, et `ARMOR_NAMES`                                         |
+| `@fdw-dnd5/srd/catalog`     | `CATALOG`, les six suivants réunis, pour [créer un personnage](/fdw-dnd5/fr/guides/creation/) |
+| `@fdw-dnd5/srd/species`     | `SPECIES`, les 9 espèces, `SPECIES_NAMES` et `TRAIT_NAMES`                                    |
+| `@fdw-dnd5/srd/backgrounds` | `BACKGROUNDS`, les 4 historiques, et `BACKGROUND_NAMES`                                       |
+| `@fdw-dnd5/srd/classes`     | `CLASSES`, les 12 classes, et `CLASS_NAMES`                                                   |
+| `@fdw-dnd5/srd/feats`       | `FEATS`, les 17 dons, et `FEAT_NAMES`                                                         |
+| `@fdw-dnd5/srd/tools`       | `TOOLS`, les 37 outils, `toolsOf(category)`, et `TOOL_NAMES`                                  |
+| `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, et `LANGUAGE_NAMES`                                   |
+| `@fdw-dnd5/srd`             | `ATTRIBUTION`, le texte que la licence demande                                                |
 
 ```ts
 import { ARMORS, SHIELDS } from '@fdw-dnd5/srd/armors';
@@ -31,7 +38,11 @@ WEAPON_NAMES.longsword.fr; // 'Épée longue'
 
 Les identifiants sont en anglais, dans le type `WeaponId` ou `ArmorId`. Les noms sont en anglais et en français ; les noms français sont les nôtres.
 
-Le prix et le poids n'y sont pas encore, ni la force exigée par une armure lourde.
+N'y sont pas encore :
+
+- le prix et le poids, la force exigée par une armure lourde, l'équipement donné par un historique ou une classe ;
+- les capacités des classes, sauf les dons, le style de combat et le nom de leur magie ;
+- les sorts d'un lignage ou d'Initié à la magie.
 
 ## La licence
 

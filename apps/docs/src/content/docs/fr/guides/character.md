@@ -11,7 +11,7 @@ sidebar:
 
 Une `Creature` a des caractéristiques, un bonus de maîtrise, des sauvegardes et des compétences. Cela suffit pour un monstre : l'écrire comme un objet simple, d'après son bloc de statistiques.
 
-Un `Character` est une créature avec des classes. `createCharacter` le vérifie et calcule son bonus de maîtrise :
+Un `Character` est une créature avec des classes. Pour en construire un avec un joueur, de son espèce à ses dons, voir [Créer et faire évoluer un personnage](/fdw-dnd5/fr/guides/creation/). `createCharacter` le vérifie et calcule son bonus de maîtrise :
 
 ```ts
 const mira = createCharacter({
@@ -32,9 +32,9 @@ const mira = createCharacter({
 
 Avec plusieurs classes, mettre celle du niveau 1 en premier : elle donne son dé de vie entier.
 
-- `levelUp(mira, { name: 'rogue', hitDie: 8 })` rend le personnage un niveau plus haut. Un nouveau nom ouvre une nouvelle classe.
+- `levelUp(mira, { name: 'rogue', hitDie: 8 })` rend le personnage un niveau plus haut. Un nouveau nom ouvre une nouvelle classe. `roll` donne le résultat du dé de vie.
 - `characterLevel(mira)` additionne les niveaux.
-- `maxHitPoints(mira)` utilise la valeur fixe des dés de vie. Ajouter soi-même ce qu'un don apporte.
+- `maxHitPoints(mira)` utilise les jets des dés de vie, ou leur valeur fixe, et ajoute `hitPointsPerLevel`, comme pour un nain.
 
 ## La taille et les sens
 
@@ -46,11 +46,12 @@ Ils agissent dans un [combat](/fdw-dnd5/fr/guides/combat/#se-déplacer).
 
 ## Les tests
 
-| Fonction                             | Bonus                                               |
-| ------------------------------------ | --------------------------------------------------- |
-| `abilityCheck(creature, 'strength')` | La caractéristique                                  |
-| `skillCheck(creature, 'stealth')`    | La caractéristique, et la maîtrise une ou deux fois |
-| `savingThrow(creature, 'dexterity')` | La caractéristique, et la maîtrise si elle l'a      |
+| Fonction                             | Bonus                                                             |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| `abilityCheck(creature, 'strength')` | La caractéristique                                                |
+| `skillCheck(creature, 'stealth')`    | La caractéristique, et la maîtrise une ou deux fois               |
+| `savingThrow(creature, 'dexterity')` | La caractéristique, et la maîtrise si elle l'a                    |
+| `toolCheck(creature, tool)`          | La caractéristique, et la maîtrise de l'outil ou de la compétence |
 
 Chacune rend un `SheetTest`, à lancer dans un `d20Pipeline<SheetTest>`. Un dernier argument apporte la situation :
 
@@ -63,6 +64,8 @@ skillCheck(mira, 'stealth', {
 ```
 
 `skillCheck` accepte aussi `ability`, pour remplacer la caractéristique habituelle : la force pour intimider.
+
+`toolCheck` prend un outil de `@fdw-dnd5/srd/tools`, et une compétence dans `skill` si une s'y ajoute. Maîtriser les deux donne l'avantage : le bonus ne compte toujours qu'une fois.
 
 `passiveScore(mira, 'perception')` ne demande aucun jet. Son troisième argument, `'advantage'` ou `'disadvantage'`, vaut 5.
 

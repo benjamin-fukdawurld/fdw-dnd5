@@ -1,10 +1,15 @@
-import type { Creature } from '@fdw-dnd5/character';
+import {
+  createCharacter,
+  type Creature,
+  type Sheet,
+} from '@fdw-dnd5/character';
 import { conditionsOf, hasCondition, isIncapacitated } from '@fdw-dnd5/effects';
 import { createGear, type Weapon } from '@fdw-dnd5/equipment';
 import {
   DOWNED,
   addCondition,
   applyEffect,
+  combatantOf,
   createCombatant,
   currentArmorClass,
   currentSpeed,
@@ -62,6 +67,54 @@ const mira = (input: Partial<CombatantInput> = {}): Combatant =>
   });
 const names = (combatant: Combatant) =>
   conditionsOf(combatant).map(({ condition }) => condition);
+
+describe('combatantOf', () => {
+  const sheet: Sheet = {
+    ...createCharacter({
+      id: 'borin',
+      abilities: { ...creature.abilities, constitution: 14 },
+      classes: [{ name: 'fighter', hitDie: 10, level: 2 }],
+      hitPointsPerLevel: 1,
+    }),
+    species: 'dwarf',
+    background: null,
+    alignment: null,
+    tools: [],
+    languages: ['common'],
+    speed: 35,
+    resistances: ['poison'],
+    training: { armor: ['heavy'], weapons: ['martial'] },
+    feats: [],
+    features: [],
+  };
+
+  it('reads what a fight needs on the sheet', () => {
+    const borin = combatantOf(sheet);
+    expect(borin).toMatchObject({
+      hitPoints: { current: 22, max: 22 },
+      deathSaves: { successes: 0, failures: 0, stable: false },
+      speed: 35,
+      defenses: { resistances: ['poison'], immunities: [] },
+      gear: { weapons: [], training: sheet.training },
+    });
+    expect(borin.creature).toBe(sheet);
+  });
+
+  it('takes what the game gives in its place', () => {
+    const borin = combatantOf(sheet, {
+      gear: { weapons: [sword] },
+      wielded: ['sword'],
+      hitPoints: 30,
+      defenses: { immunities: ['fire'] },
+    });
+    expect(borin).toMatchObject({
+      hitPoints: { max: 30 },
+      wielded: ['sword'],
+      defenses: { resistances: ['poison'], immunities: ['fire'] },
+      gear: { weapons: [sword], training: sheet.training },
+    });
+  });
+});
 
 describe('createCombatant', () => {
   it('has a default for all but the creature and its hit points', () => {

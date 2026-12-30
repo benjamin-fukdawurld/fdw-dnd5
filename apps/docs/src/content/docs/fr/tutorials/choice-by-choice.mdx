@@ -1,0 +1,19 @@
+---
+title: Un héros, choix par choix
+description: Un nain soldat devient guerrier, gagne trois niveaux et un don, puis se prépare au combat.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Borin n'a pas encore de fiche, seulement un joueur qui décide. On note chaque décision, et les règles disent ce qui reste à choisir.
+
+<Example name="hero" />
+
+1. **L'espèce, l'historique et la classe ouvrent des choix.** Chacun a un chemin, qui dit d'où il vient.
+2. **L'athlétisme est refusé.** Le soldat le connaît déjà. La perception, choisie avec, compte quand même : il ne reste qu'une compétence à prendre.
+3. **Terminé (`Complete`).** Il n'y a plus rien à choisir ni à corriger.
+4. **Trois niveaux de plus.** Le dé du niveau 2 a donné 9 ; les autres prennent leur valeur fixe de 6. Le niveau 4 ouvre un don, et le don demande quelle caractéristique il augmente.
+5. **La fiche fait les comptes.** La force : 15, puis 2 de l'historique et 1 du don. Les points de vie comptent 1 de plus par niveau, car Borin est un nain.
+6. **`combatantOf` prépare le combat.** La résistance au poison et la maîtrise des armures lourdes viennent de la fiche.
+
+Ensuite : chaque étape dans le [guide de la création](/fdw-dnd5/fr/guides/creation/), ou [combattre un gobelin](/fdw-dnd5/fr/tutorials/fight-a-goblin/).

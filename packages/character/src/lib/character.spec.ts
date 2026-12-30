@@ -85,6 +85,22 @@ describe('levelUp', () => {
     expect(levelUp(mine, fighter)).toMatchObject({ alignment: 'good' });
   });
 
+  it('keeps the roll of the hit die, in the class that gives it', () => {
+    const once = levelUp(createCharacter(input()), { ...fighter, roll: 2 });
+    const twice = levelUp(once, { ...wizard, roll: 6 });
+    expect(twice.classes).toEqual([
+      { ...fighter, level: 5, rolls: { 5: 2 } },
+      { ...wizard, level: 1, rolls: { 1: 6 } },
+    ]);
+    expect(maxHitPoints(twice)).toBe(12 + 3 * 8 + (2 + 2) + (6 + 2));
+    expect(levelUp(twice, fighter).classes[0].rolls).toEqual({ 5: 2 });
+    for (const roll of [0, 11, 1.5]) {
+      expect(() => levelUp(once, { ...fighter, roll })).toThrow(
+        'Invalid hit die of fighter at level 6',
+      );
+    }
+  });
+
   it('refuses another hit die, and level 21', () => {
     const mira = createCharacter(input());
     expect(() => levelUp(mira, { ...fighter, hitDie: 12 })).toThrow(
@@ -114,5 +130,23 @@ describe('maxHitPoints', () => {
 
   it('gives at least one hit point a level', () => {
     expect(hp(1, { ...wizard, level: 3 })).toBe(3);
+  });
+
+  it('adds what a trait gives at each level', () => {
+    const dwarf = createCharacter(input({ hitPointsPerLevel: 1 }));
+    expect(maxHitPoints(dwarf)).toBe(12 + 3 * 8 + 4);
+    expect(maxHitPoints(levelUp(dwarf, fighter))).toBe(12 + 4 * 8 + 5);
+    expect(() => createCharacter(input({ hitPointsPerLevel: 0.5 }))).toThrow(
+      'Invalid hit points of "mira": 0.5',
+    );
+  });
+
+  it('refuses the roll of a level that has none', () => {
+    for (const at of [1, 5]) {
+      const classes = [{ ...fighter, level: 4, rolls: { [at]: 3 } }];
+      expect(() => createCharacter(input({ classes }))).toThrow(
+        `Invalid hit die of fighter at level ${at}: 3`,
+      );
+    }
   });
 });

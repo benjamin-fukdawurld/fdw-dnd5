@@ -6,6 +6,7 @@ import {
   passiveScore,
   savingThrow,
   skillCheck,
+  toolCheck,
   type Creature,
   type SheetTest,
 } from '../index.js';
@@ -80,6 +81,53 @@ describe('a check', () => {
       'intelligence',
       'guidance',
     ]);
+  });
+});
+
+describe('a check with a tool', () => {
+  const thief: Creature = { ...spy, tools: ['thieves-tools'] };
+  const tools = { id: 'thieves-tools', ability: 'dexterity' } as const;
+
+  it('counts the proficiency of who knows it', () => {
+    expect(toolCheck(thief, tools, { difficulty: 15 })).toMatchObject({
+      kind: 'check',
+      ability: 'dexterity',
+      skill: null,
+      tool: 'thieves-tools',
+      difficulty: 15,
+      advantage: [],
+      bonuses: [
+        { label: 'dexterity', value: 2 },
+        { label: 'proficiency', value: 2 },
+      ],
+    });
+    expect(toolCheck(spy, tools).bonuses).toHaveLength(1);
+  });
+
+  it('has advantage with a skill known too, and one proficiency', () => {
+    const both = toolCheck(thief, tools, {
+      skill: 'perception',
+      ability: 'wisdom',
+      advantage: ['help'],
+    });
+    expect(both).toMatchObject({
+      skill: 'perception',
+      advantage: ['help', 'thieves-tools'],
+      bonuses: [
+        { label: 'wisdom', value: 2 },
+        { label: 'proficiency', value: 2 },
+      ],
+    });
+    // The skill alone, then the tool alone.
+    const skill = 'stealth';
+    expect(toolCheck(spy, tools, { skill })).toMatchObject({
+      advantage: [],
+      bonuses: [{ value: 2 }, { label: 'expertise', value: 4 }],
+    });
+    expect(toolCheck(thief, tools, { skill: 'arcana' })).toMatchObject({
+      advantage: [],
+      bonuses: [{ value: 2 }, { label: 'proficiency', value: 2 }],
+    });
   });
 });
 

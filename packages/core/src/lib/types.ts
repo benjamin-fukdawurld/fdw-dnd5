@@ -47,3 +47,18 @@ export interface D20Test {
 /** What a test starts from; the rest has a default. */
 export type D20Request = Pick<D20Test, 'kind' | 'creature' | 'ability'> &
   Partial<Omit<D20Test, 'rolls' | 'result'>>;
+
+export type DamageType =
+  | 'acid'
+  | 'bludgeoning'
+  | 'cold'
+  | 'fire'
+  | 'force'
+  | 'lightning'
+  | 'necrotic'
+  | 'piercing'
+  | 'poison'
+  | 'psychic'
+  | 'radiant'
+  | 'slashing'
+  | 'thunder';

@@ -1,21 +1,8 @@
 import type { SheetTest } from '@fdw-dnd5/character';
-import type { Ability, Bonus } from '@fdw-dnd5/core';
+import type { Ability, Bonus, DamageType } from '@fdw-dnd5/core';
 import type { Dice } from '@fdw-tgk/dice';
 
-export type DamageType =
-  | 'acid'
-  | 'bludgeoning'
-  | 'cold'
-  | 'fire'
-  | 'force'
-  | 'lightning'
-  | 'necrotic'
-  | 'piercing'
-  | 'poison'
-  | 'psychic'
-  | 'radiant'
-  | 'slashing'
-  | 'thunder';
+export type { DamageType } from '@fdw-dnd5/core';
 
 /**
  * Everyone is proficient with an unarmed strike; an improvised weapon needs a

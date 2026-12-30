@@ -27,6 +27,8 @@ const { state, initiative } = await combat.begin([doran, goblin], {
 });
 ```
 
+For a character made with [`resolveBuild`](/fdw-dnd5/guides/creation/), `combatantOf(sheet, { gear })` fills in the rest.
+
 `state.turn` holds the order of the turns, `state.combatants` the creatures by id. Your game may add its own fields to the state.
 
 ## Play the turns
