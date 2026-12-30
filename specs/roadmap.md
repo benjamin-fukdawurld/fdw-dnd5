@@ -134,6 +134,32 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 - La sauvegarde et la reprise d'une partie, avec une version du format.
 - **L'épreuve finale** : une aventure courte jouée de bout en bout en test (création, exploration, dialogue, combats, repos, passage de niveau), et son tutoriel.
 
+## Avant la release officielle : les règles à vérifier
+
+Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du SRD 5.2.1. Les règles ci-dessous sont donc écrites de mémoire : les relire dans le [SRD officiel](https://www.dndbeyond.com/srd), corriger le code, les tests et les guides, puis retirer la ligne. Un lot qui écrit une autre règle sans son texte l'ajoute ici.
+
+**Les actions** (`combat`)
+
+- **Se cacher** : la difficulté de 15, l'état invisible, le total comme difficulté pour être trouvé, ce qui y met fin (une attaque ; un bruit ou un sort verbal, laissés au jeu).
+- **Chercher, étudier, influencer** : les compétences permises pour chacune.
+- **Influencer** : la difficulté (15, ou l'intelligence de la cible si elle est plus haute), l'avantage contre une créature charmée. L'attitude de la cible et le délai avant un nouvel essai ne sont pas appliqués.
+- **Aider** : la maîtrise exigée pour aider à un test, la distance de 5 pieds pour une attaque (laissée au jeu), la fin au début du prochain tour de qui aide.
+- **Se tenir prêt** : la fin au début du prochain tour, le déclencheur que l'on peut ignorer sans perdre l'action préparée, le déplacement limité à la vitesse.
+- **Se désengager** : l'effet jusqu'à la fin du tour en cours.
+- **Foncer et Esquiver** : la vitesse ajoutée ; ce que donne l'esquive, et quand elle cesse (neutralisé, vitesse à 0).
+
+**Les attaques** (`combat`, `equipment`)
+
+- **À mains nues** : 1 + la force en dégâts, la maîtrise pour tous, l'allonge de 5 pieds.
+- **Empoigner et bousculer** : la difficulté (8 + force + maîtrise), la sauvegarde de force ou de dextérité au choix de la cible, la main libre, une taille de plus au maximum, les 5 pieds ou à terre.
+- **La fin d'une empoignade** : l'action et le test d'athlétisme ou d'acrobaties pour s'échapper, l'auteur neutralisé, la distance (laissée au jeu).
+- **Les armes improvisées** : 1d4, sans la maîtrise, une portée de 20/60 pieds.
+
+**Les choix d'interprétation**, où le texte est connu mais ne tranche pas
+
+- **`nick`** ne compte que si la seconde arme, celle de l'attaque supplémentaire, a cette botte.
+- **`loading`** : la limite se compte par arme, et non pour toutes les armes à recharger d'une même action.
+
 ## Déscopé pour l'instant
 
 - La publication des packages sur npm. Les dépôts restent liés par leurs clones voisins.
