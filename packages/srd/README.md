@@ -3,15 +3,16 @@
 The content of the System Reference Document 5.2.1, as plain data for the other
 packages, named in English and in French. One entry point per domain:
 `@fdw-dnd5/srd/weapons`, `/armors`, `/species`, `/backgrounds`, `/classes`,
-`/feats`, `/tools`, `/items`, `/mounts`, `/languages`, `/poisons`, and `/catalog`
+`/feats`, `/spells`, `/tools`, `/items`, `/mounts`, `/languages`, `/poisons`, and `/catalog`
 for all that makes a character. Three entries have code: `/traits` for what the
 species and the feats do in a fight, `/gear` for the adventuring gear, and
 `/contagions` for the magical contagions.
 
-- Guides, in `apps/docs/src/content/docs/guides`: `srd.md`, `traits.md`, `inventory.md`, `gear.md`
+- Guides, in `apps/docs/src/content/docs/guides`: `srd.md`, `traits.md`, `inventory.md`, `gear.md`,
+  `magic.md`
 - Tutorials, with live examples, in `apps/docs/src/content/docs/tutorials`:
   `bridge-charge.mdx`, `dragon-breath.mdx`, `market-day.mdx`, `sewers.mdx`,
-  `night-camp.mdx`
+  `night-camp.mdx`, `held-breath.mdx`
 - Design (French): `specs/design/srd.md`
 
 ```sh

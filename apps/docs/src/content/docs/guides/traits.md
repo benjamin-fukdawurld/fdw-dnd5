@@ -59,16 +59,16 @@ A `choice` has a single option: the creature concerned, except for `resourceful`
 
 These functions are actions, as those of `Combat`: call them in the turn of the creature. A refusal changes nothing.
 
-| Function                            | What it does                                                                                                    |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `breathe(combat, ctx, id, targets)` | The breath of a dragonborn, in place of an attack                                                               |
-| `spreadWings(combat, ctx, id)`      | Its wings, from level 5: it flies as fast as it walks                                                           |
-| `senseStone(combat, ctx, id)`       | The tremorsense of a dwarf. Your game checks that it stands on stone                                            |
-| `growLarge(combat, ctx, id)`        | The large form of a goliath, from level 5; `combat.no-room` on a map without the room                           |
-| `cloudsJaunt(combat, ctx, id)`      | Pays for the teleportation of a goliath                                                                         |
-| `adrenalineRush(combat, ctx, id)`   | The Dash of an orc, with temporary hit points                                                                   |
-| `blinkSteps(combat, ctx, id)`       | Boon of Dimensional Travel: allows a teleportation once the Attack action is used, whose other attacks are lost |
-| `mergeWithShadows(combat, ctx, id)` | Boon of the Night Spirit: invisible until it acts; `combat.lit` in bright light                                 |
+| Function                            | What it does                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `breathe(combat, ctx, id, targets)` | The breath of a dragonborn, in place of an attack                                                                                    |
+| `spreadWings(combat, ctx, id)`      | Its wings, from level 5: it flies as fast as it walks                                                                                |
+| `senseStone(combat, ctx, id)`       | The tremorsense of a dwarf. Your game checks that it stands on stone                                                                 |
+| `growLarge(combat, ctx, id)`        | The large form of a goliath, from level 5; `combat.no-room` on a map without the room                                                |
+| `cloudsJaunt(combat, ctx, id)`      | Pays for the teleportation of a goliath                                                                                              |
+| `adrenalineRush(combat, ctx, id)`   | The Dash of an orc, with temporary hit points                                                                                        |
+| `blinkSteps(combat, ctx, id)`       | Boon of Dimensional Travel: allows a teleportation once the Attack action, whose other attacks are lost, or the Magic action is used |
+| `mergeWithShadows(combat, ctx, id)` | Boon of the Night Spirit: invisible until it acts; `combat.lit` in bright light                                                      |
 
 Most take a bonus action. The wings, the tremorsense and the large form last 10 minutes; the player may stop them before:
 
@@ -139,4 +139,4 @@ The moments are those of the [effects](/fdw-dnd5/guides/combat/#effects).
 
 ## Not there yet
 
-The spells of a lineage and of Magic Initiate, and the Boon of Spell Recall, wait for the spells.
+The spells of a lineage and of Magic Initiate, and the Boon of Spell Recall, wait for the choice of the spells in the creation of a character.

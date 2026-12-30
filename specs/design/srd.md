@@ -1,10 +1,10 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 (étape 1) y ajoute `spells`, les 14 premiers sorts.
 
 Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`, `gear`, `contagions`).
 
-**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), les sorts des lignages et d'Initié à la magie (lot 9), Rappel de sort (lot 10).
+**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), les sorts des lignages et d'Initié à la magie (lot 9, étape 3), Rappel de sort (lot 10).
 
 ## L'API
 
@@ -86,10 +86,11 @@ const ATTRIBUTION: string;
 - **L'équipement de départ est un choix comme un autre** de l'historique et de la classe (`equipment`), avec ses propres choix quand le SRD laisse la variante ouverte.
 - **Le texte de référence est le PDF officiel du SRD 5.2.1.** Il corrige la copie locale : les jeux se testent avec la sagesse, l'herboriste fabrique aussi la bougie et la trousse de soins.
 - **Le matériel ne touche pas à l'inventaire** : `combat` ne le connaît pas. Le jeu retire l'objet une fois l'action réussie.
-- **Ce qui est au sol n'a pas de place** : le jeu, qui sait où sont les chausse-trapes, appelle `crossSpill` quand une créature y entre. Les zones qui durent sur la carte viennent au lot 9.
+- **Ce qui est au sol n'a pas de place** : le jeu, qui sait où sont les chausse-trapes, appelle `crossSpill` quand une créature y entre. Les zones qui durent sur la carte viennent au lot 9, étape 2.
 - **Couper une corde ou un filet revient au jeu**, qui met fin à l'effet : attaquer un objet est au lot 14.
 - **Une distance inconnue vaut 5 pieds**, pas 0 : sinon, toute créature serait à portée d'une vision aveugle de 0 pied.
 - **Une journée de maladie se compte à l'aube** (`happen`), et non en secondes : le jeu n'a pas d'horloge avant le lot 14.
 - **La peste des égouts pose `restless`** quand elle se déclare, et `combat` sait ce que cela change à un repos.
 - **L'inspiration de l'humain agit à `long-rest`.** S'il l'a déjà, il peut la donner à un autre personnage (qui a des classes) présent dans `outside`.
 - **Les malédictions et la possession démoniaque ne sont pas ici** : elles dépendent d'objets magiques et de sorts (lots 10 et 13).
+- **Les premiers sorts couvrent chacun un mécanisme** : une attaque, une sauvegarde, une zone, des projectiles, un soin, un effet avec ou sans concentration, un rituel, un sort mineur qui progresse. Le lot 10 complète le catalogue.

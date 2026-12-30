@@ -14,7 +14,7 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 | Lot | Sujet                                      | Packages           | Dépend de |
 | --- | ------------------------------------------ | ------------------ | --------- |
-| 9   | La magie : le moteur                       | `magic`            |           |
+| 9   | La magie : le moteur (étapes 2 et 3)       | `magic`, `space`   |           |
 | 10  | La magie : les sorts                       | `srd`              | 9         |
 | 11  | Les classes                                | `classes`, `srd`   | 10        |
 | 12  | Les monstres et les rencontres             | `monsters`, `srd`  | 10        |
@@ -26,19 +26,20 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 
 ## Lot 9 : la magie, le moteur
 
-- Les emplacements de sort, la magie de pacte, le multiclassage des lanceurs.
-- Les sorts connus et préparés, les sorts mineurs, le livre de sorts, les rituels.
-- L'incantation en pipeline : le temps, la portée, les composantes (verbale, somatique, matérielle), le focaliseur, un seul emplacement dépensé par tour.
-- Le DD de sauvegarde et l'attaque de sort ; les cibles et les zones de `space`.
-- Les zones qui durent sur la carte (une brume, un mur de feu, et ce qui se répand au sol : chausse-trapes, billes, huile) et l'obscurité magique, que la vision dans le noir ne perce pas.
-- Un sort autre qu'un sort mineur interrompt un repos : le jeu le dit déjà (`interruptedAfter`), le moteur pourrait le vérifier.
-- **La concentration** : une seule à la fois, la sauvegarde aux dégâts, sa fin qui retire ses effets.
-- Lancer à un niveau supérieur, l'amélioration des sorts mineurs avec le niveau.
-- Les réactions magiques (Bouclier, Contresort) et la dissipation.
-- Lancer en armure non maîtrisée.
+L'étape 1 est faite ([design](design/magic.md)).
+
+**Étape 2, la magie sur la carte**
+
+- Les cibles d'un sort sur la carte : la distance, l'abri et la vue de `space`, et les créatures d'une zone.
+- Les zones qui durent (une brume, un mur de feu, et ce qui se répand au sol : chausse-trapes, billes, huile), liées à la concentration.
+- L'obscurité magique, que la vision dans le noir ne perce pas.
+
+**Étape 3, les réactions et le choix des sorts**
+
+- Les réactions magiques (Bouclier, Contresort). Une attaque de sort ne déclenche pas encore `onAttacked`, dont Bouclier a besoin.
+- La dissipation.
+- En combat : une incantation d'une minute ou plus, ou un rituel, avec une action Magie par tour (refusée pour l'instant) ; se tenir prêt à lancer un sort.
 - Dans la création : le choix des sorts, ceux des lignages (elfe, gnome, tieffelin) et d'Initié à la magie.
-- L'action Magie, qui permet aussi la téléportation de la Faveur de voyage dimensionnel (`followUp`).
-- Une dizaine de sorts choisis pour couvrir chaque mécanisme, avant le catalogue.
 
 ## Lot 10 : la magie, les sorts
 
@@ -103,7 +104,7 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 
 **Les actions** (`combat`)
 
-- **Se cacher** : la difficulté de 15, l'état invisible, le total comme difficulté pour être trouvé, ce qui y met fin (une attaque ; un bruit ou un sort verbal, laissés au jeu).
+- **Se cacher** : la difficulté de 15, l'état invisible, le total comme difficulté pour être trouvé, ce qui y met fin (une attaque, un sort verbal ; un bruit, laissé au jeu).
 - **Chercher, étudier, influencer** : les compétences permises pour chacune.
 - **Influencer** : la difficulté (15, ou l'intelligence de la cible si elle est plus haute), l'avantage contre une créature charmée. L'attitude de la cible et le délai avant un nouvel essai ne sont pas appliqués.
 - **Aider** : la maîtrise exigée pour aider à un test, la distance de 5 pieds pour une attaque (laissée au jeu), la fin au début du prochain tour de qui aide.
@@ -167,6 +168,10 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
   - un dé de vie réduit de moitié peut ne rien rendre ;
   - des soins ne réveillent pas un dormeur ;
   - l'inspiration héroïque peut relancer un dé de vie.
+- **La magie** (`magic`, `combat`) :
+  - les demi-niveaux du paladin et du rôdeur s'additionnent, puis s'arrondissent une seule fois au supérieur ;
+  - les projectiles qui touchent une même créature sont une seule blessure, donc une seule sauvegarde de concentration ;
+  - la concentration finit avec le dernier effet qu'elle tenait sur une créature.
 - **Les traits et les dons** (`srd/traits`) :
   - un coup critique double aussi le dé de feu ou de froid du goliath ;
   - l'endurance de pierre se soustrait après la moitié d'une sauvegarde, et avant la résistance ;

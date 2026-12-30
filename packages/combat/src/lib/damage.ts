@@ -55,6 +55,7 @@ export function createDamage(
     fixed = false,
     strike = null,
     halved = [],
+    spell,
     parts,
   }: Omit<DamageRequest, 'target' | 'knockOut'>,
   dealer: Combatant | null = null,
@@ -70,6 +71,7 @@ export function createDamage(
     critical,
     fixed,
     strike,
+    ...(spell && { spell }),
     parts: parts.map(({ dice, type, bonuses = [], rolls = [] }) => ({
       dice: read(dice),
       type,

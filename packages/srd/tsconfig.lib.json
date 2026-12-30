@@ -24,6 +24,9 @@
     },
     {
       "path": "../equipment/tsconfig.lib.json"
+    },
+    {
+      "path": "../magic/tsconfig.lib.json"
     }
   ],
   "exclude": [

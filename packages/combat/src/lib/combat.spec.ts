@@ -111,7 +111,13 @@ function fight(...combatants: Combatant[]): CombatState {
     combatants: Object.fromEntries(
       combatants.map((combatant) => [combatant.creature.id, combatant]),
     ),
-    pending: { attack: null, test: null, damage: null, healing: null },
+    pending: {
+      attack: null,
+      test: null,
+      damage: null,
+      healing: null,
+      casting: null,
+    },
   };
 }
 
@@ -124,7 +130,7 @@ async function play(state: CombatState, fn: (ctx: Context) => Promise<void>) {
   const result = await pipeline.run(state);
   if (result.status === 'failure') throw new Error(result.reason.code);
   expect(replay(state, result.journal)).toEqual(result.value);
-  expect(Object.values(result.value.pending)).toEqual([null, null, null, null]);
+  expect(Object.values(result.value.pending)).toEqual(Array(5).fill(null));
   return result.value;
 }
 

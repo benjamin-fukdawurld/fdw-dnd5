@@ -12,6 +12,7 @@ import market from './market.js';
 import ride from './ride.js';
 import sewers from './sewers.js';
 import skirmish from './skirmish.js';
+import spells from './spells.js';
 
 /** What the live examples of the tutorials print. */
 async function output(run: (log: (line: string) => void) => Promise<void>) {
@@ -198,6 +199,23 @@ describe('the live examples', () => {
       'elion: 44/44 HP, 5d10 left',
       'Inspiration: 1',
       'mira: combat.no-rest',
+    ]);
+  });
+
+  it('spells: holds a thug, then loses the concentration', async () => {
+    expect(await output(spells)).toEqual([
+      'hold-person on thug: affected ',
+      'healing-word refused: combat.slot-used',
+      'After oren: oren 38 HP, concentrates on hold-person',
+      'After thug: oren 38 HP, concentrates on hold-person',
+      'After goblin: oren 32 HP, concentrates on hold-person',
+      'healing-word on oren: affected 8',
+      'sacred-flame on thug: affected 13',
+      'After oren: oren 38 HP, concentrates on hold-person',
+      'After thug: oren 38 HP, concentrates on hold-person',
+      'After goblin: oren 30 HP, concentrates on nothing',
+      'Slots: 3/4, 2/3, 2/2',
+      'On the thug: 0 effect',
     ]);
   });
 

@@ -32,8 +32,14 @@ export type EndingEvent =
   | 'attacks'
   | 'deals-damage'
   | 'takes-damage'
+  /** An attack roll was made against it. */
+  | 'targeted'
   /** Used an action, a bonus action or a reaction, but to attack. */
   | 'acts'
+  /** Cast a spell. */
+  | 'casts'
+  /** Spoke aloud, as for a spell with a verbal component. */
+  | 'speaks'
   /** Can take no action any more, dead or not. */
   | 'incapacitated'
   | 'short-rest'
@@ -87,6 +93,8 @@ export interface Modifiers {
    * give back neither hit points nor a level of exhaustion.
    */
   restless?: boolean;
+  /** Cannot speak, nor cast a spell with a verbal component. */
+  mute?: boolean;
   /** The names of the effects that do nothing as long as it lasts. */
   suppresses?: string[];
 }
@@ -112,6 +120,8 @@ export interface ActiveEffect {
   /** What the bearer has as long as it lasts. */
   conditions: Condition[];
   modifiers: Modifiers;
+  /** The id of who concentrates on it: it ends with that concentration. */
+  heldBy?: string;
   /** For its definition to read: the die of a feature, a chosen type… */
   data: Record<string, Scalar | Scalar[]>;
 }

@@ -1,0 +1,144 @@
+---
+title: Magic
+description: Spell slots, castings, components and concentration, with @fdw-dnd5/magic.
+sidebar:
+  order: 13
+---
+
+`@fdw-dnd5/magic` casts spells in a [fight](/fdw-dnd5/guides/combat/), or out of it. The spells are data, given by your game; [`@fdw-dnd5/srd/spells`](#the-spells) has some to start with.
+
+```ts
+import { Magic, spellSlots } from '@fdw-dnd5/magic';
+import { SPELLS } from '@fdw-dnd5/srd/spells';
+
+const magic = new Magic(combat, SPELLS);
+
+// In a turn, or in `combat.outside`:
+const run = await magic.cast(ctx, 'mira', 'fireball', {
+  distance: 60,
+  targets: ['orc', 'goblin'],
+});
+```
+
+## The caster
+
+What a creature casts is in its sheet, one entry for each class or trait that gives spells. Its slots are resources.
+
+```ts
+const mira = createCharacter({
+  id: 'mira',
+  abilities,
+  classes: [{ name: 'wizard', hitDie: 6, level: 5 }],
+  spellcasting: [
+    {
+      id: 'wizard',
+      ability: 'intelligence',
+      cantrips: ['fire-bolt'],
+      prepared: ['magic-missile', 'fireball'],
+      book: ['magic-missile', 'fireball', 'detect-magic'],
+      focus: 'crystal',
+    },
+  ],
+});
+const resources = spellSlots([{ progression: 'full', level: 5 }]);
+```
+
+- **`focus`** stands for the materials of a spell. `'worn'` needs no hand, as an amulet. The id of a weapon in hand or of the shield makes it the focus. Any other name, `'pouch'` included, is taken in a free hand.
+- **`free`** gives castings without a slot: the resource that each one uses, by spell. Cast with `{ free: true }`.
+- **`level`** makes the cantrips of a monster grow. A character has the level of its classes.
+
+`spellSlots` adds up the classes: `'full'` for the bard, the cleric, the druid, the sorcerer and the wizard, `'half'` for the paladin and the ranger, and `'pact'` for the warlock, whose slots are apart and come back with a short rest. `spellSlotsOf(resources)` lists them, with what is left.
+
+### Preparing spells
+
+`preparationIssues` says what is wrong with a new list; nothing if it is fine. When the list may change, at a long rest or at a new level, is up to your game.
+
+```ts
+const issues = preparationIssues(source, ['fireball', 'magic-missile'], {
+  spells: SPELLS,
+  count: 9, // in the table of the class
+  highest: highestSpellLevel({ progression: 'full', level: 5 }),
+});
+```
+
+## Casting
+
+| In the request | What it says                                                                       | By default                        |
+| -------------- | ---------------------------------------------------------------------------------- | --------------------------------- |
+| `targets`      | Ids, or `{ id, distance, cover, unseen, situation }`                               | The caster, for a spell on itself |
+| `distance`     | To the point of origin of an area                                                  | Not checked                       |
+| `slot`         | The slot to use: `slotName(3)`, or `slotName(3, { pact: true })`                   | The lowest one that is enough     |
+| `ritual`       | No slot, 10 minutes longer; from the `book` too                                    | `false`                           |
+| `free`         | No slot, but a use of what gives the spell                                         | `false`                           |
+| `materials`    | The caster has the materials themselves; your game removes those that are consumed | `false`: only the focus           |
+| `source`       | Which entry of `spellcasting`                                                      | The first one that has the spell  |
+
+The distance of a target is that of the map, or 5 feet without a map: give it then. For an area, your game says who is inside: [`creaturesIn`](/fdw-dnd5/guides/space/#areas-of-effect) finds them. For darts or rays, fewer targets than darts share them in turn.
+
+The result has the `level` the spell was cast at, its `difficulty`, and an outcome for each target: `affected`, and the `test`, the `damage` or the `healing`.
+
+A higher slot makes the spell stronger by itself. So does the level of the caster for a cantrip.
+
+### Refusals
+
+| Code                                                              | Reason                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------ |
+| `combat.not-prepared`                                             | Not among its spells                                   |
+| `combat.no-slot`                                                  | No slot left that is high enough                       |
+| `combat.slot-used`                                                | A slot was already used for a spell in this turn       |
+| `combat.armored`                                                  | In an armor without the training for it                |
+| `combat.no-component`                                             | `verbal`, `somatic` (no free hand) or `material`       |
+| `combat.too-long`                                                 | A ritual, or a casting of a minute or more, in a fight |
+| `combat.too-many-targets`                                         | More than the spell takes at this level                |
+| `combat.out-of-range`, `.covered`, `.unseen`, `.charmed`, `.dead` | The target                                             |
+
+A creature that the spell cannot affect is no refusal: the slot is used, and nothing happens to it. Whether a target is willing is up to your game.
+
+## Concentration
+
+It is an effect on the caster. It ends:
+
+- when it starts to cast another spell that needs it;
+- after a failed constitution saving throw, asked by any damage;
+- when it is incapacitated or dies;
+- when it wants to: `magic.dismiss(ctx, id, spell)`, which also ends a spell without concentration;
+- when the spell has no target left.
+
+What the spell did ends with it. For something else than a spell, `concentrate(combat, ctx, id, { on: 'my-feature' })` does the same: put its effects with `heldBy: id`. These functions are in `@fdw-dnd5/combat`, with `concentrationOf(combatant)`. The saving throw has the `purpose` `'concentration'`, for a feature that helps it.
+
+## Out of a fight
+
+In [`combat.outside`](/fdw-dnd5/guides/gear/#out-of-a-fight), a long casting makes its time go by for the caster only. A spell other than a cantrip interrupts a rest: tell it to [`longRest`](/fdw-dnd5/guides/rests/#an-interrupted-rest).
+
+## A spell of your own
+
+What it does is what is filled in: an `attack` or a `save`, then the `damage`, the `healing`, the `temporary` hit points and the `effect` on who is affected.
+
+```ts
+const frostLance: Spell = {
+  id: 'frost-lance',
+  level: 2,
+  school: 'evocation',
+  classes: ['wizard'],
+  range: 90,
+  components: { verbal: true, somatic: true },
+  attack: 'ranged',
+  damage: [{ dice: '3d8', more: '1d8', type: 'cold' }],
+  duration: { turn: 'start' },
+  effect: { modifiers: { speed: -10 } },
+};
+const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
+```
+
+- `more` is added for each level of the slot above that of the spell, or each time a cantrip grows. `targets.more` does the same for the number of targets.
+- `duration` is a time, or the start or the end of the next turn of the caster.
+- `save.repeat` lets the target try again at each of its turns.
+- `definition` makes the effect act on the rolls, as any [definition](/fdw-dnd5/guides/combat/#effects). `endsOn: ['targeted']` ends it with the next attack roll against its bearer.
+
+A middleware on `magic.pipeline` acts on every casting, which is in `pending.casting`. The steps are in `castOrder`: `check`, `act`, `expend`, `resolve`. One that stops the chain before `expend` spares the slot.
+
+## The spells
+
+`SPELLS` has Bless, Cure Wounds, Detect Magic, Eldritch Blast, False Life, Fire Bolt, Fireball, Guiding Bolt, Healing Word, Hold Person, Invisibility, Magic Missile, Sacred Flame and Shield of Faith, with `SPELL_NAMES` in English and French.
+
+Not there yet: Shield and Counterspell, and the other reactions to a casting; Dispel Magic; the areas that last on the map; the choice of the spells when a character is created.

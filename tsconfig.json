@@ -19,6 +19,9 @@
       "path": "./packages/combat"
     },
     {
+      "path": "./packages/magic"
+    },
+    {
       "path": "./packages/space"
     },
     {

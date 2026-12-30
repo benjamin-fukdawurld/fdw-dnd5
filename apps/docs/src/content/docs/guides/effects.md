@@ -21,16 +21,17 @@ const holdPerson = createEffect({
 
 Only `id` is required.
 
-| Field        | Role                                                     |
-| ------------ | -------------------------------------------------------- |
-| `source`     | The id of a creature, or a name                          |
-| `until`      | When it ends; `null` until it is removed                 |
-| `endsOn`     | The events that end it early                             |
-| `save`       | A saving throw made again each turn, which ends it       |
-| `conditions` | What the bearer has as long as it lasts                  |
-| `modifiers`  | What it changes on the bearer, see below                 |
-| `potency`    | Of two effects of one name, the higher one counts        |
-| `data`       | For its definition: the die of a feature, a chosen type… |
+| Field        | Role                                                                                            |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `source`     | The id of a creature, or a name                                                                 |
+| `until`      | When it ends; `null` until it is removed                                                        |
+| `endsOn`     | The events that end it early                                                                    |
+| `save`       | A saving throw made again each turn, which ends it                                              |
+| `conditions` | What the bearer has as long as it lasts                                                         |
+| `modifiers`  | What it changes on the bearer, see below                                                        |
+| `potency`    | Of two effects of one name, the higher one counts                                               |
+| `heldBy`     | Who [concentrates](/fdw-dnd5/guides/magic/#concentration) on it; it ends with the concentration |
+| `data`       | For its definition: the die of a feature, a chosen type…                                        |
 
 Many effects need nothing more. One that changes rolls also has a [definition](/fdw-dnd5/guides/combat/#effects), registered once by its `id`. An effect whose name has no definition does only what its data says: check the spelling.
 
@@ -50,6 +51,7 @@ Many effects need nothing more. One that changes rolls also has a [definition](/
 | `wounds`                | The lost hit points that no healing gives back as long as it lasts                                 |
 | `sleepless`, `restless` | Shorter [rests](/fdw-dnd5/guides/rests/#what-changes-a-rest), or spoiled ones                      |
 | `suppresses`            | The names of the effects that do nothing as long as it lasts                                       |
+| `mute`                  | It cannot speak, nor cast a spell that has words                                                   |
 
 ## Two effects of one name
 
@@ -63,7 +65,7 @@ A definition with `bySource: true` lets each source have its own, as for a mark 
 
 `until` also takes a point of the fight, such as “until the end of its next turn”: `{ id: 'orc', round: 3, phase: 'end' }`.
 
-Outside of a fight, `elapseEffects(effects, seconds)` lets time go by, and `endEffectsOn(effects, 'long-rest')` ends what an event ends; [`Combat.happen`](/fdw-dnd5/guides/gear/#out-of-a-fight) also makes the effects act then. A long rest counts as a short one too. A fight tells the bearers `attacks`, `acts` (any other action), `incapacitated`, `deals-damage` and `takes-damage` by itself.
+Outside of a fight, `elapseEffects(effects, seconds)` lets time go by, and `endEffectsOn(effects, 'long-rest')` ends what an event ends; [`Combat.happen`](/fdw-dnd5/guides/gear/#out-of-a-fight) also makes the effects act then. A long rest counts as a short one too. A fight tells the bearers `attacks`, `acts` (any other action), `incapacitated`, `deals-damage`, `takes-damage` and `targeted` (an attack roll against it) by itself; a casting adds `casts`, and `speaks` if the spell has words.
 
 ## Resources
 

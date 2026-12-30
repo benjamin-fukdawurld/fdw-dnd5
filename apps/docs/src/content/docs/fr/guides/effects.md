@@ -21,16 +21,17 @@ const holdPerson = createEffect({
 
 Seul `id` est obligatoire.
 
-| Champ        | Rôle                                                       |
-| ------------ | ---------------------------------------------------------- |
-| `source`     | L'identifiant d'une créature, ou un nom                    |
-| `until`      | Quand il finit ; `null` : quand on le retire               |
-| `endsOn`     | Les événements qui y mettent fin plus tôt                  |
-| `save`       | Un jet de sauvegarde refait à chaque tour, qui y met fin   |
-| `conditions` | Ce que le porteur subit tant qu'il dure                    |
-| `modifiers`  | Ce qu'il change chez le porteur, voir plus bas             |
-| `potency`    | De deux effets du même nom, le plus haut compte            |
-| `data`       | Pour sa définition : le dé d'une capacité, un type choisi… |
+| Champ        | Rôle                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| `source`     | L'identifiant d'une créature, ou un nom                                                                 |
+| `until`      | Quand il finit ; `null` : quand on le retire                                                            |
+| `endsOn`     | Les événements qui y mettent fin plus tôt                                                               |
+| `save`       | Un jet de sauvegarde refait à chaque tour, qui y met fin                                                |
+| `conditions` | Ce que le porteur subit tant qu'il dure                                                                 |
+| `modifiers`  | Ce qu'il change chez le porteur, voir plus bas                                                          |
+| `potency`    | De deux effets du même nom, le plus haut compte                                                         |
+| `heldBy`     | Qui se [concentre](/fdw-dnd5/fr/guides/magic/#la-concentration) dessus ; il finit avec la concentration |
+| `data`       | Pour sa définition : le dé d'une capacité, un type choisi…                                              |
 
 Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a aussi une [définition](/fdw-dnd5/fr/guides/combat/#les-effets), enregistrée une fois sous son `id`. Un effet dont le nom n'a pas de définition ne fait que ce que disent ses données : vérifiez l'orthographe.
 
@@ -50,6 +51,7 @@ Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a auss
 | `wounds`                | Les points de vie perdus qu'aucun soin ne rend tant qu'il dure                                                |
 | `sleepless`, `restless` | Des [repos](/fdw-dnd5/fr/guides/rests/#ce-qui-change-un-repos) plus courts, ou gâchés                         |
 | `suppresses`            | Les noms des effets qui ne font rien tant qu'il dure                                                          |
+| `mute`                  | Ne peut pas parler, ni lancer un sort qui a des paroles                                                       |
 
 ## Deux effets du même nom
 
@@ -63,7 +65,7 @@ Une définition avec `bySource: true` laisse à chaque source le sien, comme une
 
 `until` accepte aussi un moment du combat, comme « jusqu'à la fin de son prochain tour » : `{ id: 'orc', round: 3, phase: 'end' }`.
 
-Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine ; [`Combat.happen`](/fdw-dnd5/fr/guides/gear/#hors-dun-combat) fait aussi agir les effets à ce moment. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `acts` (toute autre action), `incapacitated`, `deals-damage` et `takes-damage`.
+Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine ; [`Combat.happen`](/fdw-dnd5/fr/guides/gear/#hors-dun-combat) fait aussi agir les effets à ce moment. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `acts` (toute autre action), `incapacitated`, `deals-damage`, `takes-damage` et `targeted` (un jet d'attaque contre lui) ; une incantation y ajoute `casts`, et `speaks` si le sort a des paroles.
 
 ## Les ressources
 

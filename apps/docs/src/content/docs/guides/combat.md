@@ -62,38 +62,39 @@ The start of a turn gives back the actions, the reaction and the movement, then 
 
 They all take the context of a middleware on the state.
 
-| Method                                                                      | Effect                                                                        |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `attack(ctx, request)`                                                      | Checks, rolls, then applies the damage                                        |
-| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Uses movement: see [below](#move)                                             |
-| `standUp(ctx, id)`                                                          | Costs half of the speed                                                       |
-| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | See [below](#jump-and-fall)                                                   |
-| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | See [below](#ride)                                                            |
-| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | What happens to a creature against its will, and to who rides it              |
-| `dash(ctx, id)`, `dodge(ctx, id)`                                           | The actions of the same name                                                  |
-| `disengage(ctx, id)`                                                        | Provokes no opportunity attack this turn                                      |
-| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Hides, or finds who is hidden                                                 |
-| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | The check of the action; your game decides what follows                       |
-| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Gives advantage; stabilizes, or wakes up who was knocked out                  |
-| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Waits for something, then acts                                                |
-| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Handles an object: once for free, then with the action                        |
-| `changeShield(ctx, id, shield)`                                             | Puts on a shield, or puts down its own with `null`                            |
-| `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                               |
-| `leaveReach(ctx, id, threats)`                                              | Offers the opportunity attacks                                                |
-| `spend(ctx, id, cost)`                                                      | Uses an action for what your game does itself                                 |
-| `spendAttack(ctx, id)`                                                      | Uses one of the attacks of the Attack action                                  |
-| `test(ctx, test)`                                                           | A saving throw or a check, made with `combatTest`                             |
-| `save(ctx, id, { ability, difficulty })`                                    | A saving throw                                                                |
-| `damage(ctx, request)`, `heal(ctx, request)`                                | Rolls, then applies                                                           |
-| `blast(ctx, { attacker, targets, save, parts })`                            | Rolls the damage once, with a saving throw for each target                    |
-| `resize(ctx, id, effect)`                                                   | Puts an effect that changes the size, if the map has the room                 |
-| `change(ctx, id, fn)`                                                       | Applies one of the functions below to a combatant                             |
-| `apply(ctx, id, effect)`                                                    | Puts an effect on a combatant                                                 |
-| `endOn(ctx, id, event)`                                                     | Ends the effects that an event ends                                           |
-| `happen(ctx, id, event)`                                                    | Tells of an event, as a rest: the effects act or end, the resources come back |
-| `use(ctx, id, resource, amount)`                                            | Uses up a resource                                                            |
-| `recover(ctx, id, event)`                                                   | Gives back the resources that an event does                                   |
-| `react(ctx, id, source, target)`                                            | Offers a reaction, against `target` or not; whether it was used               |
+| Method                                                                      | Effect                                                                                  |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `attack(ctx, request)`                                                      | Checks, rolls, then applies the damage                                                  |
+| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Uses movement: see [below](#move)                                                       |
+| `standUp(ctx, id)`                                                          | Costs half of the speed                                                                 |
+| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | See [below](#jump-and-fall)                                                             |
+| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | See [below](#ride)                                                                      |
+| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | What happens to a creature against its will, and to who rides it                        |
+| `dash(ctx, id)`, `dodge(ctx, id)`                                           | The actions of the same name                                                            |
+| `disengage(ctx, id)`                                                        | Provokes no opportunity attack this turn                                                |
+| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Hides, or finds who is hidden                                                           |
+| `magic(ctx, id)`                                                            | The Magic action; [`@fdw-dnd5/magic`](/fdw-dnd5/guides/magic/) takes it to cast a spell |
+| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | The check of the action; your game decides what follows                                 |
+| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Gives advantage; stabilizes, or wakes up who was knocked out                            |
+| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Waits for something, then acts                                                          |
+| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Handles an object: once for free, then with the action                                  |
+| `changeShield(ctx, id, shield)`                                             | Puts on a shield, or puts down its own with `null`                                      |
+| `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                                         |
+| `leaveReach(ctx, id, threats)`                                              | Offers the opportunity attacks                                                          |
+| `spend(ctx, id, cost)`                                                      | Uses an action for what your game does itself                                           |
+| `spendAttack(ctx, id)`                                                      | Uses one of the attacks of the Attack action                                            |
+| `test(ctx, test)`                                                           | A saving throw or a check, made with `combatTest`                                       |
+| `save(ctx, id, { ability, difficulty })`                                    | A saving throw                                                                          |
+| `damage(ctx, request)`, `heal(ctx, request)`                                | Rolls, then applies                                                                     |
+| `blast(ctx, { attacker, targets, save, parts })`                            | Rolls the damage once, with a saving throw for each target                              |
+| `resize(ctx, id, effect)`                                                   | Puts an effect that changes the size, if the map has the room                           |
+| `change(ctx, id, fn)`                                                       | Applies one of the functions below to a combatant                                       |
+| `apply(ctx, id, effect)`                                                    | Puts an effect on a combatant                                                           |
+| `endOn(ctx, id, event)`                                                     | Ends the effects that an event ends                                                     |
+| `happen(ctx, id, event)`                                                    | Tells of an event, as a rest: the effects act or end, the resources come back           |
+| `use(ctx, id, resource, amount)`                                            | Uses up a resource                                                                      |
+| `recover(ctx, id, event)`                                                   | Gives back the resources that an event does                                             |
+| `react(ctx, id, source, target)`                                            | Offers a reaction, against `target` or not; whether it was used                         |
 
 Most of them take a `cost`, for a feature that makes the action a bonus action, and those that roll take a `situation`.
 
@@ -110,7 +111,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 | `combat.shield`                                           | Already has a shield, or none to put down                                                |
 | `combat.loading`                                          | The weapon was already fired with this action                                            |
 | `combat.no-extra`                                         | Nothing allows this extra attack, or no longer                                           |
-| `combat.no-follow-up`                                     | Only after the Attack action, in the same turn                                           |
+| `combat.no-follow-up`                                     | Only after the Attack action, or the Magic action, in the same turn                      |
 | `combat.not-melee`                                        | Only a melee attack knocks out                                                           |
 | `combat.not-grappled`                                     | There is no grapple to escape, or to drag with                                           |
 | `combat.untrained`                                        | Helping with a skill takes a proficiency                                                 |
@@ -126,6 +127,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 | `combat.not-held`, `combat.unseen`                        | Tied up only when grappled, incapacitated or restrained; the thrower must see its target |
 | `combat.no-effect`                                        | It would do nothing to this creature                                                     |
 | `combat.no-rest`                                          | In a fight, at 0 hit points, or too soon after a [long rest](/fdw-dnd5/guides/rests/)    |
+| `combat.not-prepared`, `combat.no-slot`…                  | Those of a [casting](/fdw-dnd5/guides/magic/#refusals)                                   |
 | `combat.prevented`                                        | For the effects of your game                                                             |
 
 ## Attack
@@ -246,7 +248,7 @@ The `senses` of the [sheet](/fdw-dnd5/guides/character/#size-and-senses) act on 
 
 ## Hide, help, be ready
 
-- **`hide`** makes invisible on a success, until the creature attacks. The total becomes the difficulty for `search` to find it. Your game says when hiding is possible, and ends the effect when a noise gives the creature away: `endEffect(value, 'hidden')`.
+- **`hide`** makes invisible on a success, until the creature attacks or says the words of a spell. The total becomes the difficulty for `search` to find it. Your game says when hiding is possible, and ends the effect when a noise gives the creature away: `endEffect(value, 'hidden')`.
 - **`help`** takes `{ target, allies }`, for the next attack of one of the allies against an enemy, or `{ ally, skill }`, for their next check. It lasts until the next turn of the helper.
 - **`ready`** keeps the `trigger` as a text. When it happens, your game calls `combat.trigger(ctx, id)`, which offers the reaction. If it returns `true`, do the action with `cost: null`, or `move` for a `response` of `'move'`.
 

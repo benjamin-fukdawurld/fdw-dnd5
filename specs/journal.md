@@ -4,6 +4,12 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 9, étape 1 : l'incantation, les emplacements et la concentration**, selon le [design](design/magic.md) d'un nouveau package, `@fdw-dnd5/magic`. Restent la magie sur la carte (étape 2), puis les réactions, la dissipation et le choix des sorts (étape 3). Les règles viennent du PDF officiel du SRD.
+  - `magic` a les emplacements, dont ceux du pacte et le multiclassage, la préparation, le livre de sorts et les rituels. L'incantation est un pipeline : les composantes et le focaliseur, la portée, un emplacement par tour, l'armure non maîtrisée, un niveau supérieur, les sorts mineurs qui progressent.
+  - `combat` gagne l'action Magie et la concentration. Lancer un sort verbal révèle qui se cache.
+  - `character` porte ce qu'une créature sait lancer. `effects` sait quel effet dépend d'une concentration.
+  - `srd` gagne `spells`, les 14 premiers sorts, un par mécanisme. La Faveur de voyage dimensionnel suit aussi l'action Magie, et le dé d'un goliath compte sur une attaque de sort.
+  - Un guide, un tutoriel, « Tenir le sort », avec un exemple vivant, testé. Des combats tirés au hasard entre lanceurs ont révélé un défaut : un lanceur paralysé par son propre sort touchait encore les cibles suivantes.
 - **Lot 8, étape 3 : les repos**, selon le [design](design/combat.md) de `combat`. Le lot 8 est terminé. Les règles viennent du PDF officiel du SRD.
   - `combat` gagne `shortRest` et `longRest`, avec l'interruption, la reprise et les 16 heures d'attente ; les dés de vie (`hitDice`), dépensés un par un ; le sommeil (`fallAsleep`) ; et `passTime`, qui fait passer les heures.
   - Pas de package `rest` : les repos sont des fonctions à part, à côté de la faim et de la soif.

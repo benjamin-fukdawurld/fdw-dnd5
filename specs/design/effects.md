@@ -1,10 +1,10 @@
 # `@fdw-dnd5/effects`
 
-Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3).
+Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 (étape 1) y ajoute `heldBy`, `mute` et trois événements.
 
 Le socle de tout ce qui dure : les effets actifs, les conditions, les durées, les ressources, et les décisions que les règles demandent au jeu. [`combat`](combat.md) les fait agir.
 
-**Hors périmètre** : les repos eux-mêmes ([`combat`](combat.md)), la concentration (lot 9), les effets posés sur un lieu plutôt que sur une créature (lot 9), l'horloge d'une aventure (lot 14).
+**Hors périmètre** : les repos eux-mêmes ([`combat`](combat.md)), la concentration elle-même ([`combat`](combat.md)), les effets posés sur un lieu plutôt que sur une créature (lot 9, étape 2), l'horloge d'une aventure (lot 14).
 
 ## L'API
 

@@ -15,6 +15,7 @@ Les designs, le plan et le suivi du projet, en français. La [documentation publ
 - [Les effets](design/effects.md)
 - [Le combat](design/combat.md)
 - [La carte](design/space.md)
+- [La magie](design/magic.md)
 - [Le contenu du SRD](design/srd.md)
 
 ## Les règles

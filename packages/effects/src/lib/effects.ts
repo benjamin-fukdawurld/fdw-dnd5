@@ -36,6 +36,7 @@ export function createEffect({
   potency = 0,
   conditions = [],
   modifiers = {},
+  heldBy,
   data = {},
 }: EffectInput): ActiveEffect {
   const invalid = (what: string, value: unknown) =>
@@ -73,6 +74,7 @@ export function createEffect({
     potency,
     conditions,
     modifiers,
+    ...(heldBy !== undefined && { heldBy }),
     data,
   };
 }

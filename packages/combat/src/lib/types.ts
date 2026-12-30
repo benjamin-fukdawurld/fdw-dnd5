@@ -55,7 +55,7 @@ export interface Budget {
   /** The hit that allows a Cleave in the turn being played, by anyone. */
   cleave: { weapon: string; target: string; used: boolean } | null;
   /** The action just taken, for a feature that may follow it once. */
-  followUp: 'attack' | null;
+  followUp: 'attack' | 'magic' | null;
 }
 
 export type Cost = 'action' | 'bonusAction' | 'reaction';
@@ -176,7 +176,9 @@ export interface CombatTest extends SheetTest, Spendable {
   /** For an attack. */
   target: (Status & { distance: number; unseen?: Side[] }) | null;
   weapon: Weapon | null;
-  purpose: 'initiative' | 'death-save' | null;
+  purpose: 'initiative' | 'death-save' | 'concentration' | null;
+  /** The spell that asks for it. */
+  spell?: SpellMark;
   /** The conditions that a success avoids or ends. */
   against: Condition[];
   /** Those who may change how it ends: see `onWitnessed`. */
@@ -201,6 +203,13 @@ export interface DamagePart {
   source?: string;
   /** Not halved by what halves the rest, as a save: it comes from elsewhere. */
   whole?: boolean;
+}
+
+/** The spell that a roll comes from. */
+export interface SpellMark {
+  id: string;
+  /** The one it is cast at; 0 for a cantrip. */
+  level: number;
 }
 
 /** The hit that damage comes from. */
@@ -231,8 +240,10 @@ export interface Damage extends Spendable {
   bearers: { target: Status; attacker: Status | null };
   /** Twice the dice. */
   critical: boolean;
-  /** `null` when it is not that of an attack roll. */
+  /** `null` when it is not that of an attack with a weapon. */
   strike: Strike | null;
+  /** The spell it comes from; `hit` when its attack roll did. */
+  spell?: SpellMark & { hit: boolean };
   /** Nothing the attacker has may raise it, as for a Graze. */
   fixed: boolean;
   parts: DamagePart[];
@@ -263,6 +274,7 @@ export interface DamageRequest {
   critical?: boolean;
   fixed?: boolean;
   strike?: Strike | null;
+  spell?: Damage['spell'];
   /** Leaves the target unconscious at 1 hit point rather than at 0. */
   knockOut?: boolean;
   halved?: string[];
@@ -279,7 +291,7 @@ export interface BlastRequest {
   attacker?: string | null;
   /** With what the situation brings to each save, as a cover. */
   targets: { id: string; situation?: Omit<Situation, 'difficulty'> }[];
-  save: { ability: Ability; difficulty: number };
+  save: Pick<SaveRequest, 'ability' | 'difficulty' | 'against' | 'spell'>;
   /** Whether a success still takes half of it; it does by default. */
   half?: boolean;
   parts: Omit<DamageRequest['parts'][number], 'rolls'>[];
@@ -292,6 +304,7 @@ export interface SaveRequest {
   /** The conditions that a success avoids or ends. */
   against?: readonly Condition[];
   situation?: Omit<Situation, 'difficulty'>;
+  spell?: SpellMark;
 }
 
 /** What a blast did to one creature. */
@@ -417,6 +430,50 @@ export type InfluenceSkill =
   | 'performance'
   | 'persuasion';
 
+/** Whom a spell is cast at. */
+export interface SpellTarget {
+  id: string;
+  /** In feet; that of the map by default, or 5 feet without one. */
+  distance?: number;
+  /** For an area, from its point of origin. */
+  cover?: Cover;
+  /** Who does not see the other, as for an attack. */
+  unseen?: Side[];
+  /** Of the attack roll or of the saving throw. */
+  situation?: Omit<Situation, 'difficulty'>;
+}
+
+/** What a spell did to one target. */
+export interface SpellOutcome {
+  id: string;
+  /** Whether it did what it does: it hit, the save failed… */
+  affected: boolean;
+  /** The attack roll or the saving throw. */
+  test: CombatTest | null;
+  damage: Damage | null;
+  healing: Healing | null;
+}
+
+/** A spell being cast. Plain data; the rules are in `@fdw-dnd5/magic`. */
+export interface Casting {
+  spell: string;
+  caster: string;
+  /** The `Spellcasting` it is cast with. */
+  source: string;
+  /** The one it is cast at; 0 for a cantrip. */
+  level: number;
+  way: 'cantrip' | 'slot' | 'ritual' | 'free';
+  /** The resource that it uses. */
+  resource: string | null;
+  ability: Ability;
+  /** Of the saving throws against it. */
+  difficulty: number;
+  /** One by one: the same creature may be there twice. */
+  targets: SpellTarget[];
+  /** Empty until it is resolved. */
+  outcomes: SpellOutcome[];
+}
+
 /** What the Help action gives, until the next turn of the helper. */
 export type Aid =
   /** Advantage to the next attack of one of the allies on an enemy. */
@@ -458,6 +515,7 @@ export interface CombatState extends TurnState<CombatEvents> {
     test: CombatTest | null;
     damage: Damage | null;
     healing: Healing | null;
+    casting: Casting | null;
   };
 }
 
@@ -523,5 +581,20 @@ export type CombatRefusal =
       code: 'combat.no-rest';
       detail: { id: string; reason: 'downed' | 'fight' | 'rested' };
     }
+  /** Not among its cantrips nor its prepared spells. */
+  | { code: 'combat.not-prepared'; detail: { spell: string } }
+  /** No slot of this level or more, or a lower one was given. */
+  | { code: 'combat.no-slot'; detail: { spell: string; level: number } }
+  /** A slot was already used to cast a spell in this turn. */
+  | { code: 'combat.slot-used'; detail: { id: string } }
+  /** Nobody casts in an armor without the training for it. */
+  | { code: 'combat.armored'; detail: { armor: string } }
+  | {
+      code: 'combat.no-component';
+      detail: { component: 'verbal' | 'somatic' | 'material' };
+    }
+  /** It takes a minute or more: not in a fight. */
+  | { code: 'combat.too-long'; detail: { spell: string } }
+  | { code: 'combat.too-many-targets'; detail: { count: number; max: number } }
   /** For the effects of the game. */
   | { code: 'combat.prevented'; detail: { by: string } };

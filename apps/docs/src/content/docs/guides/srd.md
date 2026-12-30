@@ -24,6 +24,7 @@ Each domain has its own entry point, so that a game only loads what it uses.
 | `@fdw-dnd5/srd/gear`        | What the [adventuring gear](/fdw-dnd5/guides/gear/) does: potions, flasks, nets, ropes, traps, and the `LIGHTS`             |
 | `@fdw-dnd5/srd/poisons`     | `POISONS`, the 15 poisons with the price of a dose, and `POISON_NAMES`                                                      |
 | `@fdw-dnd5/srd/contagions`  | `CONTAGIONS`, the 3 magical contagions, and `CONTAGION_NAMES`                                                               |
+| `@fdw-dnd5/srd/spells`      | `SPELLS`, the first 14 [spells](/fdw-dnd5/guides/magic/), and `SPELL_NAMES`                                                 |
 | `@fdw-dnd5/srd/mounts`      | `MOUNTS`, `LAND_VEHICLES`, `SHIPS`, and `MOUNT_NAMES`                                                                       |
 | `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, and `LANGUAGE_NAMES`                                                                |
 | `@fdw-dnd5/srd`             | `ATTRIBUTION`, the text that the license asks for                                                                           |
@@ -48,7 +49,7 @@ Not there yet:
 
 - the prices of an inn and of a service;
 - the features of the classes, except the feats, the fighting style and the names of their magic;
-- the spells of a lineage or of Magic Initiate.
+- the other spells, and the choice of those of a lineage or of Magic Initiate.
 
 ## The license
 

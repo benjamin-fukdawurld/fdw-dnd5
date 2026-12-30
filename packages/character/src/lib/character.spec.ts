@@ -55,6 +55,21 @@ describe('createCharacter', () => {
     expect(() => createCharacter(input({ classes }))).toThrow(message);
   });
 
+  it('keeps its own copy of what it casts spells with', () => {
+    const wizardry = {
+      id: 'wizard',
+      ability: 'intelligence',
+      cantrips: ['light'],
+      prepared: [],
+    } as const;
+    const spellcasting = [{ ...wizardry, cantrips: ['light'], prepared: [] }];
+    const caster = createCharacter(input({ spellcasting }));
+    expect(caster.spellcasting).toEqual([wizardry]);
+    spellcasting[0].cantrips.push('mending');
+    expect(caster.spellcasting).toEqual([wizardry]);
+    expect(levelUp(caster, fighter).spellcasting).toEqual([wizardry]);
+  });
+
   it('refuses an impossible ability score', () => {
     const abilities = { ...input().abilities, wisdom: 0 };
     expect(() => createCharacter(input({ abilities }))).toThrow(

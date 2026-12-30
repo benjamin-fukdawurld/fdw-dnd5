@@ -228,7 +228,7 @@ describe('a fight between those who have the traits, at random', () => {
                 const before = ctx.value;
                 const run = await act(combat, ctx, made);
                 expect(Object.values(ctx.value.pending)).toEqual(
-                  Array(4).fill(null),
+                  Array(5).fill(null),
                 );
                 if (run.status === 'failure') {
                   refused += 1;

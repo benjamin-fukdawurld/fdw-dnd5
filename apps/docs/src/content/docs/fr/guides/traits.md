@@ -59,16 +59,16 @@ Un `choice` n'a qu'une option : la créature concernée, sauf pour `resourceful`
 
 Ces fonctions sont des actions, comme celles de `Combat` : appelez-les au tour de la créature. Un refus ne change rien.
 
-| Fonction                            | Ce qu'elle fait                                                                                                                     |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `breathe(combat, ctx, id, targets)` | Le souffle d'un drakéide, à la place d'une attaque                                                                                  |
-| `spreadWings(combat, ctx, id)`      | Ses ailes, dès le niveau 5 : il vole aussi vite qu'il marche                                                                        |
-| `senseStone(combat, ctx, id)`       | La perception des vibrations d'un nain. Votre jeu vérifie qu'il est sur de la pierre                                                |
-| `growLarge(combat, ctx, id)`        | La grande taille d'un goliath, dès le niveau 5 ; `combat.no-room` sur une carte où la place manque                                  |
-| `cloudsJaunt(combat, ctx, id)`      | Paie la téléportation d'un goliath                                                                                                  |
-| `adrenalineRush(combat, ctx, id)`   | Un orc fonce, avec des points de vie temporaires                                                                                    |
-| `blinkSteps(combat, ctx, id)`       | Faveur de voyage dimensionnel : permet une téléportation une fois l'action Attaquer utilisée, dont les autres attaques sont perdues |
-| `mergeWithShadows(combat, ctx, id)` | Faveur de l'esprit nocturne : invisible jusqu'à ce qu'il agisse ; `combat.lit` en pleine lumière                                    |
+| Fonction                            | Ce qu'elle fait                                                                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `breathe(combat, ctx, id, targets)` | Le souffle d'un drakéide, à la place d'une attaque                                                                                                     |
+| `spreadWings(combat, ctx, id)`      | Ses ailes, dès le niveau 5 : il vole aussi vite qu'il marche                                                                                           |
+| `senseStone(combat, ctx, id)`       | La perception des vibrations d'un nain. Votre jeu vérifie qu'il est sur de la pierre                                                                   |
+| `growLarge(combat, ctx, id)`        | La grande taille d'un goliath, dès le niveau 5 ; `combat.no-room` sur une carte où la place manque                                                     |
+| `cloudsJaunt(combat, ctx, id)`      | Paie la téléportation d'un goliath                                                                                                                     |
+| `adrenalineRush(combat, ctx, id)`   | Un orc fonce, avec des points de vie temporaires                                                                                                       |
+| `blinkSteps(combat, ctx, id)`       | Faveur de voyage dimensionnel : permet une téléportation une fois utilisée l'action Attaquer, dont les autres attaques sont perdues, ou l'action Magie |
+| `mergeWithShadows(combat, ctx, id)` | Faveur de l'esprit nocturne : invisible jusqu'à ce qu'il agisse ; `combat.lit` en pleine lumière                                                       |
 
 La plupart prennent une action bonus. Les ailes, la perception des vibrations et la grande taille durent 10 minutes ; le joueur peut y mettre fin avant :
 
@@ -139,4 +139,4 @@ Les moments sont ceux des [effets](/fdw-dnd5/fr/guides/combat/#les-effets).
 
 ## Pas encore là
 
-Les sorts d'un lignage et d'Initié à la magie, et la Faveur de rappel de sort, attendent les sorts.
+Les sorts d'un lignage et d'Initié à la magie, et la Faveur de rappel de sort, attendent le choix des sorts à la création d'un personnage.

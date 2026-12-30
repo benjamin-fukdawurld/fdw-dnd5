@@ -62,6 +62,11 @@ describe('an effect', () => {
     );
   });
 
+  it('says who concentrates on it, if anyone does', () => {
+    expect(createEffect({ id: 'web', heldBy: 'ana' }).heldBy).toBe('ana');
+    expect(createEffect({ id: 'web' })).not.toHaveProperty('heldBy');
+  });
+
   it('replaces the same one from the same source only', () => {
     let effects = [from('hex', 'ana'), from('hex', 'bo')];
     effects = addEffect(effects, from('hex', 'ana', { potency: 2 }));

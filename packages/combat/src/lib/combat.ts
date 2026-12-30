@@ -69,6 +69,12 @@ import {
   statusOf,
 } from './combatant.js';
 import {
+  CONCENTRATION,
+  concentrationDefinition,
+  concentrationOf,
+  holdsNothing,
+} from './concentration.js';
+import {
   addCondition,
   applyEffect,
   currentSpeed,
@@ -367,6 +373,7 @@ export class Combat<C extends CombatState = CombatState> {
     for (const known of [
       ...nextRollDefinitions<C>(),
       ...hazardDefinitions<C>(),
+      concentrationDefinition<C>(),
     ]) {
       this.register(known);
     }
@@ -468,7 +475,13 @@ export class Combat<C extends CombatState = CombatState> {
         turn: withMounts(turn, combatants),
         events: [],
         combatants: ready,
-        pending: { attack: null, test: null, damage: null, healing: null },
+        pending: {
+          attack: null,
+          test: null,
+          damage: null,
+          healing: null,
+          casting: null,
+        },
       },
       initiative: rolled.map(({ test }) => test),
     };
@@ -505,7 +518,13 @@ export class Combat<C extends CombatState = CombatState> {
           },
         ]),
       ),
-      pending: { attack: null, test: null, damage: null, healing: null },
+      pending: {
+        attack: null,
+        test: null,
+        damage: null,
+        healing: null,
+        casting: null,
+      },
     };
     const pipeline = new Pipeline<C, CombatRefusal>();
     let value: T | undefined;
@@ -575,6 +594,7 @@ export class Combat<C extends CombatState = CombatState> {
       }
       this.endOn(ctx, id, 'incapacitated');
     }
+    this.loosen(ctx, id, old);
     if (sizeOf(formOf(changed)) !== sizeOf(formOf(old))) this.refit(ctx, id);
     if (isLimp(changed) && !isLimp(old)) {
       for (const rider of [id, ...ridersOf(ctx.value, id)]) {
@@ -603,14 +623,17 @@ export class Combat<C extends CombatState = CombatState> {
   save(
     ctx: Context<C>,
     id: string,
-    { ability, difficulty, against, situation }: SaveRequest,
+    { ability, difficulty, against, situation, spell }: SaveRequest,
   ): Promise<Result<CombatTest>> {
     const combatant = findCombatant(ctx.value, id);
     const test = savingThrow(combatant.creature, ability, {
       ...situation,
       difficulty,
     });
-    return this.test(ctx, combatTest(combatant, test, null, against));
+    return this.test(ctx, {
+      ...combatTest(combatant, test, null, against),
+      ...(spell && { spell }),
+    });
   }
 
   /** Rolls damage and applies it to its target. */
@@ -690,6 +713,7 @@ export class Combat<C extends CombatState = CombatState> {
                   target: id,
                   attacker,
                   halved: saved ? ['save'] : [],
+                  ...(save.spell && { spell: { ...save.spell, hit: false } }),
                   parts: thrown,
                 }),
               );
@@ -878,6 +902,19 @@ export class Combat<C extends CombatState = CombatState> {
   spend(ctx: Context<C>, id: string, cost: Cost): Promise<Result<C>> {
     return this.act(ctx, 'Spend', async (child) => {
       this.pay(child, id, cost);
+    });
+  }
+
+  /**
+   * The Magic action, for a spell or for what a feature or an item does with
+   * it. `Magic.cast`, of `@fdw-dnd5/magic`, takes it.
+   */
+  magic(ctx: Context<C>, id: string): Promise<Result<C>> {
+    return this.act(ctx, 'Magic', async (child) => {
+      this.pay(child, id, 'action');
+      this.edit(child, id, ({ budget }) => {
+        budget.followUp = 'magic';
+      });
     });
   }
 
@@ -1401,9 +1438,10 @@ export class Combat<C extends CombatState = CombatState> {
   }
 
   /**
-   * The Hide action: invisible on a success, until it attacks or is found. The
-   * total is what it takes to find it. Whether there is somewhere to hide is up
-   * to the game, and so is what else gives it away, as a noise.
+   * The Hide action: invisible on a success, until it attacks, casts a spell
+   * aloud or is found. The total is what it takes to find it. Whether there is
+   * somewhere to hide is up to the game, and so is what else gives it away, as
+   * a noise: `endOn` with `speaks`.
    */
   hide(
     ctx: Context<C>,
@@ -1419,7 +1457,7 @@ export class Combat<C extends CombatState = CombatState> {
       if (made.result?.success) {
         this.apply(child, id, {
           id: COMBAT_EFFECTS.hidden,
-          endsOn: ['attacks'],
+          endsOn: ['attacks', 'speaks'],
           conditions: ['invisible'],
           data: { difficulty: made.result.total ?? HIDE_DIFFICULTY },
         });
@@ -1610,10 +1648,11 @@ export class Combat<C extends CombatState = CombatState> {
   }
 
   /**
-   * Resolves something kept in `pending` meanwhile. What was there comes back
-   * afterwards: an effect of an attack may start another one.
+   * Resolves something kept in `pending` meanwhile, for the packages of rules
+   * above this one. What was there comes back afterwards: an effect of an
+   * attack may start another one.
    */
-  private async resolve<K extends keyof CombatState['pending'], T>(
+  async resolve<K extends keyof CombatState['pending'], T>(
     ctx: Context<C>,
     kind: K,
     value: CombatState['pending'][K],
@@ -1814,6 +1853,32 @@ export class Combat<C extends CombatState = CombatState> {
     ctx.refuse({ code: 'combat.prone', detail: { id } });
   }
 
+  /**
+   * After a change: the effects that a creature no longer concentrates on end,
+   * and so does the concentration on effects that are all over.
+   */
+  private loosen(ctx: Context<C>, id: string, old: Combatant): void {
+    const { effects } = findCombatant(ctx.value, id);
+    if (concentrationOf(old) && !concentrationOf({ effects })) {
+      for (const other of Object.keys(ctx.value.combatants)) {
+        this.change(ctx, other, (value) =>
+          value.effects.some(({ heldBy }) => heldBy === id)
+            ? withEffects(
+                value,
+                value.effects.filter(({ heldBy }) => heldBy !== id),
+              )
+            : value,
+        );
+      }
+    }
+    const holders = old.effects.flatMap(({ heldBy }) => heldBy ?? []);
+    for (const holder of new Set(holders)) {
+      if (holdsNothing(ctx.value, holder)) {
+        this.change(ctx, holder, (value) => endEffect(value, CONCENTRATION));
+      }
+    }
+  }
+
   /** Ends the effects on the next roll that this one used up. */
   private useUp(ctx: Context<C>, test: CombatTest): void {
     for (const side of ['roller', 'target'] as const) {
@@ -1823,6 +1888,7 @@ export class Combat<C extends CombatState = CombatState> {
       this.change(ctx, id, (value) =>
         withEffects(value, withoutUsed(test, side, value.effects)),
       );
+      if (side === 'target') this.endOn(ctx, id, 'targeted');
     }
   }
 

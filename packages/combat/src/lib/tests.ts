@@ -22,6 +22,7 @@ import type {
   CombatRefusal,
   CombatTest,
   Combatant,
+  Side,
 } from './types.js';
 
 /** The source of the middlewares this package registers. */
@@ -102,6 +103,24 @@ function isImpeded(attacker: Combatant, weapon: Weapon): boolean {
   );
 }
 
+/**
+ * The disadvantage of shooting, or casting, at an enemy next to oneself that
+ * sees it and can act.
+ */
+export function crowding(
+  shooter: Combatant,
+  enemy: Combatant,
+  distance: number,
+  unseen: readonly Side[] = [],
+): string[] {
+  return distance <= ADJACENT &&
+    !isIncapacitated(enemy) &&
+    !unseen.includes('attacker') &&
+    canSee(statusOf(enemy), statusOf(shooter), distance)
+    ? ['enemy too close']
+    : [];
+}
+
 /** The attack roll against the armor class of a target, at a distance. */
 export function attackTest(
   attacker: Combatant,
@@ -130,14 +149,7 @@ export function attackTest(
     } else if (attacker.underwater || target.underwater) {
       disadvantage.push('underwater');
     }
-    if (
-      distance <= ADJACENT &&
-      !isIncapacitated(target) &&
-      !unseen.includes('attacker') &&
-      canSee(aimed, roller, distance)
-    ) {
-      disadvantage.push('enemy too close');
-    }
+    disadvantage.push(...crowding(attacker, target, distance, unseen));
   } else if (attacker.underwater && isImpeded(attacker, weapon)) {
     disadvantage.push('underwater');
   }

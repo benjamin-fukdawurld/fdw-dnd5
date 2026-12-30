@@ -129,10 +129,10 @@ function addedDie(
   return {
     order: after(damageOrder.roll),
     apply: async (ctx, _effect, combat) => {
-      const { strike, target, bearers, critical } = ctx.value;
+      const { strike, spell, target, bearers, critical } = ctx.value;
       const { attacker } = bearers;
       if (
-        !strike ||
+        !(strike || spell?.hit) ||
         !attacker ||
         leftInRoll(ctx.value, attacker, id) < 1 ||
         resolveDamage(ctx.value).total === 0 ||
@@ -801,7 +801,7 @@ export function adrenalineRush<C extends CombatState>(
 
 /**
  * Allows the teleportation of the Boon of Dimensional Travel, right after the
- * Attack action: the attacks left are lost. The game then moves the creature,
+ * Attack or the Magic action: the attacks left are lost. The game then moves the creature,
  * as for `cloudsJaunt`.
  */
 export function blinkSteps<C extends CombatState>(

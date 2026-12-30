@@ -27,6 +27,30 @@ export interface Creature {
   languages?: string[];
   /** How many sizes larger it counts as to carry things; 0 by default. */
   carrySizes?: number;
+  /** What it casts spells with: one for each class or trait that gives some. */
+  spellcasting?: Spellcasting[];
+}
+
+/** The spells that a class, a feat or a trait gives, by id. Plain data. */
+export interface Spellcasting {
+  /** The id of what gives them: `wizard`, `magic-initiate`… */
+  id: string;
+  ability: Ability;
+  cantrips: string[];
+  /** Those of level 1 and more, ready to be cast. */
+  prepared: string[];
+  /** Those of its spellbook, which it may cast as rituals unprepared. */
+  book?: string[];
+  /**
+   * What stands for the materials of a spell, when it has one: `pouch` or the
+   * id of a focus, taken in a free hand; `worn` for a focus that needs none; or
+   * the id of the weapon or of the shield that is also the focus.
+   */
+  focus?: string;
+  /** The resource that a casting without a slot uses, by spell. */
+  free?: Record<string, string>;
+  /** What its cantrips count as its level, for a creature without classes. */
+  level?: number;
 }
 
 /** What a creature is, for what only harms or spares some kinds. */
@@ -79,6 +103,7 @@ export type CharacterInput = Pick<Character, 'id' | 'abilities' | 'classes'> &
       | 'tools'
       | 'languages'
       | 'carrySizes'
+      | 'spellcasting'
       | 'hitPointsPerLevel'
     >
   >;

@@ -1,13 +1,13 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos.
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos. Le lot 9 (étape 1) y ajoute l'action Magie et la concentration.
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
 **Hors périmètre** :
 
 - la carte et les positions, qui sont dans [`space`](space.md) ; sans elle, le jeu donne les distances, les abris, qui est en l'air ; les camps, la fin du combat, qui est sous l'eau ;
-- les sorts et la concentration ;
+- les sorts ([`magic`](magic.md)) ;
 - la lumière, l'obscurité et la perception des vibrations (`space`) ;
 - où se cacher, qui est assez près pour aider ou pour une attaque d'opportunité : le jeu connaît les positions.
 
@@ -73,6 +73,7 @@ class Combat<C extends CombatState> {
   firstAid(ctx, id, target, { cost, situation }?);
   interact(ctx, id);
   utilize(ctx, id, cost?);
+  magic(ctx, id); // l'action Magie, que `followUp` retient
   ready(ctx, id, { trigger, response });
   trigger(ctx, id): Promise<boolean>;
 
@@ -179,7 +180,7 @@ passTime(combat, ctx, id, duration): void;
 - **`onWitnessed` concerne un tiers.** Les témoins et leur distance sont écrits sur le test avant qu'il soit lancé, car son pipeline n'atteint pas l'état.
 - **Survivre à 0 point de vie se décide dans le jet de dégâts** (`survives`), avant de tomber : la créature ne lâche donc ni son arme ni qui elle empoigne.
 - **Ce qui sert une fois par tour est une ressource**, rendue au début de tout tour (`each-turn`), et non un compteur à part.
-- **`blast` lance les dégâts une fois** et fait faire une sauvegarde à chaque cible. Les sorts de zone du lot 9 l'utiliseront.
+- **`blast` lance les dégâts une fois** et fait faire une sauvegarde à chaque cible. Les sorts de zone de [`magic`](magic.md) font de même.
 - **`followUp`, dans le budget**, dit que l'action Attaquer a eu lieu à ce tour. Il reste vrai jusqu'à sa fin : que la suite vienne « juste après » est laissé au jeu.
 - **`swapInitiative` est une fonction sur l'état**, et non une question posée par `begin` : le joueur voit tout l'ordre avant de choisir.
 - **Une monture ou un cavalier dont la taille ne convient plus** se séparent.
@@ -201,3 +202,5 @@ passTime(combat, ctx, id, duration): void;
 - **L'interruption est dite par le jeu** (`interruptedAfter`), après coup : lui seul sait quand vient l'ennemi. Un second appel reprend le repos.
 - **`happen` passe avant les soins du repos long** : un effet que le repos termine ne garde plus ni blessures ni épuisement.
 - **Le sommeil est à part** (`fallAsleep`) : il ne sert que si l'on est surpris. Les 6 heures de sommeil et les tours de garde sont laissés au jeu.
+- **La concentration est ici, et non dans `magic`** : ce sont les dégâts, la mort et le temps qui la rompent. Le [design de `magic`](magic.md) dit pourquoi elle est un effet.
+- **La marque d'un sort (`spell`) suit les tests et les dégâts**, avec son identifiant et son niveau, pour les capacités qui n'aident que les sorts, ou aussi les sorts.

@@ -454,7 +454,7 @@ async function act(combat: Combat, ctx: Context, made: Action) {
 
 /** What holds between two actions, whatever happened. */
 function checkState(state: CombatState): void {
-  expect(Object.values(state.pending)).toEqual([null, null, null, null]);
+  expect(Object.values(state.pending)).toEqual(Array(5).fill(null));
   for (const [id, combatant] of Object.entries(state.combatants)) {
     const { hitPoints, deathSaves, dead, budget } = combatant;
     expect(hitPoints.current).toBeGreaterThanOrEqual(0);

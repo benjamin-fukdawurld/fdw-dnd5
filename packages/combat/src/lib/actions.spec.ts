@@ -119,7 +119,13 @@ function fight(...combatants: Combatant[]): CombatState {
     combatants: Object.fromEntries(
       combatants.map((combatant) => [combatant.creature.id, combatant]),
     ),
-    pending: { attack: null, test: null, damage: null, healing: null },
+    pending: {
+      attack: null,
+      test: null,
+      damage: null,
+      healing: null,
+      casting: null,
+    },
   };
 }
 

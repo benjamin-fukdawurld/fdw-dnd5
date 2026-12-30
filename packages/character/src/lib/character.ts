@@ -36,6 +36,7 @@ export function createCharacter({
   tools,
   languages,
   carrySizes,
+  spellcasting,
   hitPointsPerLevel,
 }: CharacterInput): Character {
   for (const ability of ABILITIES) abilityModifier(abilities[ability]);
@@ -77,6 +78,7 @@ export function createCharacter({
     ...(tools && { tools: [...tools] }),
     ...(languages && { languages: [...languages] }),
     ...(carrySizes !== undefined && { carrySizes }),
+    ...(spellcasting && { spellcasting: structuredClone(spellcasting) }),
     ...(hitPointsPerLevel !== undefined && { hitPointsPerLevel }),
   };
 }

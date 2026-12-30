@@ -73,6 +73,7 @@ Toutes prennent le contexte d'un middleware posé sur l'état.
 | `dash(ctx, id)`, `dodge(ctx, id)`                                           | Les actions Foncer et Esquiver                                                                     |
 | `disengage(ctx, id)`                                                        | Se désengager : aucune attaque d'opportunité pour ce tour                                          |
 | `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Se cacher, ou trouver qui est caché                                                                |
+| `magic(ctx, id)`                                                            | L'action Magie ; [`@fdw-dnd5/magic`](/fdw-dnd5/fr/guides/magic/) la prend pour lancer un sort      |
 | `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | Étudier, influencer : le test de l'action ; la suite revient à votre jeu                           |
 | `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé                                  |
 | `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Se tenir prêt, puis agir                                                                           |
@@ -110,7 +111,7 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 | `combat.shield`                                           | Déjà un bouclier, ou aucun à poser                                                         |
 | `combat.loading`                                          | L'arme a déjà tiré avec cette action                                                       |
 | `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                                       |
-| `combat.no-follow-up`                                     | Ne se fait qu'après l'action Attaquer, au même tour                                        |
+| `combat.no-follow-up`                                     | Ne se fait qu'après l'action Attaquer, ou l'action Magie, au même tour                     |
 | `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                                 |
 | `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                                         |
 | `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                                          |
@@ -126,6 +127,7 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 | `combat.not-held`, `combat.unseen`                        | On n'attache que qui est empoigné, neutralisé ou entravé ; le lanceur doit voir sa cible   |
 | `combat.no-effect`                                        | Cela ne ferait rien à cette créature                                                       |
 | `combat.no-rest`                                          | En combat, à 0 point de vie, ou trop tôt après un [repos long](/fdw-dnd5/fr/guides/rests/) |
+| `combat.not-prepared`, `combat.no-slot`…                  | Ceux d'une [incantation](/fdw-dnd5/fr/guides/magic/#les-refus)                             |
 | `combat.prevented`                                        | Pour les effets de votre jeu                                                               |
 
 ## Attaquer
@@ -246,7 +248,7 @@ Les `senses` de la [fiche](/fdw-dnd5/fr/guides/character/#la-taille-et-les-sens)
 
 ## Se cacher, aider, se tenir prêt
 
-- **`hide`** rend invisible en cas de réussite, jusqu'à ce que la créature attaque. Le total devient la difficulté pour la trouver avec `search`. Votre jeu dit quand se cacher est possible, et met fin à l'effet quand un bruit trahit la créature : `endEffect(value, 'hidden')`.
+- **`hide`** rend invisible en cas de réussite, jusqu'à ce que la créature attaque ou dise les mots d'un sort. Le total devient la difficulté pour la trouver avec `search`. Votre jeu dit quand se cacher est possible, et met fin à l'effet quand un bruit trahit la créature : `endEffect(value, 'hidden')`.
 - **`help`** reçoit `{ target, allies }`, pour la prochaine attaque d'un des alliés contre un ennemi, ou `{ ally, skill }`, pour le prochain test d'un allié. L'aide dure jusqu'au prochain tour de qui la donne.
 - **`ready`** garde le déclencheur (`trigger`) en texte. Quand il se produit, votre jeu appelle `combat.trigger(ctx, id)`, qui propose la réaction. Si elle rend `true`, faites l'action avec `cost: null`, ou `move` pour une `response` de `'move'`.
 

@@ -102,7 +102,13 @@ async function play<T>(
     combatants: Object.fromEntries(
       combatants.map((combatant) => [combatant.creature.id, combatant]),
     ),
-    pending: { attack: null, test: null, damage: null, healing: null },
+    pending: {
+      attack: null,
+      test: null,
+      damage: null,
+      healing: null,
+      casting: null,
+    },
   });
   if (run.status === 'failure') throw new Error(run.reason.code);
   return { state: run.value, value: value as T };

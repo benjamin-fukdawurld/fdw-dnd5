@@ -24,6 +24,7 @@ Chaque domaine a son point d'entrée : un jeu ne charge que ce qu'il utilise.
 | `@fdw-dnd5/srd/gear`        | Ce que fait le [matériel](/fdw-dnd5/fr/guides/gear/) : potions, fioles, filets, cordes, pièges, et les `LIGHTS`                            |
 | `@fdw-dnd5/srd/poisons`     | `POISONS`, les 15 poisons avec le prix d'une dose, et `POISON_NAMES`                                                                       |
 | `@fdw-dnd5/srd/contagions`  | `CONTAGIONS`, les 3 maladies magiques, et `CONTAGION_NAMES`                                                                                |
+| `@fdw-dnd5/srd/spells`      | `SPELLS`, les 14 premiers [sorts](/fdw-dnd5/fr/guides/magic/), et `SPELL_NAMES`                                                            |
 | `@fdw-dnd5/srd/mounts`      | `MOUNTS`, `LAND_VEHICLES`, `SHIPS`, et `MOUNT_NAMES`                                                                                       |
 | `@fdw-dnd5/srd/languages`   | `STANDARD_LANGUAGES`, `RARE_LANGUAGES`, et `LANGUAGE_NAMES`                                                                                |
 | `@fdw-dnd5/srd`             | `ATTRIBUTION`, le texte que la licence demande                                                                                             |
@@ -48,7 +49,7 @@ N'y sont pas encore :
 
 - les prix d'une auberge et d'un service ;
 - les capacités des classes, sauf les dons, le style de combat et le nom de leur magie ;
-- les sorts d'un lignage ou d'Initié à la magie.
+- les autres sorts, et le choix de ceux d'un lignage ou d'Initié à la magie.
 
 ## La licence
 

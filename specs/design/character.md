@@ -1,10 +1,10 @@
 # `@fdw-dnd5/character`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lot 5, étape 2), puis le 30 décembre 2026 par la création et l'évolution (lot 7), puis par le type d'une créature (lot 8, étape 2).
+Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lot 5, étape 2), puis le 30 décembre 2026 par la création et l'évolution (lot 7), puis par le type d'une créature (lot 8, étape 2). Le lot 9 (étape 1) y ajoute ce qu'une créature sait lancer (`spellcasting`).
 
 La fiche d'une créature, et les tests de d20 qui en viennent. Le package remplit les tests ; le pipeline de [`core`](core.md) les lance.
 
-**Hors périmètre** : les points de vie courants, les dégâts et les conditions (`combat`), l'équipement (`equipment`), ce que font les capacités, les traits et les dons en combat (des effets), les sorts, l'équipement de départ (lot 8).
+**Hors périmètre** : les points de vie courants, les dégâts et les conditions (`combat`), l'équipement (`equipment`), ce que font les capacités, les traits et les dons en combat (des effets), les sorts ([`magic`](magic.md) ; la fiche dit seulement lesquels), leur choix à la création (lot 9, étape 3), l'équipement de départ (lot 8).
 
 ## L'API
 
