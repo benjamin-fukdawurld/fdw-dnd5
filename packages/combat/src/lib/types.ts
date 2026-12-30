@@ -1,5 +1,6 @@
 import type {
   Creature,
+  Senses,
   SheetTest,
   Situation,
   Skill,
@@ -9,6 +10,7 @@ import type { ActiveEffect, Condition, Resources } from '@fdw-dnd5/effects';
 import type { DamageType, Gear, Mastery, Weapon } from '@fdw-dnd5/equipment';
 import type { Dice } from '@fdw-tgk/dice';
 import type { TurnEvents, TurnState } from '@fdw-tgk/turn';
+import type { Cover } from './cover.js';
 
 export interface HitPoints {
   current: number;
@@ -56,6 +58,22 @@ export interface Budget {
 
 export type Cost = 'action' | 'bonusAction' | 'reaction';
 
+/** A way to move. */
+export type Movement = 'walk' | 'burrow' | 'climb' | 'fly' | 'swim';
+
+/** The special speeds of a creature, in feet; none by default. */
+export type Speeds = Partial<Record<Exclude<Movement, 'walk'>, number>> & {
+  /** Stays in the air whatever happens to it, unless it dies. */
+  hover?: boolean;
+};
+
+/** Who a creature rides. */
+export interface Riding {
+  mount: string;
+  /** Moves as its rider directs it, on the turn of the rider. */
+  controlled: boolean;
+}
+
 /** A creature in a fight. Plain data. */
 export interface Combatant {
   creature: Creature;
@@ -73,6 +91,12 @@ export interface Combatant {
   exhaustion: number;
   /** In feet, before what the conditions take away. */
   speed: number;
+  /** Changed by the same amounts as `speed`. */
+  speeds: Speeds;
+  /** The game says when a creature goes under, and comes out. */
+  underwater: boolean;
+  /** `null` on its own feet. */
+  riding: Riding | null;
   /** How many attacks one Attack action gives. */
   attacksPerAction: number;
   /** The ids of the weapons in hand. */
@@ -94,6 +118,9 @@ export type CombatantInput = Pick<Combatant, 'creature'> &
       | 'resources'
       | 'exhaustion'
       | 'speed'
+      | 'speeds'
+      | 'underwater'
+      | 'riding'
       | 'attacksPerAction'
       | 'wielded'
       | 'ammunition'
@@ -111,6 +138,7 @@ export interface Status {
   id: string;
   effects: ActiveEffect[];
   resources: Resources;
+  senses: Senses;
   /** Whether it can use a reaction now. */
   reaction: boolean;
   exhaustion: number;
@@ -234,7 +262,9 @@ export interface AttackRequest {
   knockOut?: boolean;
   /** Replaces the usual ability of the weapon. */
   ability?: Ability;
-  /** Its difficulty replaces the armor class, for a target under cover. */
+  /** Of the target, the best one if there are several. */
+  cover?: Cover;
+  /** Its difficulty replaces the armor class. */
   situation?: Situation;
 }
 
@@ -310,6 +340,10 @@ export type CombatEvents = TurnEvents & {
   /** Fell to 0 hit points without dying. */
   'combat.downed': { id: string };
   'combat.died': { id: string };
+  /** Came back from the dead, and in the turns. */
+  'combat.revived': { id: string };
+  /** No longer on its mount, without having wanted it. */
+  'combat.unseated': { id: string; mount: string };
   /** Left unconscious at 1 hit point. */
   'combat.knocked-out': { id: string };
   /** Pushed straight away from `by`, up to `feet`: the game moves it. */
@@ -335,6 +369,22 @@ export type CombatRefusal =
   | { code: 'combat.dead'; detail: { id: string } }
   | { code: 'combat.spent'; detail: { cost: Cost | 'interaction' } }
   | { code: 'combat.no-movement'; detail: { needed: number; left: number } }
+  /** It has not the speed to fly or burrow. */
+  | { code: 'combat.no-speed'; detail: { movement: Movement } }
+  /** Prone, a creature only crawls or stands up. */
+  | { code: 'combat.prone'; detail: { id: string } }
+  | { code: 'combat.too-far'; detail: { feet: number; max: number } }
+  /** More than one size larger. */
+  | { code: 'combat.too-large'; detail: { id: string } }
+  /** Behind a total cover. */
+  | { code: 'combat.covered'; detail: { target: string } }
+  /** Moves with its mount: it has to dismount first. */
+  | { code: 'combat.mounted'; detail: { mount: string } }
+  | { code: 'combat.not-mounted'; detail: { id: string } }
+  /** Too small to carry the rider, collapsed, or already taken. */
+  | { code: 'combat.no-mount'; detail: { id: string } }
+  /** A controlled mount only takes the Dash, Disengage and Dodge actions. */
+  | { code: 'combat.controlled'; detail: { by: string } }
   | { code: 'combat.out-of-range'; detail: { distance: number; max: number } }
   | { code: 'combat.not-wielded'; detail: { weapon: string } }
   | { code: 'combat.no-free-hand'; detail: { weapon: string } }

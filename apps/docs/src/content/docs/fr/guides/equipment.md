@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-`@fdw-dnd5/equipment` prend une [créature](/fdw-dnd5/fr/guides/character/) et son équipement, et donne sa classe d'armure, ses jets d'attaque et les dégâts à lancer. Les armes et les armures sont des objets simples que votre jeu fournit.
+`@fdw-dnd5/equipment` prend une [créature](/fdw-dnd5/fr/guides/character/) et son équipement, et donne sa classe d'armure, ses jets d'attaque et les dégâts à lancer. Les armes et les armures sont des objets simples : celles du SRD sont dans [`srd`](/fdw-dnd5/fr/guides/srd/), et votre jeu peut ajouter les siennes.
 
 ## L'équipement d'une créature
 
@@ -58,7 +58,7 @@ const damage = weaponDamage(doran, longsword, { twoHands: true });
 
 `weaponDamage` rend `{ dice, type, bonuses }`, sans rien lancer : un critique ou un effet peut encore les changer.
 
-Une arme faite pour être lancée, comme la hachette, n'est pas `ranged`. Une morsure ou des griffes ont la propriété `natural` : elles n'occupent pas de main.
+Une arme faite pour être lancée, comme la hachette, n'est pas `ranged`. Une morsure ou des griffes ont la propriété `natural` : elles n'occupent pas de main. La lance d'arçon a la propriété `mounted` : une main suffit sur une monture.
 
 - **Des dégâts fixes**, comme `1` pour une sarbacane, ne lancent aucun dé et n'ajoutent pas de caractéristique.
 - **Une arme lourde** (`heavy`) donne un désavantage à moins de 13 en force, ou en dextérité si elle est à distance.

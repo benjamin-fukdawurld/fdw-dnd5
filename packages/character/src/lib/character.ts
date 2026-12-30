@@ -15,6 +15,8 @@ export function createCharacter({
   classes,
   saves = [],
   skills = {},
+  size,
+  senses,
 }: CharacterInput): Character {
   for (const ability of ABILITIES) abilityModifier(abilities[ability]);
 
@@ -32,6 +34,12 @@ export function createCharacter({
     throw new Error(`"${id}" is above level ${MAX_LEVEL}: ${level}`);
   }
 
+  for (const [sense, range] of Object.entries(senses ?? {})) {
+    if (!Number.isInteger(range) || range < 0) {
+      throw new Error(`Invalid ${sense} of "${id}": ${range}`);
+    }
+  }
+
   return {
     id,
     abilities: { ...abilities },
@@ -39,6 +47,8 @@ export function createCharacter({
     saves: [...saves],
     skills: { ...skills },
     classes: classes.map((taken) => ({ ...taken })),
+    ...(size && { size }),
+    ...(senses && { senses: { ...senses } }),
   };
 }
 

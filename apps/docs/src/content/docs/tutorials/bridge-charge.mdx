@@ -1,0 +1,19 @@
+---
+title: A charge on the bridge
+description: A mount, a lance from the SRD, a target under cover, a rider who falls off and a dive.
+---
+
+import Example from '../../../components/Example.astro';
+
+Mira gets on her horse and charges an orc that hides behind the parapet of a bridge. The dice are loaded, so that the fight is always the same.
+
+<Example name="ride" />
+
+1. **The gear comes from the SRD.** `WEAPONS.lance` and `ARMORS['chain-mail']` are plain objects, with their names in English and in French.
+2. **Mira mounts.** The horse rolled 3, but takes her initiative, right before her. It runs 50 feet on her turn.
+3. **The lance takes one hand.** It is a two-handed weapon on foot. On a horse, Mira keeps her shield.
+4. **The parapet covers the orc.** `cover: 'half'` raises its armor class from 10 to 12: the 12 on the die, plus 5, still hits.
+5. **The orc shoves the horse.** The horse is one size larger, which is the most it can shove. Mira fails her own saving throw, and falls off.
+6. **The orc jumps off the bridge.** `fall` offers a reaction to who falls into water. The check succeeds, and 9 damage becomes 4.
+
+Next: movement, mounts and water, in the [guide to combat](/fdw-dnd5/guides/combat/#move), and the [content of the SRD](/fdw-dnd5/guides/srd/).

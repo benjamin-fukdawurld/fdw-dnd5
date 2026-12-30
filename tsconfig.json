@@ -17,6 +17,9 @@
     },
     {
       "path": "./packages/combat"
+    },
+    {
+      "path": "./packages/srd"
     }
   ]
 }

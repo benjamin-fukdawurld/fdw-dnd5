@@ -1,6 +1,6 @@
 # `@fdw-dnd5/character`
 
-Statut : implémenté le 29 décembre 2026 (lot 2).
+Statut : implémenté le 29 décembre 2026 (lot 2), complété le même jour (lot 5, étape 2).
 
 La fiche d'une créature, et les tests de d20 qui en viennent. Le package remplit les tests ; le pipeline de [`core`](core.md) les lance.
 
@@ -15,6 +15,8 @@ interface Creature {
   proficiencyBonus: number;
   saves: Ability[]; // les sauvegardes maîtrisées
   skills: Partial<Record<Skill, 'proficient' | 'expert'>>;
+  size?: Size; // 'medium' par défaut
+  senses?: { blindsight?; darkvision?; tremorsense?; truesight? }; // en pieds
 }
 
 interface Character extends Creature {
@@ -34,6 +36,10 @@ function abilityCheck(creature, ability, situation?): SheetTest;
 function skillCheck(creature, skill, situation?): SheetTest; // + { ability }
 function savingThrow(creature, ability, situation?): SheetTest;
 function passiveScore(creature, skill, mode?): number;
+
+function sizeOf(creature): Size;
+function sizeGap(creature, other): number;
+function jumpDistance(creature, 'long' | 'high', { running }?): number;
 ```
 
 ## Les décisions
@@ -45,4 +51,5 @@ function passiveScore(creature, skill, mode?): number;
 - **Les points de vie maximum se calculent**, avec la valeur fixe des dés de vie. Une constitution qui change agit donc sur tous les niveaux. Les points de vie tirés aux dés ne sont pas prévus.
 - **La première classe de la liste est celle du niveau 1**, qui donne son dé de vie entier.
 - **`levelUp` garde les champs ajoutés par le jeu.**
+- **La taille et les sens sont facultatifs** : une créature sans `size` est de taille M. Les vitesses sont dans `combat`, avec `speed`, car elles ne servent qu'à se déplacer.
 - La maîtrise à moitié (Touche-à-tout du barde) est un effet, pas un degré de la fiche.

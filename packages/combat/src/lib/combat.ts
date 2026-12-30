@@ -1,6 +1,10 @@
 import {
+  jumpDistance,
   savingThrow,
+  sizeGap,
+  sizeOf,
   skillCheck,
+  type JumpKind,
   type SheetTest,
   type Situation,
   type Skill,
@@ -40,7 +44,7 @@ import {
   type Middleware,
 } from '@fdw-kit/pipeline';
 import { rollDice, type Roller } from '@fdw-tgk/dice';
-import { Turn, createCursor, leave } from '@fdw-tgk/turn';
+import { Turn, createCursor, leave, moveBefore, rejoin } from '@fdw-tgk/turn';
 import {
   checkCount,
   findWeapon,
@@ -86,7 +90,9 @@ import {
   nextRollDefinitions,
   withoutUsed,
 } from './masteries.js';
+import { canCarry, controllerOf, ridersOf } from './mounts.js';
 import { offerInspiration, pay } from './offers.js';
+import { canSee } from './senses.js';
 import {
   findCombatant,
   nextRoundOf,
@@ -120,6 +126,7 @@ import type {
   HealingRequest,
   InfluenceSkill,
   ManeuverRequest,
+  Movement,
   SearchSkill,
   SkillRequest,
   Spendable,
@@ -142,10 +149,19 @@ const actionOrder = defineOrders(['action']);
 const HIDE_DIFFICULTY = 15;
 const FIRST_AID_DIFFICULTY = 10;
 const INFLUENCE_DIFFICULTY = 15;
+const UNSEAT_DIFFICULTY = 10;
+const DIVE_DIFFICULTY = 15;
+const JUMP_LANDING_DIFFICULTY = 10;
 const SHOVE = 5;
+const RUN_UP = 10;
+const FALL = { feet: 10, maxDice: 20 };
 
 const isOut = (combatant: Combatant) =>
   combatant.dead || isIncapacitated(combatant);
+
+/** Cannot stay on a mount, nor carry anyone. */
+const isLimp = (combatant: Combatant) =>
+  combatant.dead || hasCondition(combatant, 'unconscious');
 
 const isKnockedOut = (combatant: Combatant) =>
   conditionsOf(combatant).some(({ source }) => source === KNOCKED_OUT);
@@ -274,7 +290,8 @@ export class Combat<C extends CombatState = CombatState> {
    * Rolls initiative and gives the state of a new fight, with the tests, by
    * descending initiative. Ties go to the higher dexterity, then to the order
    * given. `situations` are by id: a surprised creature has disadvantage.
-   * What the effects have left is counted in turns from there.
+   * A controlled mount goes right before its rider, with its initiative. What
+   * the effects have left is counted in turns from there.
    */
   async begin(
     combatants: readonly Combatant[],
@@ -310,15 +327,29 @@ export class Combat<C extends CombatState = CombatState> {
     }
     rolled.sort((a, b) => b.total - a.total || b.dexterity - a.dexterity);
 
+    // Checks that nobody is there twice.
+    let turn = createCursor(
+      rolled.map(({ test, total }) => ({
+        id: test.creature,
+        initiative: total,
+      })),
+    );
+    for (const { creature, riding } of combatants) {
+      if (!riding) continue;
+      findCombatant({ combatants: ready }, riding.mount);
+      if (!riding.controlled) continue;
+      // Nobody plays yet: the first one may still move.
+      const moved = moveBefore(
+        { ...turn, current: null },
+        riding.mount,
+        creature.id,
+      );
+      turn = { ...moved, current: moved.order[0].id };
+    }
+
     return {
       state: {
-        // Checks that nobody is there twice.
-        turn: createCursor(
-          rolled.map(({ test, total }) => ({
-            id: test.creature,
-            initiative: total,
-          })),
-        ),
+        turn,
         events: [],
         combatants: ready,
         pending: { attack: null, test: null, damage: null, healing: null },
@@ -329,8 +360,8 @@ export class Combat<C extends CombatState = CombatState> {
 
   /**
    * Changes a combatant with one of the functions on combatants, and records
-   * what follows: it falls, or dies and leaves the turns, or lets go of whom
-   * it grapples.
+   * what follows: it falls, dies and leaves the turns, or comes back in them;
+   * it lets go of whom it grapples, and no longer rides nor carries anyone.
    */
   change(
     ctx: Context<C>,
@@ -344,7 +375,10 @@ export class Combat<C extends CombatState = CombatState> {
       const state = draft as CombatState;
       // Field by field, for the journal to say only what changed.
       Object.assign(state.combatants[id], changed);
-      if (changed.dead && !old.dead) {
+      if (old.dead && !changed.dead) {
+        state.turn = rejoin(state.turn, id);
+        state.events.push({ name: 'combat.revived', data: { id } });
+      } else if (changed.dead && !old.dead) {
         state.turn = leave(state.turn, id);
         state.events.push({ name: 'combat.died', data: { id } });
       } else if (changed.hitPoints.current === 0 && old.hitPoints.current > 0) {
@@ -356,6 +390,11 @@ export class Combat<C extends CombatState = CombatState> {
     if (isOut(changed) && !isOut(old)) {
       for (const other of Object.keys(ctx.value.combatants)) {
         this.free(ctx, other, id);
+      }
+    }
+    if (isLimp(changed) && !isLimp(old)) {
+      for (const rider of [id, ...ridersOf(ctx.value, id)]) {
+        this.throwOff(ctx, rider);
       }
     }
   }
@@ -448,9 +487,8 @@ export class Combat<C extends CombatState = CombatState> {
     const attack: Attack = {
       request,
       thrown:
-        !weapon.ranged &&
         weapon.properties.includes('thrown') &&
-        distance > weaponReach(weapon),
+        (weapon.ranged || distance > weaponReach(weapon)),
       mastery:
         request.mastery === false ? null : weaponMastery(striker.gear, weapon),
       test: null,
@@ -541,7 +579,7 @@ export class Combat<C extends CombatState = CombatState> {
   /** The Dash action: the speed once more. */
   dash(ctx: Context<C>, id: string, cost: Cost = 'action'): Promise<Result<C>> {
     return this.act(ctx, 'Dash', async (child) => {
-      this.pay(child, id, cost);
+      this.pay(child, id, cost, { mount: true });
       this.edit(child, id, ({ budget }) => {
         budget.dashes += 1;
       });
@@ -555,7 +593,7 @@ export class Combat<C extends CombatState = CombatState> {
     cost: Cost = 'action',
   ): Promise<Result<C>> {
     return this.act(ctx, 'Dodge', async (child) => {
-      this.pay(child, id, cost);
+      this.pay(child, id, cost, { mount: true });
       this.edit(child, id, (combatant) => {
         combatant.dodging = true;
       });
@@ -563,31 +601,258 @@ export class Combat<C extends CombatState = CombatState> {
   }
 
   /**
-   * Uses movement, in feet. A difficult terrain costs one more foot for each
-   * one, and so do crawling when prone and `dragging` a creature it grapples,
-   * which the game moves along.
+   * Uses movement, in feet, with the speed of the `movement`. Each foot costs
+   * one more in a difficult terrain, when crawling because prone, when climbing
+   * or swimming without the speed for it, and when `dragging` a creature it
+   * grapples, which the game moves along, unless it is tiny or two sizes
+   * smaller.
    */
   move(
     ctx: Context<C>,
     id: string,
     feet: number,
     {
+      movement = 'walk',
       difficult = false,
       dragging,
-    }: { difficult?: boolean; dragging?: string } = {},
+    }: { movement?: Movement; difficult?: boolean; dragging?: string } = {},
   ): Promise<Result<C>> {
     checkCount('movement', feet);
     return this.act(ctx, 'Move', async (child) => {
-      const prone = hasCondition(findCombatant(child.value, id), 'prone');
+      const mover = findCombatant(child.value, id);
+      this.checkOnFoot(child, mover);
+      const prone = hasCondition(mover, 'prone');
+      const own = movement !== 'walk' && Boolean(mover.speeds[movement]);
+      if (movement !== 'walk') this.checkUpright(child, mover);
+      if (!own && (movement === 'fly' || movement === 'burrow')) {
+        child.refuse({ code: 'combat.no-speed', detail: { movement } });
+      }
       if (dragging !== undefined && !grappleOn(child.value, dragging, id)) {
         child.refuse({
           code: 'combat.not-grappled',
           detail: { id: dragging },
         });
       }
-      const extra =
-        Number(difficult) + Number(prone) + Number(dragging !== undefined);
-      this.walk(child, id, feet * (1 + extra));
+      const extra = [
+        difficult,
+        prone,
+        // The speed is there to do without this.
+        !own && movement !== 'walk',
+        dragging !== undefined &&
+          this.isHeavy(mover, findCombatant(child.value, dragging)),
+      ].filter(Boolean).length;
+      this.walk(child, id, feet * (1 + extra), own ? movement : 'walk');
+    });
+  }
+
+  /**
+   * Jumps, for as many feet of movement. `running` after a run-up of 10 feet,
+   * without which it goes half as far. A long jump that ends in a `difficult`
+   * terrain asks for the check given back, or the creature falls prone.
+   */
+  jump(
+    ctx: Context<C>,
+    id: string,
+    {
+      kind,
+      feet,
+      running = false,
+      difficult = false,
+      situation,
+    }: {
+      kind: JumpKind;
+      feet: number;
+      running?: boolean;
+      difficult?: boolean;
+      situation?: Situation;
+    },
+  ): Promise<Result<CombatTest | null>> {
+    checkCount('jump', feet);
+    return this.make(ctx, 'Jump', async (child) => {
+      const jumper = findCombatant(child.value, id);
+      this.checkOnFoot(child, jumper);
+      this.checkUpright(child, jumper);
+      const max = jumpDistance(jumper.creature, kind, {
+        running: running && jumper.budget.moved >= RUN_UP,
+      });
+      if (feet > max) {
+        child.refuse({ code: 'combat.too-far', detail: { feet, max } });
+      }
+      this.walk(child, id, feet);
+      if (kind === 'high' || !difficult) return null;
+      const landing = await this.roll(
+        child,
+        jumper,
+        skillCheck(jumper.creature, 'acrobatics', {
+          difficulty: JUMP_LANDING_DIFFICULTY,
+          ...situation,
+        }),
+      );
+      if (!landing.result?.success) await this.knockProne(child, id);
+      return landing;
+    });
+  }
+
+  /**
+   * Makes a creature fall from a height, in feet: 1d6 for each 10 feet, then
+   * prone if it is hurt. Into a `liquid`, its reaction may halve the damage.
+   * Gives the damage, `null` from too low to hurt.
+   */
+  fall(
+    ctx: Context<C>,
+    id: string,
+    feet: number,
+    {
+      liquid = false,
+      situation,
+    }: { liquid?: boolean; situation?: Situation } = {},
+  ): Promise<Result<Damage | null>> {
+    checkCount('fall', feet);
+    return this.make(ctx, 'Fall', async (child) => {
+      const dice = Math.min(FALL.maxDice, Math.floor(feet / FALL.feet));
+      const { creature, dead } = findCombatant(child.value, id);
+      if (dice === 0 || dead) return null;
+      const halved: string[] = [];
+      if (liquid && (await this.react(child, id, 'dive'))) {
+        const [athletics, acrobatics] = (
+          ['athletics', 'acrobatics'] as const
+        ).map((skill) =>
+          skillCheck(creature, skill, {
+            difficulty: DIVE_DIFFICULTY,
+            ...situation,
+          }),
+        );
+        const { result } = await this.roll(
+          child,
+          findCombatant(child.value, id),
+          betterTest(athletics, acrobatics),
+        );
+        if (result?.success) halved.push('dive');
+      }
+      const damage = valueOf(
+        child,
+        await this.damage(child, {
+          target: id,
+          halved,
+          parts: [{ dice: `${dice}d6`, type: 'bludgeoning' }],
+        }),
+      );
+      if (damage.result?.total) await this.knockProne(child, id);
+      return damage;
+    });
+  }
+
+  /**
+   * Makes a creature fall prone. If it was riding or carrying someone, the
+   * rider must stay on the mount: see `unseat`.
+   */
+  async knockProne(
+    ctx: Context<C>,
+    id: string,
+    source: string | null = null,
+  ): Promise<void> {
+    const was = findCombatant(ctx.value, id);
+    if (was.dead) return;
+    this.change(ctx, id, (value) =>
+      addCondition(value, { condition: 'prone', source }),
+    );
+    const isProne = hasCondition(findCombatant(ctx.value, id), 'prone');
+    if (isProne && !hasCondition(was, 'prone')) await this.jolt(ctx, id);
+  }
+
+  /**
+   * Pushes a creature away from another one: `combat.pushed` tells the game to
+   * move it. A rider is pushed off its mount; those of a mount must stay on it.
+   */
+  async push(
+    ctx: Context<C>,
+    id: string,
+    by: string,
+    feet: number,
+  ): Promise<void> {
+    checkCount('push', feet);
+    this.record(ctx, { name: 'combat.pushed', data: { id, by, feet } });
+    this.throwOff(ctx, id);
+    await this.jolt(ctx, id);
+  }
+
+  /**
+   * Gets on a creature next to it, for half of the speed. A `controlled` mount,
+   * trained for it, takes the initiative of its rider, on whose turn it moves,
+   * and may act at once. Whether it is willing is up to the game.
+   */
+  mount(
+    ctx: Context<C>,
+    id: string,
+    mount: string,
+    { controlled = true }: { controlled?: boolean } = {},
+  ): Promise<Result<C>> {
+    return this.act(ctx, 'Mount', async (child) => {
+      const rider = findCombatant(child.value, id);
+      findCombatant(child.value, mount);
+      this.checkTurn(child, id);
+      this.checkOnFoot(child, rider);
+      this.checkUpright(child, rider);
+      if (!canCarry(child.value, mount, id)) {
+        child.refuse({ code: 'combat.no-mount', detail: { id: mount } });
+      }
+      this.walk(child, id, this.halfSpeed(child, rider));
+      this.edit(child, id, (combatant) => {
+        combatant.riding = { mount, controlled };
+      });
+      if (!controlled) return;
+      child.update((draft) => {
+        const state = draft as CombatState;
+        state.turn = moveBefore(state.turn, mount, id);
+        const { budget } = state.combatants[mount];
+        const { reaction } = budget;
+        Object.assign(budget, { ...freshBudget(), reaction });
+      });
+    });
+  }
+
+  /** Gets off its mount, for half of the speed. */
+  dismount(ctx: Context<C>, id: string): Promise<Result<C>> {
+    return this.act(ctx, 'Dismount', async (child) => {
+      const rider = findCombatant(child.value, id);
+      if (!rider.riding) {
+        child.refuse({ code: 'combat.not-mounted', detail: { id } });
+      }
+      this.walk(child, id, this.halfSpeed(child, rider));
+      this.edit(child, id, (combatant) => {
+        combatant.riding = null;
+      });
+    });
+  }
+
+  /**
+   * To be called when something moves a mount against its will: its rider falls
+   * off, prone, if the saving throw given back fails. `push` and `knockProne`
+   * already do it.
+   */
+  unseat(
+    ctx: Context<C>,
+    id: string,
+    situation?: Situation,
+  ): Promise<Result<CombatTest>> {
+    return this.make(ctx, 'Unseat', async (child) => {
+      const rider = findCombatant(child.value, id);
+      if (!rider.riding) {
+        child.refuse({ code: 'combat.not-mounted', detail: { id } });
+      }
+      const save = await this.roll(
+        child,
+        rider,
+        savingThrow(rider.creature, 'dexterity', {
+          difficulty: UNSEAT_DIFFICULTY,
+          ...situation,
+        }),
+      );
+      if (!save.result?.success) {
+        this.throwOff(child, id);
+        await this.knockProne(child, id);
+      }
+      return save;
     });
   }
 
@@ -596,14 +861,7 @@ export class Combat<C extends CombatState = CombatState> {
     return this.act(ctx, 'Stand up', async (child) => {
       const combatant = findCombatant(child.value, id);
       if (!hasCondition(combatant, 'prone')) return;
-      const speed = currentSpeed(combatant);
-      if (speed === 0) {
-        child.refuse({
-          code: 'combat.no-movement',
-          detail: { needed: 0, left: 0 },
-        });
-      }
-      this.walk(child, id, Math.floor(speed / 2));
+      this.walk(child, id, this.halfSpeed(child, combatant));
       this.change(child, id, (value) => removeCondition(value, 'prone'));
     });
   }
@@ -615,7 +873,7 @@ export class Combat<C extends CombatState = CombatState> {
     cost: Cost = 'action',
   ): Promise<Result<C>> {
     return this.act(ctx, 'Disengage', async (child) => {
-      this.pay(child, id, cost);
+      this.pay(child, id, cost, { mount: true });
       this.apply(child, id, {
         id: COMBAT_EFFECTS.disengaged,
         until: this.untilTurnEnds(child),
@@ -654,10 +912,9 @@ export class Combat<C extends CombatState = CombatState> {
         !statusOf(watcher).reaction ||
         used.ranged ||
         distance > weaponReach(used) ||
+        threat.cover === 'total' ||
         isCharmedBy(watcher, id) ||
-        // It must see the creature.
-        hasCondition(watcher, 'blinded') ||
-        hasCondition(mover, 'invisible')
+        !canSee(statusOf(watcher), mover, distance)
       ) {
         continue;
       }
@@ -681,7 +938,7 @@ export class Combat<C extends CombatState = CombatState> {
 
   /**
    * Grapples with a free hand, in place of an attack. The target is grappled
-   * if the saving throw given back fails; its size is up to the game.
+   * if the saving throw given back fails; it may be one size larger at most.
    */
   grapple(
     ctx: Context<C>,
@@ -709,7 +966,8 @@ export class Combat<C extends CombatState = CombatState> {
 
   /**
    * Shoves in place of an attack: the target falls prone, or is pushed 5 feet
-   * away, if the saving throw given back fails. Its size is up to the game.
+   * away, if the saving throw given back fails. It may be one size larger at
+   * most.
    */
   shove(
     ctx: Context<C>,
@@ -717,18 +975,11 @@ export class Combat<C extends CombatState = CombatState> {
   ): Promise<Result<CombatTest>> {
     const { attacker, target } = request;
     return this.make(ctx, 'Shove', (child) =>
-      this.overpower(child, request, () => {
-        if (effect === 'push') {
-          this.record(child, {
-            name: 'combat.pushed',
-            data: { id: target, by: attacker, feet: SHOVE },
-          });
-          return;
-        }
-        this.change(child, target, (value) =>
-          addCondition(value, { condition: 'prone', source: attacker }),
-        );
-      }),
+      this.overpower(child, request, () =>
+        effect === 'push'
+          ? this.push(child, target, attacker, SHOVE)
+          : this.knockProne(child, target, attacker),
+      ),
     );
   }
 
@@ -1088,7 +1339,7 @@ export class Combat<C extends CombatState = CombatState> {
   private async overpower(
     ctx: Context<C>,
     request: ManeuverRequest,
-    fn: (difficulty: number) => void,
+    fn: (difficulty: number) => void | Promise<void>,
   ): Promise<CombatTest> {
     const { attacker, target, distance, cost = 'action' } = request;
     checkCount('distance', distance);
@@ -1101,6 +1352,9 @@ export class Combat<C extends CombatState = CombatState> {
         detail: { distance, max: ADJACENT },
       });
     }
+    if (sizeGap(victim.creature, creature) > 1) {
+      ctx.refuse({ code: 'combat.too-large', detail: { id: target } });
+    }
     this.payAttack(ctx, attacker, cost);
     const difficulty = strikeDifficulty(creature);
     const situation = { ...request.situation, difficulty };
@@ -1112,7 +1366,7 @@ export class Combat<C extends CombatState = CombatState> {
       victim,
       request.save ? chosen[request.save] : betterTest(strength, dexterity),
     );
-    if (!save.result?.success) fn(difficulty);
+    if (!save.result?.success) await fn(difficulty);
     return save;
   }
 
@@ -1137,6 +1391,59 @@ export class Combat<C extends CombatState = CombatState> {
         ? removeCondition(value, 'grappled', grappler)
         : value,
     );
+  }
+
+  /** Takes a rider off its mount, if it has one. */
+  private throwOff(ctx: Context<C>, id: string): void {
+    const { riding } = findCombatant(ctx.value, id);
+    if (!riding) return;
+    this.edit(ctx, id, (combatant) => {
+      combatant.riding = null;
+    });
+    this.record(ctx, {
+      name: 'combat.unseated',
+      data: { id, mount: riding.mount },
+    });
+  }
+
+  /** What shakes a creature shakes who rides it, or itself on its mount. */
+  private async jolt(ctx: Context<C>, id: string): Promise<void> {
+    const { riding } = findCombatant(ctx.value, id);
+    const riders = ridersOf(ctx.value, id);
+    for (const rider of riding ? [id] : riders) {
+      valueOf(ctx, await this.unseat(ctx, rider));
+    }
+  }
+
+  /** Whether dragging a creature slows down who grapples it. */
+  private isHeavy(grappler: Combatant, { creature }: Combatant): boolean {
+    return (
+      sizeOf(creature) !== 'tiny' && sizeGap(grappler.creature, creature) < 2
+    );
+  }
+
+  /** What it takes to stand up, mount or dismount. */
+  private halfSpeed(ctx: Context<C>, combatant: Combatant): number {
+    const speed = currentSpeed(combatant);
+    if (speed === 0) {
+      ctx.refuse({
+        code: 'combat.no-movement',
+        detail: { needed: 0, left: 0 },
+      });
+    }
+    return Math.floor(speed / 2);
+  }
+
+  private checkOnFoot(ctx: Context<C>, { riding }: Combatant): void {
+    if (!riding) return;
+    const { mount } = riding;
+    ctx.refuse({ code: 'combat.mounted', detail: { mount } });
+  }
+
+  private checkUpright(ctx: Context<C>, combatant: Combatant): void {
+    if (!hasCondition(combatant, 'prone')) return;
+    const { id } = combatant.creature;
+    ctx.refuse({ code: 'combat.prone', detail: { id } });
   }
 
   /** Ends the effects on the next roll that this one used up. */
@@ -1226,15 +1533,28 @@ export class Combat<C extends CombatState = CombatState> {
     }
   }
 
+  /** A controlled mount plays on the turn of its rider, not on its own. */
   private checkTurn(ctx: Context<C>, id: string): void {
-    if (ctx.value.turn.current !== id) {
+    if (ctx.value.turn.current !== (controllerOf(ctx.value, id) ?? id)) {
       ctx.refuse({ code: 'combat.not-its-turn', detail: { id } });
     }
   }
 
-  private pay(ctx: Context<C>, id: string, cost: Cost): void {
+  /** `mount` for the actions that a controlled mount may take. */
+  private pay(
+    ctx: Context<C>,
+    id: string,
+    cost: Cost,
+    { mount = false }: { mount?: boolean } = {},
+  ): void {
     const { budget } = this.checkAble(ctx, id);
-    if (cost !== 'reaction') this.checkTurn(ctx, id);
+    if (cost !== 'reaction') {
+      this.checkTurn(ctx, id);
+      const by = controllerOf(ctx.value, id);
+      if (by !== null && !mount) {
+        ctx.refuse({ code: 'combat.controlled', detail: { by } });
+      }
+    }
     if (!budget[cost]) ctx.refuse({ code: 'combat.spent', detail: { cost } });
     this.edit(ctx, id, (combatant) => {
       combatant.budget[cost] = false;
@@ -1321,13 +1641,18 @@ export class Combat<C extends CombatState = CombatState> {
     });
   }
 
-  private walk(ctx: Context<C>, id: string, needed: number): void {
+  private walk(
+    ctx: Context<C>,
+    id: string,
+    needed: number,
+    movement: Movement = 'walk',
+  ): void {
     const combatant = findCombatant(ctx.value, id);
     if (combatant.dead) ctx.refuse({ code: 'combat.dead', detail: { id } });
     if (!hasEffect(combatant, COMBAT_EFFECTS.readiedMove)) {
       this.checkTurn(ctx, id);
     }
-    const left = movementLeft(combatant);
+    const left = movementLeft(combatant, movement);
     if (needed > left) {
       ctx.refuse({ code: 'combat.no-movement', detail: { needed, left } });
     }
@@ -1363,7 +1688,8 @@ export class Combat<C extends CombatState = CombatState> {
     // The other hand holds the weapon too, or loads it.
     const both =
       twoHands ||
-      properties.includes('two-handed') ||
+      (properties.includes('two-handed') &&
+        !(attacker.riding && properties.includes('mounted'))) ||
       properties.includes('ammunition');
     if (both && handsLeft(ctx.value, attacker.creature.id) < 1) {
       ctx.refuse({ code: 'combat.no-free-hand', detail });
@@ -1391,6 +1717,12 @@ export class Combat<C extends CombatState = CombatState> {
         const { attack, request, attacker, weapon } = read(ctx);
         const { cost = 'action', extra, twoHands = false } = request;
         this.checkTarget(ctx, request.attacker, request.target);
+        if (request.cover === 'total') {
+          ctx.refuse({
+            code: 'combat.covered',
+            detail: { target: request.target },
+          });
+        }
         if (request.knockOut && (weapon.ranged || attack.thrown)) {
           ctx.refuse({
             code: 'combat.not-melee',

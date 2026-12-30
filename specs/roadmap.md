@@ -12,31 +12,20 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 ## Vue d'ensemble
 
-| Lot | Sujet                                      | Packages                     | Dépend de |
-| --- | ------------------------------------------ | ---------------------------- | --------- |
-| 5   | Le combat complet                          | `combat`, `equipment`, `srd` |           |
-| 6   | La carte et les positions                  | `space`, `@fdw-tgk/grid`     | 5         |
-| 7   | Créer un personnage et le faire évoluer    | `character`, `srd`           |           |
-| 8   | L'inventaire, les repos et la santé        | `equipment`, `rest`          | 7         |
-| 9   | La magie : le moteur                       | `magic`                      | 5, 6, 8   |
-| 10  | La magie : les sorts                       | `srd`                        | 9         |
-| 11  | Les classes                                | `classes`, `srd`             | 7, 8, 10  |
-| 12  | Les monstres et les rencontres             | `monsters`, `srd`            | 6, 10     |
-| 13  | Les objets magiques                        | `equipment`, `srd`           | 8, 10     |
-| 14  | L'exploration et les interactions sociales | `adventure`                  | 6, 8      |
-| 15  | La campagne                                | `campaign`                   | tous      |
+| Lot | Sujet                                      | Packages                 | Dépend de |
+| --- | ------------------------------------------ | ------------------------ | --------- |
+| 6   | La carte et les positions                  | `space`, `@fdw-tgk/grid` |           |
+| 7   | Créer un personnage et le faire évoluer    | `character`, `srd`       |           |
+| 8   | L'inventaire, les repos et la santé        | `equipment`, `rest`      | 7         |
+| 9   | La magie : le moteur                       | `magic`                  | 6, 8      |
+| 10  | La magie : les sorts                       | `srd`                    | 9         |
+| 11  | Les classes                                | `classes`, `srd`         | 7, 8, 10  |
+| 12  | Les monstres et les rencontres             | `monsters`, `srd`        | 6, 10     |
+| 13  | Les objets magiques                        | `equipment`, `srd`       | 8, 10     |
+| 14  | L'exploration et les interactions sociales | `adventure`              | 6, 8      |
+| 15  | La campagne                                | `campaign`               | tous      |
 
 Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
-
-## Lot 5 : le combat complet
-
-**Étape 2, les créatures et leur milieu**
-
-- La taille, les sens et les autres vitesses : nager, grimper, voler, creuser. La taille limite aussi l'empoignade, la bousculade et la botte `push`, ce que le jeu vérifie pour l'instant.
-- Le saut, la chute, le combat monté, le combat sous l'eau.
-- Les abris, donnés par le jeu avant le lot 6.
-- Le retour d'un mort dans les tours, d'abord dans `@fdw-tgk/turn`, où `leave` est définitif.
-- Le premier catalogue de `srd` : les armes, les armures et les boucliers.
 
 ## Lot 6 : la carte et les positions
 
@@ -44,10 +33,10 @@ Facultative : sans carte, le jeu donne toujours les distances et les cibles lui-
 
 - `@fdw-tgk/grid`, sans règle de D&D : les cases, les distances, les obstacles, la ligne de vue, le chemin le plus court.
 - L'espace occupé par taille, l'allonge, le terrain difficile, passer à travers une créature, se glisser dans un passage étroit.
-- Les abris et ce que chacun voit, calculés d'après la carte.
+- Les abris et ce que chacun voit, calculés d'après la carte, pour remplir le `cover` d'une attaque.
 - **Les zones d'effet** : cône, cube, cylindre, émanation, ligne, sphère, et les créatures touchées.
 - Les déplacements forcés et la téléportation ; l'attaque d'opportunité déclenchée par un déplacement.
-- La lumière et l'obscurité, la vision dans le noir, la vision aveugle, la vision véritable, la perception des vibrations.
+- La lumière et l'obscurité, avec la vision dans le noir et la perception des vibrations. La vision aveugle et la vision véritable agissent déjà sur les attaques.
 
 ## Lot 7 : créer un personnage et le faire évoluer
 
@@ -136,7 +125,7 @@ Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 
 
 ## Avant la release officielle : les règles à vérifier
 
-Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du SRD 5.2.1. Les règles ci-dessous sont donc écrites de mémoire : les relire dans le [SRD officiel](https://www.dndbeyond.com/srd), corriger le code, les tests et les guides, puis retirer la ligne. Un lot qui écrit une autre règle sans son texte l'ajoute ici.
+Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du SRD 5.2.1. Il est [en ligne](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary), dans les règles gratuites. Les règles ci-dessous sont écrites de mémoire, sauf mention contraire : les relire dans le [SRD officiel](https://www.dndbeyond.com/srd), corriger le code, les tests et les guides, puis retirer la ligne. Un lot qui écrit une autre règle sans son texte l'ajoute ici.
 
 **Les actions** (`combat`)
 
@@ -155,9 +144,22 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
 - **La fin d'une empoignade** : l'action et le test d'athlétisme ou d'acrobaties pour s'échapper, l'auteur neutralisé, la distance (laissée au jeu).
 - **Les armes improvisées** : 1d4, sans la maîtrise, une portée de 20/60 pieds.
 
+**Les créatures et leur milieu** (`combat`, `character`), écrits d'après un résumé du glossaire en ligne, pas d'après son texte exact
+
+- **Les vitesses spéciales** : passer de l'une à l'autre, le surcoût pour grimper et nager, ce qui fait tomber une créature en vol, ce que `hover` empêche.
+- **Le saut** : les distances, l'élan de 10 pieds, le test de difficulté 10 à la réception en terrain difficile. Franchir un obstacle (athlétisme, difficulté 10) n'est pas appliqué.
+- **La chute** : 1d6 tous les 10 pieds, 20d6 au plus, et le plongeon (réaction, difficulté 15).
+- **Les sens** : ce que voient la vision aveugle et la vision véritable.
+- **Le retour d'un mort** : un niveau d'épuisement en moins, et les effets qui durent encore.
+
 **Les choix d'interprétation**, où le texte est connu mais ne tranche pas
 
 - **`nick`** ne compte que si la seconde arme, celle de l'attaque supplémentaire, a cette botte.
+- **Foncer** ajoute la vitesse de chaque mode utilisé, quand un tour en mêle plusieurs.
+- **La vision aveugle** annule aussi les effets de l'aveuglement sur les attaques, dans sa portée.
+- **Sous l'eau**, une attaque à mains nues n'est pas gênée, n'étant pas faite avec une arme. Un tir l'est si l'attaquant ou la cible est sous l'eau.
+- **Un cavalier mis à terre** qui réussit sa sauvegarde reste en selle, à terre. Poussé, il quitte sa monture.
+- **Une monture qui meurt ou s'évanouit** laisse son cavalier debout, sans sauvegarde.
 - **`loading`** : la limite se compte par arme, et non pour toutes les armes à recharger d'une même action.
 
 ## Déscopé pour l'instant

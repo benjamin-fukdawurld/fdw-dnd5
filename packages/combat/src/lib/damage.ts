@@ -66,7 +66,12 @@ export function createDamage(
       rolls,
     })),
     halved,
-    defenses: { resistances, vulnerabilities, immunities },
+    defenses: {
+      // Two resistances to a type count once.
+      resistances: target.underwater ? [...resistances, 'fire'] : resistances,
+      vulnerabilities,
+      immunities,
+    },
     resistsAll: hasCondition(target, 'petrified'),
     spent: [],
     result: null,

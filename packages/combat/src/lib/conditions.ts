@@ -3,6 +3,7 @@ import {
   addEffect,
   createEffect,
   hasCondition,
+  isIncapacitated,
   removeEffect,
   sumModifiers,
   type ActiveEffect,
@@ -10,7 +11,7 @@ import {
   type Condition,
   type EffectInput,
 } from '@fdw-dnd5/effects';
-import type { Combatant } from './types.js';
+import type { Combatant, Movement } from './types.js';
 
 const MOTIONLESS: readonly Condition[] = [
   'grappled',
@@ -22,13 +23,33 @@ const MOTIONLESS: readonly Condition[] = [
 
 const MAX_EXHAUSTION = 6;
 
-/** The speed, in feet, with what the effects and exhaustion change. */
+/**
+ * The speed, in feet, with what the effects and exhaustion change; 0 for a
+ * movement that the creature has no speed for.
+ */
 export function currentSpeed(
-  combatant: Pick<Combatant, 'exhaustion' | 'speed'> & Bearer,
+  combatant: Pick<Combatant, 'exhaustion' | 'speed' | 'speeds'> & Bearer,
+  movement: Movement = 'walk',
 ): number {
   if (hasCondition(combatant, ...MOTIONLESS)) return 0;
-  const { effects, exhaustion, speed } = combatant;
+  const { effects, exhaustion, speeds } = combatant;
+  const speed = movement === 'walk' ? combatant.speed : (speeds[movement] ?? 0);
+  if (speed === 0) return 0;
   return Math.max(0, speed + sumModifiers(effects, 'speed') - 5 * exhaustion);
+}
+
+/**
+ * Whether a flying creature stays in the air. The game, which knows who is up
+ * there, makes it `fall` otherwise.
+ */
+export function staysAloft(combatant: Combatant): boolean {
+  if (combatant.dead) return false;
+  if (combatant.speeds.hover) return true;
+  return (
+    !isIncapacitated(combatant) &&
+    !hasCondition(combatant, 'prone') &&
+    currentSpeed(combatant, 'fly') > 0
+  );
 }
 
 /**

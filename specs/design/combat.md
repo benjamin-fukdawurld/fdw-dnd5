@@ -1,16 +1,15 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par les actions et les attaques du lot 5, étape 1, le même jour.
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour.
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
 **Hors périmètre** :
 
-- la carte et les positions (le jeu donne les distances), les camps, la fin du combat ;
+- la carte et les positions (le jeu donne les distances, les abris, qui est en l'air ou sous l'eau), les camps, la fin du combat ;
 - les sorts et la concentration ;
-- la taille des créatures (lot 5, étape 2) : le jeu vérifie celle d'une cible empoignée, bousculée ou poussée ;
-- où se cacher, qui est assez près pour aider ou pour une attaque d'opportunité : le jeu connaît les positions ;
-- le retour d'un mort : `leave`, de `turn`, est définitif.
+- la lumière, l'obscurité et la perception des vibrations (lot 6) ;
+- où se cacher, qui est assez près pour aider ou pour une attaque d'opportunité : le jeu connaît les positions.
 
 ## L'API
 
@@ -37,8 +36,16 @@ class Combat<C extends CombatState> {
   spend(ctx, id, cost);
   dash(ctx, id, cost?);
   dodge(ctx, id, cost?);
-  move(ctx, id, feet, { difficult, dragging }?);
+  move(ctx, id, feet, { movement, difficult, dragging }?);
   standUp(ctx, id);
+  jump(ctx, id, { kind, feet, running, difficult });
+  fall(ctx, id, feet, { liquid }?): Promise<Result<Damage | null>>;
+  mount(ctx, id, mount, { controlled }?);
+  dismount(ctx, id);
+  // Ce qu'une créature subit, et son cavalier avec elle :
+  knockProne(ctx, id, source?): Promise<void>;
+  push(ctx, id, by, feet): Promise<void>;
+  unseat(ctx, id): Promise<Result<CombatTest>>;
   change(ctx, id, fn: (combatant) => Combatant): void;
   apply(ctx, id, effect): void;
   endOn(ctx, id, event): void;
@@ -71,12 +78,13 @@ class Combat<C extends CombatState> {
 (createCombatant, wield, freeHands, currentSpeed, movementLeft);
 (applyEffect, endEffect, addCondition, removeCondition, exhaust);
 (currentArmorClass, afterFight);
+(staysAloft, canSee, coverBonus, controllerOf, ridersOf);
 
 // Dans le pipeline d'un jet :
 (reactInRoll, spendInRoll, leftInRoll);
 
 (takeDamage, regainHitPoints, grantTemporary);
-(failDeathSave, passDeathSave, stabilize, isDying);
+(failDeathSave, passDeathSave, stabilize, isDying, revive);
 
 // Les tests et les dégâts, avant le pipeline :
 (combatTest, attackTest, initiativeTest, deathSaveTest);
@@ -120,3 +128,15 @@ class Combat<C extends CombatState> {
 - **Assommer se décide avant le jet**, et non au moment de tomber à 0 : le résultat est le même, sans question de plus.
 - **Un déplacement préparé** donne un effet jusqu'à la fin du tour en cours, qui permet `move` hors de son tour.
 - **Un seul tour à la fois** : `turn.run` valide le tour entier. Le jeu attend le joueur dans son middleware.
+- **Une seule réserve de déplacement** pour toutes les vitesses : ce qui est utilisé avec l'une se soustrait des autres, comme le veut la règle. Foncer ajoute une fois la vitesse utilisée.
+- **Grimper et nager utilisent la vitesse spéciale dès qu'il y en a une**, même quand marcher irait plus loin malgré le surcoût. Le cas demanderait une option de plus, pour très peu de créatures.
+- **`combat` ne sait pas qui est en l'air** : `staysAloft` répond, et le jeu, qui connaît la hauteur, appelle `fall`.
+- **L'élan est déclaré par le jeu** (`running`) et vérifié à moitié : il faut s'être déplacé de 10 pieds à ce tour, mais pas forcément juste avant le saut.
+- **`canSee` est la seule question de vue**, pour l'attaque, l'attaque d'opportunité et le tir de près. La vision aveugle ignore l'aveuglement et l'invisibilité ; la vision véritable, la seconde seulement.
+- **L'abri est un champ de l'attaque** (`cover`), pas une `difficulty` à calculer : l'abri total peut ainsi refuser l'attaque, et le lot 6 n'aura qu'à le remplir.
+- **`underwater` est dans l'état**, car il touche aussi les dégâts de feu, que l'attaque ne voit pas toujours.
+- **Une monture contrôlée a la place juste avant son cavalier**, avec son initiative (`moveBefore`, de `turn`). Ses effets et sa réserve suivent ainsi les phases habituelles : esquiver dure jusqu'à son tour suivant. Placée après, elle perdrait son esquive aussitôt ; retirée des tours, ses sauvegardes répétées n'auraient plus lieu. Elle ne fait rien à sa place, et agit au tour du cavalier.
+- **Monter rend ses actions à la monture**, sauf sa réaction : les règles la laissent agir au tour même où on la monte.
+- **`knockProne` et `push` sont des méthodes**, et non des fonctions pour `change` : le cavalier fait une sauvegarde, donc un jet. Une condition `prone` posée par `change` ne le secoue pas.
+- **Le cavalier d'une monture qui meurt ou s'évanouit** descend sans jet ni chute : c'est `change` qui l'apprend, et il ne lance rien.
+- **`revive` est une fonction pour `change`** : le seul passage qui fait quitter les tours est aussi celui qui les rend.

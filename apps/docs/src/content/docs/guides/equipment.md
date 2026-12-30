@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-`@fdw-dnd5/equipment` takes a [creature](/fdw-dnd5/guides/character/) and its gear, and gives its armor class, its attack rolls and the damage to roll. Weapons and armors are plain objects that your game provides.
+`@fdw-dnd5/equipment` takes a [creature](/fdw-dnd5/guides/character/) and its gear, and gives its armor class, its attack rolls and the damage to roll. Weapons and armors are plain objects: those of the SRD are in [`srd`](/fdw-dnd5/guides/srd/), and your game may add its own.
 
 ## The gear
 
@@ -58,7 +58,7 @@ const damage = weaponDamage(doran, longsword, { twoHands: true });
 
 `weaponDamage` returns `{ dice, type, bonuses }`, not rolled: a critical hit or an effect may still change it.
 
-A weapon made to be thrown, such as a handaxe, is not `ranged`. A bite or claws have the `natural` property: they take no hand.
+A weapon made to be thrown, such as a handaxe, is not `ranged`. A bite or claws have the `natural` property: they take no hand. A lance has the `mounted` property: one hand is enough when riding.
 
 - **A fixed damage**, such as `1` for a blowgun, is rolled by no die and takes no ability.
 - **A `heavy` weapon** gives disadvantage below 13 in strength, or in dexterity for a ranged one.

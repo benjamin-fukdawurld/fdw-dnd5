@@ -36,6 +36,14 @@ Avec plusieurs classes, mettre celle du niveau 1 en premier : elle donne son dé
 - `characterLevel(mira)` additionne les niveaux.
 - `maxHitPoints(mira)` utilise la valeur fixe des dés de vie. Ajouter soi-même ce qu'un don apporte.
 
+## La taille et les sens
+
+`size` va de `'tiny'` (TP) à `'gargantuan'` (Gig) ; sans elle, une créature est de taille M. `sizeGap(creature, other)` compte de combien de tailles la première dépasse l'autre. `senses` contient la portée de chaque sens, en pieds : `{ darkvision: 60, blindsight: 10 }`.
+
+`jumpDistance(creature, 'long', { running: true })` donne la longueur de son saut, ou sa hauteur avec `'high'`.
+
+Ils agissent dans un [combat](/fdw-dnd5/fr/guides/combat/#se-déplacer).
+
 ## Les tests
 
 | Fonction                             | Bonus                                               |

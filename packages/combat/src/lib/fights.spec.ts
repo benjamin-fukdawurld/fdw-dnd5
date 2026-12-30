@@ -1,4 +1,4 @@
-import type { Creature } from '@fdw-dnd5/character';
+import { SIZES, type Creature, type Size } from '@fdw-dnd5/character';
 import {
   CONDITIONS,
   createEffect,
@@ -24,6 +24,7 @@ import {
   exhaust,
   freeHands,
   grantTemporary,
+  revive,
   type CombatRefusal,
   type CombatState,
   type CombatTest,
@@ -62,8 +63,9 @@ const weapons = [
   }),
 ];
 
-const creature = (id: string, score: number): Creature => ({
+const creature = (id: string, score: number, size: Size): Creature => ({
   id,
+  size,
   abilities: {
     strength: score,
     dexterity: score,
@@ -95,12 +97,18 @@ const fighters = fc
       resistances: fc.subarray(['slashing', 'piercing', 'fire'] as const),
       immunities: fc.subarray(['poison', 'piercing'] as const),
       inspired: fc.boolean(),
+      size: fc.constantFrom(...SIZES),
+      underwater: fc.boolean(),
+      speeds: fc.constantFrom({}, { fly: 60 }, { swim: 30, climb: 20 }),
     }),
     { minLength: 2, maxLength: IDS.length },
   )
   .map((all) =>
     all.map(
-      ({ score, arrows, inspired, resistances, immunities, ...input }, index) =>
+      (
+        { score, size, arrows, inspired, resistances, immunities, ...input },
+        index,
+      ) =>
         createCombatant({
           ...input,
           effects: [createEffect({ id: 'bless', until: { seconds: 18 } })],
@@ -111,7 +119,7 @@ const fighters = fc
               recovers: [{ on: 'turn-start', amount: 'all', recharge: 5 }],
             }),
           },
-          creature: creature(IDS[index], score),
+          creature: creature(IDS[index], score, size),
           gear: createGear({
             weapons,
             training: {
@@ -149,6 +157,7 @@ const action = fc.oneof(
       extra: fc.constantFrom(undefined, undefined, 'light', 'cleave'),
       knockOut: fc.boolean(),
       distance: fc.constantFrom(5, 10, 30, 100, 400),
+      cover: fc.constantFrom(undefined, undefined, 'half', 'total'),
       cost: fc.option(cost),
       twoHands: fc.boolean(),
     }),
@@ -158,7 +167,29 @@ const action = fc.oneof(
     id: who,
     feet: amount,
     difficult: fc.boolean(),
+    movement: fc.constantFrom('walk', 'climb', 'fly', 'swim', 'burrow'),
   }),
+  fc.record({
+    kind: fc.constantFrom('jump' as const, 'fall' as const),
+    id: who,
+    feet: amount,
+    flag: fc.boolean(),
+  }),
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      kind: fc.constantFrom(
+        'mount' as const,
+        'dismount' as const,
+        'topple' as const,
+        'push' as const,
+      ),
+      id: who,
+      target: who,
+      controlled: fc.boolean(),
+    }),
+  },
+  fc.record({ kind: fc.constant('revive' as const), id: who, amount }),
   fc.record({
     kind: fc.constantFrom('dash' as const, 'dodge' as const, 'spend' as const),
     id: who,
@@ -273,6 +304,30 @@ async function act(combat: Combat, ctx: Context, made: Action) {
     }
     case 'move':
       return combat.move(ctx, id(made.id), made.feet, made);
+    case 'jump':
+      return combat.jump(ctx, id(made.id), {
+        kind: 'long',
+        feet: made.feet,
+        running: made.flag,
+        difficult: made.flag,
+      });
+    case 'fall':
+      return combat.fall(ctx, id(made.id), made.feet, { liquid: made.flag });
+    case 'mount':
+      return combat.mount(ctx, id(made.id), id(made.target), made);
+    case 'dismount':
+      return combat.dismount(ctx, id(made.id));
+    case 'topple':
+      await combat.knockProne(ctx, id(made.id));
+      return null;
+    case 'push':
+      await combat.push(ctx, id(made.id), id(made.target), 5);
+      return null;
+    case 'revive':
+      combat.change(ctx, id(made.id), (value) =>
+        revive(value, made.amount + 1),
+      );
+      return null;
     case 'dash':
     case 'dodge':
     case 'spend':
@@ -393,6 +448,24 @@ function checkState(state: CombatState): void {
       }
     }
 
+    if (combatant.riding) {
+      const { mount, controlled } = combatant.riding;
+      const steed = state.combatants[mount];
+      expect(dead || steed.dead).toBe(false);
+      expect(steed.riding).toBeNull();
+      expect(hasCondition(combatant, 'unconscious')).toBe(false);
+      expect(hasCondition(steed, 'unconscious')).toBe(false);
+      // Right before its rider, on the same count.
+      const { order } = state.turn;
+      const rank = order.findIndex((other) => other.id === id);
+      if (controlled) {
+        expect(order[rank - 1]).toMatchObject({
+          id: mount,
+          initiative: order[rank].initiative,
+        });
+      }
+    }
+
     // The dead, and only them, have left the turns.
     const place = state.turn.order.find((other) => other.id === id);
     expect(place?.left).toBe(dead);
@@ -429,6 +502,8 @@ async function playFight({
   const seen = {
     refused: 0,
     died: [] as string[],
+    revived: [] as string[],
+    rode: 0,
     states: [] as CombatState[],
   };
   let actions: Action[] = [];
@@ -467,11 +542,15 @@ async function playFight({
     expect(events.at(-1)?.name).toBe('turn.ended');
     for (const event of events) {
       if (event.name === 'combat.died') seen.died.push(event.data.id);
+      if (event.name === 'combat.revived') seen.revived.push(event.data.id);
     }
     // Saved, then loaded again: the fight goes on from plain data.
     state = JSON.parse(JSON.stringify({ ...result.value, events: [] }));
     expect(state).toEqual({ ...result.value, events: [] });
     seen.states.push(state);
+    if (Object.values(state.combatants).some(({ riding }) => riding)) {
+      seen.rode += 1;
+    }
   }
   // Used at least once in the fight, and paid.
   const rerolled = inspired.filter(
@@ -483,20 +562,29 @@ async function playFight({
 
 describe('a whole fight, at random', () => {
   it('keeps the rules after every action, and undoes what it refuses', async () => {
-    const total = { refused: 0, died: 0, dying: 0, rerolled: 0 };
+    const total = {
+      refused: 0,
+      died: 0,
+      revived: 0,
+      rode: 0,
+      dying: 0,
+      rerolled: 0,
+    };
     await fc.assert(
       fc.asyncProperty(fight, async (input) => {
-        const { state, died, refused, rerolled, states } =
+        const { state, died, revived, rode, refused, rerolled, states } =
           await playFight(input);
-        // Each death is told once.
+        // Each death is told once, and so is each return.
         const dead = Object.values(state.combatants)
           .filter((combatant) => combatant.dead)
           .map((combatant) => combatant.creature.id);
-        expect([...died].sort()).toEqual(dead.sort());
+        expect([...revived, ...dead].sort()).toEqual([...died].sort());
 
         total.refused += refused;
         total.rerolled += rerolled;
         total.died += died.length;
+        total.revived += revived.length;
+        total.rode += rode;
         total.dying += states.filter(({ combatants }) =>
           Object.values(combatants).some(
             ({ dead: gone, hitPoints }) => !gone && hitPoints.current === 0,

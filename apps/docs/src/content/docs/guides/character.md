@@ -36,6 +36,14 @@ With several classes, put the one of level 1 first: it gives its whole hit die.
 - `characterLevel(mira)` adds up the levels.
 - `maxHitPoints(mira)` uses the fixed value of the hit dice. Add what a feat gives yourself.
 
+## Size and senses
+
+`size` goes from `'tiny'` to `'gargantuan'`; without it, a creature is medium. `sizeGap(creature, other)` counts how many sizes larger the first one is. `senses` holds how far each one goes, in feet: `{ darkvision: 60, blindsight: 10 }`.
+
+`jumpDistance(creature, 'long', { running: true })` gives how far it jumps, or how high with `'high'`.
+
+They act in a [fight](/fdw-dnd5/guides/combat/#move).
+
 ## The tests
 
 | Function                             | Bonuses                                        |

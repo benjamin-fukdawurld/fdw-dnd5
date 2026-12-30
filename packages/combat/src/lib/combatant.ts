@@ -1,7 +1,13 @@
 import { isIncapacitated } from '@fdw-dnd5/effects';
 import { UNARMED_STRIKE, createGear, type Weapon } from '@fdw-dnd5/equipment';
 import { currentSpeed } from './conditions.js';
-import type { Budget, Combatant, CombatantInput, Status } from './types.js';
+import type {
+  Budget,
+  Combatant,
+  CombatantInput,
+  Movement,
+  Status,
+} from './types.js';
 
 const HANDS = 2;
 
@@ -37,6 +43,9 @@ export function createCombatant({
   defenses,
   exhaustion = 0,
   speed = 30,
+  speeds = {},
+  underwater = false,
+  riding = null,
   attacksPerAction = 1,
   wielded = [],
   ammunition = {},
@@ -46,6 +55,11 @@ export function createCombatant({
   const { id } = creature;
   checkCount(`hit points of "${id}"`, hitPoints, 1);
   checkCount(`speed of "${id}"`, speed);
+  for (const [movement, feet] of Object.entries(speeds)) {
+    if (typeof feet === 'number') {
+      checkCount(`${movement} speed of "${id}"`, feet);
+    }
+  }
   checkCount(`attacks of "${id}"`, attacksPerAction, 1);
   checkCount(`exhaustion of "${id}"`, exhaustion);
   if (exhaustion > 5) throw new Error(`"${id}" is dead of exhaustion`);
@@ -72,6 +86,9 @@ export function createCombatant({
     resources: { ...resources },
     exhaustion,
     speed,
+    speeds: { ...speeds },
+    underwater,
+    riding,
     attacksPerAction,
     wielded: [],
     ammunition: { ...ammunition },
@@ -120,10 +137,16 @@ export function wield(
   return wielding;
 }
 
-/** The movement left this turn, in feet. */
-export function movementLeft(combatant: Combatant): number {
+/**
+ * The movement left this turn, in feet. What was used with one speed counts
+ * for all of them.
+ */
+export function movementLeft(
+  combatant: Combatant,
+  movement: Movement = 'walk',
+): number {
   const { moved, dashes } = combatant.budget;
-  return Math.max(0, currentSpeed(combatant) * (1 + dashes) - moved);
+  return Math.max(0, currentSpeed(combatant, movement) * (1 + dashes) - moved);
 }
 
 /** What the tests read of a combatant. */
@@ -134,6 +157,7 @@ export function statusOf(combatant: Combatant): Status {
     id: creature.id,
     effects,
     resources,
+    senses: creature.senses ?? {},
     reaction: combatant.budget.reaction && able && !combatant.dead,
     exhaustion,
     dodging: dodging && able && currentSpeed(combatant) > 0,

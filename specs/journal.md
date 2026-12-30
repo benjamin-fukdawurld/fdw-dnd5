@@ -4,6 +4,13 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 29 décembre 2026
 
+- **Lot 5, étape 2 : les créatures et leur milieu.** Le lot 5 est terminé.
+  - `character` porte la taille et les sens, et calcule la distance d'un saut. La taille limite l'empoignade, la bousculade et la botte `push`.
+  - `combat` a les autres vitesses, le saut, la chute, le combat monté, le combat sous l'eau et les abris. La vision aveugle et la vision véritable comptent dans les attaques.
+  - Un mort peut revenir dans les tours (`revive`). `@fdw-tgk/turn` gagne `rejoin`, et `moveBefore` pour la monture, qui prend l'initiative de son cavalier.
+  - Une arme à distance qui se lance, comme la fléchette, quitte la main : elle y restait.
+  - Un nouveau package, [`@fdw-dnd5/srd`](design/srd.md) : les 38 armes, les 12 armures et le bouclier du SRD, avec leurs noms en anglais et en français.
+  - Un guide, un tutoriel, « Une charge sur le pont », avec un exemple vivant, testé. Les combats tirés au hasard ont aussi des montures, des chutes et des retours ; ils ont révélé qu'une créature inconsciente acceptait un cavalier.
 - **Lot 5, étape 1 : les actions et les attaques**, selon le [design](design/combat.md) de `combat`.
   - Toutes les actions de 2024 : se désengager, se cacher, chercher, étudier, influencer, aider (premiers secours compris), se tenir prêt, utiliser un objet.
   - L'attaque d'opportunité (`leaveReach`), l'attaque à mains nues, l'empoignade, la bousculade, s'échapper et traîner.

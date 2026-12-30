@@ -29,6 +29,8 @@ export type WeaponProperty =
   | 'heavy'
   | 'light'
   | 'loading'
+  /** One hand is enough for this two-handed weapon when riding: a lance. */
+  | 'mounted'
   /** Part of the body, as a bite: it takes no hand. */
   | 'natural'
   | 'reach'

@@ -54,55 +54,64 @@ const result = await combat.turn.run(state);
 
 Le début du tour rend les actions, la réaction et le déplacement, puis lance le jet de sauvegarde contre la mort d'une créature mourante. Les conditions se terminent au début ou à la fin d'un tour.
 
-`result.value.events` contient ce qui s'est passé : `combat.damaged`, `combat.healed`, `combat.downed`, `combat.knocked-out`, `combat.died`, `combat.pushed` et `turn.ended`. Videz la liste avant le tour suivant.
+`result.value.events` contient ce qui s'est passé : `combat.damaged`, `combat.healed`, `combat.downed`, `combat.knocked-out`, `combat.died`, `combat.revived`, `combat.pushed`, `combat.unseated` et `turn.ended`. Videz la liste avant le tour suivant.
 
 ## Les actions
 
 Toutes prennent le contexte d'un middleware posé sur l'état.
 
-| Méthode                                                              | Effet                                                                                                         |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `attack(ctx, request)`                                               | Vérifie, lance, puis applique les dégâts                                                                      |
-| `move(ctx, id, feet, { difficult, dragging })`                       | Utilise du déplacement ; un pied de plus par pied à terre, et en traînant (`dragging`) une créature empoignée |
-| `standUp(ctx, id)`                                                   | Se relever, pour la moitié de la vitesse                                                                      |
-| `dash(ctx, id)`, `dodge(ctx, id)`                                    | Les actions Foncer et Esquiver                                                                                |
-| `disengage(ctx, id)`                                                 | Se désengager : aucune attaque d'opportunité pour ce tour                                                     |
-| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                | Se cacher, ou trouver qui est caché                                                                           |
-| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })` | Étudier, influencer : le test de l'action ; la suite revient à votre jeu                                      |
-| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                    | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé                                             |
-| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`          | Se tenir prêt, puis agir                                                                                      |
-| `interact(ctx, id)`, `utilize(ctx, id)`                              | Manipule un objet : une fois gratuitement, puis avec l'action                                                 |
-| `grapple`, `shove`, `escape`, `release`                              | Voir [plus bas](#empoigner-et-bousculer)                                                                      |
-| `leaveReach(ctx, id, threats)`                                       | Propose les attaques d'opportunité                                                                            |
-| `spend(ctx, id, cost)`                                               | Utilise une action pour ce que votre jeu fait lui-même                                                        |
-| `test(ctx, test)`                                                    | Une sauvegarde ou un test, préparé avec `combatTest`                                                          |
-| `damage(ctx, request)`, `heal(ctx, request)`                         | Lance, puis applique                                                                                          |
-| `change(ctx, id, fn)`                                                | Applique à un combattant une des fonctions vues plus bas                                                      |
-| `apply(ctx, id, effect)`                                             | Pose un effet sur un combattant                                                                               |
-| `endOn(ctx, id, event)`                                              | Met fin aux effets qu'un événement termine                                                                    |
-| `use(ctx, id, resource, amount)`                                     | Dépense une ressource                                                                                         |
-| `recover(ctx, id, event)`                                            | Rend les ressources qu'un événement rend                                                                      |
-| `react(ctx, id, source)`                                             | Propose une réaction ; dit si elle a servi                                                                    |
+| Méthode                                                                     | Effet                                                                    |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `attack(ctx, request)`                                                      | Vérifie, lance, puis applique les dégâts                                 |
+| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Utilise du déplacement : voir [plus bas](#se-déplacer)                   |
+| `standUp(ctx, id)`                                                          | Se relever, pour la moitié de la vitesse                                 |
+| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | Voir [plus bas](#sauter-et-tomber)                                       |
+| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | Voir [plus bas](#chevaucher)                                             |
+| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | Ce qu'une créature subit malgré elle, et son cavalier avec elle          |
+| `dash(ctx, id)`, `dodge(ctx, id)`                                           | Les actions Foncer et Esquiver                                           |
+| `disengage(ctx, id)`                                                        | Se désengager : aucune attaque d'opportunité pour ce tour                |
+| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Se cacher, ou trouver qui est caché                                      |
+| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | Étudier, influencer : le test de l'action ; la suite revient à votre jeu |
+| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé        |
+| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Se tenir prêt, puis agir                                                 |
+| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Manipule un objet : une fois gratuitement, puis avec l'action            |
+| `grapple`, `shove`, `escape`, `release`                                     | Voir [plus bas](#empoigner-et-bousculer)                                 |
+| `leaveReach(ctx, id, threats)`                                              | Propose les attaques d'opportunité                                       |
+| `spend(ctx, id, cost)`                                                      | Utilise une action pour ce que votre jeu fait lui-même                   |
+| `test(ctx, test)`                                                           | Une sauvegarde ou un test, préparé avec `combatTest`                     |
+| `damage(ctx, request)`, `heal(ctx, request)`                                | Lance, puis applique                                                     |
+| `change(ctx, id, fn)`                                                       | Applique à un combattant une des fonctions vues plus bas                 |
+| `apply(ctx, id, effect)`                                                    | Pose un effet sur un combattant                                          |
+| `endOn(ctx, id, event)`                                                     | Met fin aux effets qu'un événement termine                               |
+| `use(ctx, id, resource, amount)`                                            | Dépense une ressource                                                    |
+| `recover(ctx, id, event)`                                                   | Rend les ressources qu'un événement rend                                 |
+| `react(ctx, id, source)`                                                    | Propose une réaction ; dit si elle a servi                               |
 
 La plupart acceptent un `cost`, pour une capacité qui en fait une action bonus, et celles qui lancent un dé une `situation`.
 
 Une action refusée ne change rien et ne coûte rien, et le tour continue. La raison a un `code` :
 
-| Code                                                    | Raison                                               |
-| ------------------------------------------------------- | ---------------------------------------------------- |
-| `combat.not-its-turn`                                   | Seule une réaction s'utilise dans le tour d'un autre |
-| `combat.spent`, `combat.no-movement`                    | Il ne reste rien pour ce tour                        |
-| `combat.incapacitated`, `combat.dead`, `combat.charmed` | L'état de la créature, ou de sa cible                |
-| `combat.out-of-range`                                   | Au-delà de l'allonge ou de la portée longue          |
-| `combat.not-wielded`, `combat.no-free-hand`             | L'arme n'est pas en main, ou demande aussi l'autre   |
-| `combat.no-ammunition`                                  | Plus rien à tirer                                    |
-| `combat.loading`                                        | L'arme a déjà tiré avec cette action                 |
-| `combat.no-extra`                                       | Rien ne permet cette attaque supplémentaire, ou plus |
-| `combat.not-melee`                                      | Seule une attaque de corps à corps assomme           |
-| `combat.not-grappled`                                   | Aucune empoignade dont s'échapper, ou pour traîner   |
-| `combat.untrained`                                      | Aider avec une compétence demande de la maîtriser    |
-| `combat.no-resource`                                    | Pas assez d'une ressource                            |
-| `combat.prevented`                                      | Pour les effets de votre jeu                         |
+| Code                                                      | Raison                                                                      |
+| --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `combat.not-its-turn`                                     | Seule une réaction s'utilise dans le tour d'un autre                        |
+| `combat.spent`, `combat.no-movement`                      | Il ne reste rien pour ce tour                                               |
+| `combat.incapacitated`, `combat.dead`, `combat.charmed`   | L'état de la créature, ou de sa cible                                       |
+| `combat.out-of-range`                                     | Au-delà de l'allonge ou de la portée longue                                 |
+| `combat.not-wielded`, `combat.no-free-hand`               | L'arme n'est pas en main, ou demande aussi l'autre                          |
+| `combat.no-ammunition`                                    | Plus rien à tirer                                                           |
+| `combat.loading`                                          | L'arme a déjà tiré avec cette action                                        |
+| `combat.no-extra`                                         | Rien ne permet cette attaque supplémentaire, ou plus                        |
+| `combat.not-melee`                                        | Seule une attaque de corps à corps assomme                                  |
+| `combat.not-grappled`                                     | Aucune empoignade dont s'échapper, ou pour traîner                          |
+| `combat.untrained`                                        | Aider avec une compétence demande de la maîtriser                           |
+| `combat.no-resource`                                      | Pas assez d'une ressource                                                   |
+| `combat.no-speed`, `combat.prone`                         | Elle ne se déplace pas ainsi, ou pas à terre                                |
+| `combat.too-far`                                          | Plus loin qu'elle ne saute                                                  |
+| `combat.too-large`                                        | Plus d'une taille au-dessus                                                 |
+| `combat.covered`                                          | La cible a un abri total                                                    |
+| `combat.mounted`, `combat.not-mounted`, `combat.no-mount` | Elle chevauche, elle ne chevauche pas, ou ne peut pas monter cette créature |
+| `combat.controlled`                                       | Une monture contrôlée ne fait que foncer, se désengager et esquiver         |
+| `combat.prevented`                                        | Pour les effets de votre jeu                                                |
 
 ## Attaquer
 
@@ -113,7 +122,8 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 - `extra` : une attaque qu'une autre permet, à la place de `cost` (voir plus bas).
 - `mastery` : `false` pour se passer de la botte de l'arme.
 - `knockOut` : une attaque de corps à corps qui mettrait la cible à 0 la laisse inconsciente à 1 point de vie, jusqu'à un repos court, un soin ou `firstAid`.
-- `situation` : l'avantage, les bonus… Sa `difficulty` remplace la classe d'armure, pour une cible à couvert : ajoutez l'abri à `currentArmorClass(target)`.
+- `situation` : l'avantage, les bonus… Sa `difficulty` remplace la classe d'armure.
+- `cover` : l'abri de la cible. `'half'` ajoute 2 à la classe d'armure, `'three-quarters'` ajoute 5, et `'total'` refuse l'attaque. Pour une sauvegarde de dextérité, donnez `coverBonus('half')` à ses `bonuses`.
 
 `wield(combatant, ids)` prend des armes en main. Un bouclier occupe une main ; une arme qui a la propriété `natural`, comme une morsure, n'en occupe aucune. Tout le monde peut attaquer avec `unarmed-strike`, l'attaque à mains nues, sans équipement.
 
@@ -128,15 +138,15 @@ Elles n'ajoutent pas la caractéristique aux dégâts, sauf si elle est négativ
 
 La botte (`mastery`) d'une arme agit d'elle-même, pour une créature qui a son identifiant dans `gear.training.masteries` :
 
-| Botte            | Ce qui se passe                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| `cleave`, `nick` | Voir plus haut                                                                              |
-| `graze`          | Une attaque ratée inflige le modificateur de caractéristique, que rien n'augmente           |
-| `push`           | Un événement `combat.pushed` : votre jeu déplace la cible, si elle est de taille G ou moins |
-| `sap`            | Un désavantage à la prochaine attaque de la cible                                           |
-| `slow`           | 10 pieds de moins, jusqu'à votre prochain tour                                              |
-| `topple`         | Une sauvegarde de constitution, ou à terre                                                  |
-| `vex`            | L'avantage à votre prochaine attaque contre la cible                                        |
+| Botte            | Ce qui se passe                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| `cleave`, `nick` | Voir plus haut                                                                            |
+| `graze`          | Une attaque ratée inflige le modificateur de caractéristique, que rien n'augmente         |
+| `push`           | Un événement `combat.pushed` : votre jeu déplace la cible ; rien au-dessus de la taille G |
+| `sap`            | Un désavantage à la prochaine attaque de la cible                                         |
+| `slow`           | 10 pieds de moins, jusqu'à votre prochain tour                                            |
+| `topple`         | Une sauvegarde de constitution, ou à terre                                                |
+| `vex`            | L'avantage à votre prochaine attaque contre la cible                                      |
 
 ### Les attaques d'opportunité
 
@@ -163,7 +173,56 @@ Chacune remplace une attaque, et rend la sauvegarde de la cible. Empoigner deman
 
 Pour l'empoignade d'un monstre, ajoutez la condition avec la difficulté de son bloc de statistiques : `data: { difficulty: 14 }`.
 
-La cible ne doit pas dépasser son adversaire de plus d'une taille : votre jeu le vérifie.
+La cible ne doit pas dépasser son adversaire de plus d'une taille. La taille est dans la [fiche](/fdw-dnd5/fr/guides/character/#la-taille-et-les-sens) ; sans elle, une créature est de taille M.
+
+## Se déplacer
+
+```ts
+const eagle = createCombatant({ ..., speed: 10, speeds: { fly: 60 } });
+await combat.move(ctx, 'eagle', 50, { movement: 'fly' });
+```
+
+`movement` vaut `'walk'` par défaut, ou `'climb'` (grimper), `'swim'` (nager), `'fly'` (voler), `'burrow'` (creuser). Les deux derniers demandent une vitesse dans `speeds`. Ce qui est utilisé avec une vitesse compte pour toutes, et un effet qui change la vitesse les change toutes.
+
+Chaque pied en coûte un de plus :
+
+- en terrain difficile (`difficult`) ;
+- à terre, où une créature ne peut que ramper ;
+- pour grimper ou nager sans la vitesse qui le permet ;
+- en traînant (`dragging`) une créature empoignée, sauf si elle est de taille TP ou deux tailles en dessous.
+
+Votre jeu sait qui est en l'air : quand `staysAloft(combatant)` est faux, faites tomber la créature avec `fall`. `hover: true`, dans `speeds`, l'y maintient.
+
+### Sauter et tomber
+
+- **`jump`** prend un `kind`, `'long'` (en longueur) ou `'high'` (en hauteur). `running`, l'élan, compte si la créature s'est déplacée de 10 pieds à ce tour ; sans lui, elle saute deux fois moins loin. `jumpDistance`, de `character`, donne le maximum. Avec `difficult`, un saut en longueur finit par un test, ou à terre.
+- **`fall`** inflige 1d6 tous les 10 pieds, 20d6 au plus, et laisse à terre qui est blessé. Avec `liquid: true`, `decide` est interrogée pour une réaction, `dive` : son test divise les dégâts par deux.
+
+### Chevaucher
+
+```ts
+await combat.mount(ctx, 'mira', 'horse'); // la moitié de la vitesse de Mira
+await combat.move(ctx, 'horse', 60);
+```
+
+La monture doit avoir au moins une taille de plus que son cavalier. Votre jeu vérifie qu'elle est à côté, et consentante.
+
+- **Une monture contrôlée** prend l'initiative de son cavalier et agit à son tour : elle se déplace, fonce, se désengage et esquive. Elle garde sa propre place dans les tours, juste avant lui, pour que ses effets finissent ; ce qu'elle y tente est refusé.
+- **Une monture indépendante** garde ses tours et ses actions : `{ controlled: false }`.
+- **Un cavalier tombe**, à terre, quand lui ou sa monture se retrouve à terre, ou quand la monture est poussée, sauf s'il réussit une sauvegarde. `shove`, les bottes, `fall`, `knockProne` et `push` la demandent. Appelez `unseat` quand votre jeu déplace la monture malgré elle.
+- Si l'un des deux meurt ou tombe inconscient, ou si le cavalier est poussé, ils sont séparés aussitôt, avec un événement `combat.unseated`.
+
+### Sous l'eau
+
+Votre jeu dit qui est sous l'eau : `combat.change(ctx, id, (value) => ({ ...value, underwater: true }))`. Alors :
+
+- une arme de corps à corps a un désavantage sans vitesse de nage, sauf si elle est perforante ;
+- un tir a un désavantage, et rate au-delà de la portée normale, si l'attaquant ou la cible est sous l'eau ;
+- le feu rencontre une résistance.
+
+## Les sens
+
+Les `senses` de la [fiche](/fdw-dnd5/fr/guides/character/#la-taille-et-les-sens) agissent sur les attaques, dans leur portée : `blindsight` (vision aveugle) voit sans les yeux, `truesight` (vision véritable) voit l'invisible. `canSee(statusOf(seer), seen, distance)` répond à votre jeu. La lumière, l'obscurité et la perception des vibrations lui reviennent.
 
 ## Se cacher, aider, se tenir prêt
 
@@ -188,6 +247,8 @@ Sans `rolls`, le pipeline lance les dés. Pour chaque type, les dégâts sont di
 
 À 0 point de vie, une créature qui a des jets de sauvegarde contre la mort tombe inconsciente et à terre. Si le reste des dégâts atteint son maximum, elle meurt.
 
+`revive(combatant, hitPoints)` ramène une créature d'entre les morts, avec 1 point de vie par défaut. Donnée à `change`, elle la remet aussi dans les tours, à la même place, avec un événement `combat.revived`.
+
 ## Les conditions
 
 ```ts
@@ -206,7 +267,7 @@ Les conditions agissent d'elles-mêmes sur les tests, la vitesse et les actions.
 - une créature effrayée est supposée voir ce qui l'effraie ;
 - une empoignade ne cesse pas quand les deux créatures s'éloignent : appelez `release`.
 
-Une condition est un effet qui porte son nom : elle dure jusqu'à ce qu'on la retire, ou finit comme tout autre [effet](/fdw-dnd5/fr/guides/effects/). `change` accepte aussi `removeCondition`, `applyEffect`, `endEffect`, `exhaust`, `grantTemporary`, `stabilize` et `wield`.
+Une condition est un effet qui porte son nom : elle dure jusqu'à ce qu'on la retire, ou finit comme tout autre [effet](/fdw-dnd5/fr/guides/effects/). `change` accepte aussi `removeCondition`, `applyEffect`, `endEffect`, `exhaust`, `grantTemporary`, `stabilize`, `revive` et `wield`.
 
 ## Les effets
 

@@ -136,6 +136,23 @@ export function regainHitPoints(
   );
 }
 
+/**
+ * Brings a creature back from the dead. The spell gives its hit points; what
+ * lasts on it goes on, and it loses a level of exhaustion.
+ */
+export function revive(combatant: Combatant, hitPoints = 1): Combatant {
+  checkCount('hit points', hitPoints, 1);
+  if (!combatant.dead) return combatant;
+  const { deathSaves, exhaustion } = combatant;
+  const alive: Combatant = {
+    ...combatant,
+    dead: false,
+    exhaustion: Math.max(0, exhaustion - 1),
+    deathSaves: deathSaves && noSaves(),
+  };
+  return regainHitPoints(alive, hitPoints);
+}
+
 /** Temporary hit points do not add up: the higher number is kept. */
 export function grantTemporary(
   combatant: Combatant,

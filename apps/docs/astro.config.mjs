@@ -3,21 +3,29 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import { createStarlightTypeDocPlugin } from 'starlight-typedoc';
 
-// The API reference, from the TSDoc comments of each package.
-const references = ['core', 'character', 'effects', 'equipment', 'combat'].map(
-  (name) => {
-    const [plugin, sidebarGroup] = createStarlightTypeDocPlugin();
-    return {
-      sidebarGroup,
-      plugin: plugin({
-        entryPoints: [`../../packages/${name}/src/index.ts`],
-        tsconfig: `../../packages/${name}/tsconfig.lib.json`,
-        output: `api/${name}`,
-        sidebar: { label: name, collapsed: true },
-      }),
-    };
-  },
-);
+// The API reference, from the TSDoc comments of each entry point.
+const references = [
+  ['core'],
+  ['character'],
+  ['effects'],
+  ['equipment'],
+  ['combat'],
+  ['srd'],
+  ['srd', 'armors'],
+  ['srd', 'weapons'],
+].map(([name, entry]) => {
+  const [plugin, sidebarGroup] = createStarlightTypeDocPlugin();
+  const label = entry ? `${name}/${entry}` : name;
+  return {
+    sidebarGroup,
+    plugin: plugin({
+      entryPoints: [`../../packages/${name}/src/${entry ?? 'index'}.ts`],
+      tsconfig: `../../packages/${name}/tsconfig.lib.json`,
+      output: `api/${label.replace('/', '-')}`,
+      sidebar: { label, collapsed: true },
+    }),
+  };
+});
 
 export default defineConfig({
   site: 'https://benjamin-fukdawurld.github.io',

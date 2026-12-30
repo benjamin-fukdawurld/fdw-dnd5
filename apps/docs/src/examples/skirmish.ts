@@ -77,9 +77,9 @@ export default async function run(log: (line: string) => void) {
           weapon: 'scimitar',
           extra: 'light',
         });
-        if (second.status === 'success') {
+        if (second.status === 'success' && second.value.test) {
           const { test, damage } = second.value;
-          log(`advantage: ${test?.advantage}, [${test?.rolls}]`);
+          log(`advantage: ${test.advantage}, [${test.rolls}]`);
           log(`${damage?.result?.total} damage, without the dexterity`);
         }
         const { bonusAction } = ctx.value.combatants['mira'].budget;
@@ -99,11 +99,12 @@ export default async function run(log: (line: string) => void) {
   let { state } = await combat.begin([mira, orc]);
   for (let turn = 0; turn < 2; turn += 1) {
     const result = await combat.turn.run(state);
-    if (result.status === 'failure') return;
-    for (const { name, data } of result.value.events) {
-      if (name !== 'turn.ended') log(`${name} ${JSON.stringify(data)}`);
+    if (result.status === 'success') {
+      for (const { name, data } of result.value.events) {
+        if (name !== 'turn.ended') log(`${name} ${JSON.stringify(data)}`);
+      }
+      state = { ...result.value, events: [] };
     }
-    state = { ...result.value, events: [] };
   }
   log(`The orc: ${state.combatants['orc'].hitPoints.current} hit point`);
 }

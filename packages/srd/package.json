@@ -1,0 +1,37 @@
+{
+  "name": "@fdw-dnd5/srd",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@fdw-dnd5/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./armors": {
+      "@fdw-dnd5/source": "./src/armors.ts",
+      "types": "./dist/armors.d.ts",
+      "import": "./dist/armors.js",
+      "default": "./dist/armors.js"
+    },
+    "./weapons": {
+      "@fdw-dnd5/source": "./src/weapons.ts",
+      "types": "./dist/weapons.d.ts",
+      "import": "./dist/weapons.js",
+      "default": "./dist/weapons.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@fdw-dnd5/equipment": "0.0.1",
+    "tslib": "^2.3.0"
+  }
+}

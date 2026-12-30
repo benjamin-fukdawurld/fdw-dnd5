@@ -13,6 +13,8 @@ import {
 import { armorClass, weaponAttack, type Weapon } from '@fdw-dnd5/equipment';
 import { before, type MiddlewareConfig } from '@fdw-kit/pipeline';
 import { statusOf } from './combatant.js';
+import { coverBonus } from './cover.js';
+import { canSee } from './senses.js';
 import type {
   AttackRequest,
   CombatRefusal,
@@ -79,6 +81,15 @@ export function currentArmorClass({
   return armorClass(creature, gear).total + sumModifiers(effects, 'armorClass');
 }
 
+/** Whether water slows down a blow: not one that pierces, nor a swimmer. */
+function isImpeded({ speeds }: Combatant, weapon: Weapon): boolean {
+  return (
+    !speeds.swim &&
+    weapon.damageType !== 'piercing' &&
+    weapon.category !== 'unarmed'
+  );
+}
+
 /** The attack roll against the armor class of a target, at a distance. */
 export function attackTest(
   attacker: Combatant,
@@ -87,33 +98,47 @@ export function attackTest(
   {
     distance,
     ability,
+    cover,
     situation = {},
-  }: Pick<AttackRequest, 'distance' | 'ability' | 'situation'>,
+  }: Pick<AttackRequest, 'distance' | 'ability' | 'cover' | 'situation'>,
 ): CombatTest {
   const disadvantage = [...(situation.disadvantage ?? [])];
+  let { automatic } = situation;
+  const roller = statusOf(attacker);
+  const aimed = statusOf(target);
   const far = weapon.ranged || distance > weaponReach(weapon);
   if (far) {
     if (weapon.range && distance > weapon.range.normal) {
       disadvantage.push('long range');
+      if (attacker.underwater || target.underwater) automatic ??= 'failure';
+    } else if (attacker.underwater || target.underwater) {
+      disadvantage.push('underwater');
     }
     if (
       distance <= ADJACENT &&
       !isIncapacitated(target) &&
-      !hasCondition(target, 'blinded')
+      canSee(aimed, roller, distance)
     ) {
       disadvantage.push('enemy too close');
     }
+  } else if (attacker.underwater && isImpeded(attacker, weapon)) {
+    disadvantage.push('underwater');
   }
+  const armorClass = situation.difficulty ?? currentArmorClass(target);
   const { creature, gear } = attacker;
   return {
     ...weaponAttack(creature, gear, weapon, {
       ...situation,
-      difficulty: situation.difficulty ?? currentArmorClass(target),
+      difficulty:
+        cover && cover !== 'total'
+          ? armorClass + coverBonus(cover).value
+          : armorClass,
       disadvantage,
+      ...(automatic && { automatic }),
       ...(ability && { ability }),
     }),
-    roller: statusOf(attacker),
-    target: { ...statusOf(target), distance },
+    roller,
+    target: { ...aimed, distance },
     purpose: null,
     spent: [],
   };
@@ -129,16 +154,17 @@ function attackChanges(
   { roller, target }: Readonly<CombatTest>,
   { advantage, disadvantage }: Changes,
 ): boolean {
+  const seesTarget = target && canSee(roller, target, target.distance);
+  const isSeen = target && canSee(target, roller, target.distance);
   for (const { condition, source } of conditionsOf(roller)) {
     if (
-      ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'].includes(
-        condition,
-      ) ||
+      (condition === 'blinded' && !seesTarget) ||
+      ['frightened', 'poisoned', 'prone', 'restrained'].includes(condition) ||
       (condition === 'grappled' && source !== target?.id)
     ) {
       disadvantage.push(condition);
     }
-    if (condition === 'invisible') advantage.push(condition);
+    if (condition === 'invisible' && !isSeen) advantage.push(condition);
   }
   if (!target) return false;
 
@@ -146,8 +172,8 @@ function attackChanges(
   for (const { condition } of conditionsOf(target)) {
     const label = `target ${condition}`;
     if (
+      (condition === 'blinded' && !isSeen) ||
       [
-        'blinded',
         'paralyzed',
         'petrified',
         'restrained',
@@ -157,7 +183,10 @@ function attackChanges(
       (condition === 'prone' && close)
     ) {
       advantage.push(label);
-    } else if (condition === 'invisible' || condition === 'prone') {
+    } else if (
+      condition === 'prone' ||
+      (condition === 'invisible' && !seesTarget)
+    ) {
       disadvantage.push(label);
     }
   }

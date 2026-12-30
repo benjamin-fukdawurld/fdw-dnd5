@@ -4,6 +4,7 @@ import effects from './effects.js';
 import fight from './fight.js';
 import gear from './gear.js';
 import initiative from './initiative.js';
+import ride from './ride.js';
 import skirmish from './skirmish.js';
 
 /** What the live examples of the tutorials print. */
@@ -84,6 +85,20 @@ describe('the live examples', () => {
       'combat.damaged {"id":"orc","amount":7}',
       'combat.knocked-out {"id":"orc"}',
       'The orc: 1 hit point',
+    ]);
+  });
+
+  it('ride: charges, falls off, then sees the orc dive', async () => {
+    expect(await output(ride)).toEqual([
+      "Lance, Lance d'arçon",
+      'horse, mira, orc',
+      'The parapet: +2',
+      'combat.damaged {"id":"orc","amount":9}',
+      'orc, use a reaction for dive? Yes',
+      'combat.pushed {"id":"horse","by":"orc","feet":5}',
+      'combat.unseated {"id":"mira","mount":"horse"}',
+      'combat.damaged {"id":"orc","amount":4}',
+      'Mira rides: false',
     ]);
   });
 

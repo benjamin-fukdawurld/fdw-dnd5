@@ -1,0 +1,19 @@
+---
+title: Une charge sur le pont
+description: Une monture, une lance du SRD, une cible à l'abri, un cavalier qui tombe et un plongeon.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Mira monte à cheval et charge un orc abrité derrière le parapet d'un pont. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="ride" />
+
+1. **L'équipement vient du SRD.** `WEAPONS.lance` et `ARMORS['chain-mail']` sont des objets simples, avec leurs noms en anglais et en français.
+2. **Mira monte.** Le cheval a fait 3 à l'initiative, mais prend celle de Mira, juste avant elle. Il court 50 pieds pendant son tour.
+3. **La lance n'occupe qu'une main.** À pied, elle en demande deux. À cheval, Mira garde son bouclier.
+4. **Le parapet abrite l'orc.** `cover: 'half'` fait passer sa classe d'armure de 10 à 12 : le 12 du dé, plus 5, touche quand même.
+5. **L'orc bouscule le cheval.** Le cheval a une taille de plus que lui, le maximum permis. Mira rate sa propre sauvegarde, et tombe.
+6. **L'orc saute du pont.** `fall` propose une réaction à qui tombe dans l'eau. Le test réussit, et 9 dégâts en deviennent 4.
+
+Ensuite : le déplacement, les montures et l'eau, dans le [guide du combat](/fdw-dnd5/fr/guides/combat/#se-déplacer), et le [contenu du SRD](/fdw-dnd5/fr/guides/srd/).

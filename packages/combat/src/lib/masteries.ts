@@ -1,4 +1,4 @@
-import { savingThrow } from '@fdw-dnd5/character';
+import { savingThrow, sizeGap } from '@fdw-dnd5/character';
 import { abilityModifier } from '@fdw-dnd5/core';
 import {
   hasCondition,
@@ -7,7 +7,6 @@ import {
 } from '@fdw-dnd5/effects';
 import type { Combat } from './combat.js';
 import { findWeapon } from './combatant.js';
-import { addCondition } from './conditions.js';
 import type { EffectDefinition, EffectHook } from './definitions.js';
 import { strikeDifficulty } from './maneuvers.js';
 import { findCombatant, nextRoundOf, valueOf, type Context } from './state.js';
@@ -152,12 +151,10 @@ export async function applyMastery<C extends CombatState>(
       }
       break;
     case 'push':
-      ctx.update((draft) => {
-        (draft as CombatState).events.push({
-          name: 'combat.pushed',
-          data: { id: target, by: attacker, feet: PUSH },
-        });
-      });
+      // Large or smaller.
+      if (sizeGap(victim.creature, { size: 'large' }) <= 0) {
+        await combat.push(ctx, target, attacker, PUSH);
+      }
       break;
     case 'sap':
       combat.apply(ctx, target, {
@@ -185,9 +182,7 @@ export async function applyMastery<C extends CombatState>(
         await combat.test(ctx, combatTest(victim, save)),
       );
       if (!result?.success) {
-        combat.change(ctx, target, (value) =>
-          addCondition(value, { condition: 'prone', source: attacker }),
-        );
+        await combat.knockProne(ctx, target, attacker);
       }
       break;
     }
