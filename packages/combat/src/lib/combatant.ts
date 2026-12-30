@@ -1,5 +1,6 @@
+import { isIncapacitated } from '@fdw-dnd5/effects';
 import { createGear, type Weapon } from '@fdw-dnd5/equipment';
-import { currentSpeed, isIncapacitated } from './conditions.js';
+import { currentSpeed } from './conditions.js';
 import type { Budget, Combatant, CombatantInput, Status } from './types.js';
 
 const HANDS = 2;
@@ -34,6 +35,8 @@ export function createCombatant({
   attacksPerAction = 1,
   wielded = [],
   ammunition = {},
+  effects = [],
+  resources = {},
 }: CombatantInput): Combatant {
   const { id } = creature;
   checkCount(`hit points of "${id}"`, hitPoints, 1);
@@ -60,7 +63,8 @@ export function createCombatant({
       conditions: [],
       ...defenses,
     },
-    conditions: [],
+    effects: [...effects],
+    resources: { ...resources },
     exhaustion,
     speed,
     attacksPerAction,
@@ -115,12 +119,14 @@ export function movementLeft(combatant: Combatant): number {
 
 /** What the tests read of a combatant. */
 export function statusOf(combatant: Combatant): Status {
-  const { creature, conditions, exhaustion, dodging } = combatant;
+  const { creature, effects, resources, exhaustion, dodging } = combatant;
+  const able = !isIncapacitated(combatant);
   return {
     id: creature.id,
-    conditions,
+    effects,
+    resources,
+    reaction: combatant.budget.reaction && able && !combatant.dead,
     exhaustion,
-    dodging:
-      dodging && !isIncapacitated(combatant) && currentSpeed(combatant) > 0,
+    dodging: dodging && able && currentSpeed(combatant) > 0,
   };
 }

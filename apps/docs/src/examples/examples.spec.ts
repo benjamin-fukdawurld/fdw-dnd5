@@ -1,5 +1,6 @@
 import attack from './attack.js';
 import character from './character.js';
+import effects from './effects.js';
 import fight from './fight.js';
 import gear from './gear.js';
 import initiative from './initiative.js';
@@ -56,6 +57,17 @@ describe('the live examples', () => {
       '[15, 6] gives 8',
       'Without the mail: AC 14',
       '[15] gives 17',
+    ]);
+  });
+
+  it('effects: rerolls with Bless, then the orc breaks free', async () => {
+    expect(await output(effects)).toEqual([
+      'Bless lasts until {"id":"doran","round":11,"phase":"start"}',
+      'doran rerolls a 3',
+      '[14,6] gives 21',
+      'critical: true, 12 damage',
+      'Round 1, the orc is paralyzed',
+      'Round 2, the orc is free',
     ]);
   });
 

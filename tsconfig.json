@@ -10,6 +10,9 @@
       "path": "./packages/character"
     },
     {
+      "path": "./packages/effects"
+    },
+    {
       "path": "./packages/equipment"
     },
     {

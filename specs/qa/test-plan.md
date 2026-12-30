@@ -16,9 +16,14 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 - **Vérifié** : la classe d'armure de chaque catégorie, sans armure et avec un bouclier maîtrisé ou non, la caractéristique d'une arme, les bonus d'attaque et la maîtrise par catégorie ou par arme, les dégâts à une et deux mains, l'effet d'une armure sur chaque forme de test, son retrait, l'équipement invalide.
 
+### `packages/effects`
+
+- **Vérifié** : les valeurs par défaut et les effets invalides, le remplacement, le plus fort ou le dernier de deux effets du même nom, un par source, les conditions qu'ils portent, les durées et leurs conversions entre tours et secondes, la fin à un tour, avec le temps ou par un événement, les deux comptes mélangés, les ressources dépensées et rendues (nombre, dés, recharge, repos), les réponses valides, déclinées et invalides, le script des tests.
+- **Manques** : aucun connu.
+
 ### `packages/combat`
 
-- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, une attaque au milieu d'une autre, le journal rejoué.
+- **Vérifié** : les points de vie (temporaires, chute, mort immédiate, soin), les jets de sauvegarde contre la mort, chaque condition sur les tests, la vitesse et les actions, leur durée, l'épuisement, les défenses et leurs arrondis, la portée, les munitions, les mains, le coût des attaques et des actions, chaque refus et ce qu'il défait, l'initiative et ses égalités, les phases d'un tour, les effets du jeu sur chaque pipeline, chaque moment d'une définition, des sorts du SRD (Bénédiction, Bouclier, Immobilisation de personne, Invisibilité), les réactions et les ressources payées avec un jet, l'inspiration héroïque, les sauvegardes répétées, l'entrée et la sortie d'un combat, une attaque au milieu d'une autre, le journal rejoué.
 - **Vérifié au hasard** : des combats entiers, de deux à quatre créatures (`fights.spec.ts`). Après chaque action, l'état respecte les règles et une action refusée n'a rien changé ; chaque mort est annoncée une fois ; le journal se rejoue ; l'état survit à une sauvegarde ; les mêmes dés donnent le même combat.
 
 ### `apps/docs`
@@ -40,10 +45,11 @@ Ce qui est vérifié, package par package, et ce qui manque. La stratégie : [RE
 
 | Package            |   Lines | Branches | Functions | Statements |
 | ------------------ | ------: | -------: | --------: | ---------: |
-| apps/docs          | 100.0 % |   72.7 % |   100.0 % |    100.0 % |
+| apps/docs          | 100.0 % |   78.6 % |   100.0 % |    100.0 % |
 | packages/character | 100.0 % |   97.1 % |   100.0 % |    100.0 % |
-| packages/combat    | 100.0 % |   99.1 % |   100.0 % |    100.0 % |
+| packages/combat    | 100.0 % |   99.3 % |   100.0 % |    100.0 % |
 | packages/core      | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
+| packages/effects   | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 | packages/equipment | 100.0 % |  100.0 % |   100.0 % |    100.0 % |
 
 <!-- coverage:end -->

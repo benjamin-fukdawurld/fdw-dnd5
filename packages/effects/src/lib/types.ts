@@ -1,0 +1,107 @@
+import type { Ability } from '@fdw-dnd5/core';
+import type { Condition } from './conditions.js';
+
+/** A point in a fight: the start or the end of a turn. */
+export interface TurnPoint {
+  /** Whose turn. */
+  id: string;
+  round: number;
+  phase: 'start' | 'end';
+}
+
+/** Outside of a fight, where no turn is counted. */
+export interface TimeLeft {
+  seconds: number;
+}
+
+/** When something ends. */
+export type Until = TurnPoint | TimeLeft;
+
+/** A duration as the rules write it. */
+export interface Duration {
+  amount: number;
+  unit: 'round' | 'minute' | 'hour' | 'day';
+}
+
+/**
+ * What may end an effect early. The rules of a fight tell the first three to
+ * the bearer; a game may add its own.
+ */
+export type EndingEvent =
+  | 'attacks'
+  | 'deals-damage'
+  | 'takes-damage'
+  | 'short-rest'
+  | 'long-rest'
+  | (string & {});
+
+/** A saving throw made again each turn, which ends the effect. */
+export interface RepeatedSave {
+  ability: Ability;
+  difficulty: number;
+  /** At the start or the end of the turns of the bearer. */
+  phase: 'start' | 'end';
+}
+
+/** Numbers an effect changes as long as it lasts. */
+export interface Modifiers {
+  armorClass?: number;
+  /** In feet. */
+  speed?: number;
+}
+
+type Scalar = string | number | boolean | null;
+
+/** Something that lasts on a creature, its bearer. Plain data. */
+export interface ActiveEffect {
+  /** Its name in the rules. Two effects of one name do not add up. */
+  id: string;
+  /** What it comes from: the id of a creature, or a name; `null` if unknown. */
+  source: string | null;
+  /** `null` when it lasts until it is removed. */
+  until: Until | null;
+  endsOn: EndingEvent[];
+  save: RepeatedSave | null;
+  /** Of two effects of one name, the higher one applies. */
+  potency: number;
+  /** What the bearer has as long as it lasts. */
+  conditions: Condition[];
+  modifiers: Modifiers;
+  /** For its definition to read: the die of a feature, a chosen type… */
+  data: Record<string, Scalar | Scalar[]>;
+}
+
+/** What an effect starts from; the rest has a default. */
+export type EffectInput = Pick<ActiveEffect, 'id'> &
+  Partial<Omit<ActiveEffect, 'id'>>;
+
+/** Whatever has effects: a combatant, or what a test knows of it. */
+export interface Bearer {
+  readonly effects: readonly ActiveEffect[];
+}
+
+/** A condition a creature has, and what gives it. */
+export interface ActiveCondition {
+  condition: Condition;
+  source: string | null;
+  until: Until | null;
+}
+
+/** When a resource comes back, and how much of it. */
+export interface Recovery {
+  on: 'turn-start' | 'short-rest' | 'long-rest' | 'dawn' | (string & {});
+  /** All of it, a number, or dice such as `1d6+4`. */
+  amount: number | 'all' | (string & {});
+  /** Only on this or more on a d6: a recharge of 5–6 is `5`. */
+  recharge?: number;
+}
+
+/** Something counted: the uses of a feature, charges, slots. */
+export interface Resource {
+  current: number;
+  max: number;
+  recovers: Recovery[];
+}
+
+/** By name. */
+export type Resources = Record<string, Resource>;

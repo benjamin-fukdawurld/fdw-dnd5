@@ -2,7 +2,7 @@
 title: Le combat
 description: Les points de vie, les conditions, les attaques et les tours, avec @fdw-dnd5/combat.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 `@fdw-dnd5/combat` fait combattre des [créatures](/fdw-dnd5/fr/guides/character/) avec leur [équipement](/fdw-dnd5/fr/guides/equipment/). L'état du combat est un objet simple ; la classe `Combat` le change, dans les tours de `@fdw-tgk/turn`. Là où les règles diffèrent, ce sont celles de 2024.
@@ -70,6 +70,11 @@ Toutes prennent le contexte d'un middleware posé sur l'état.
 | `test(ctx, test)`                            | Une sauvegarde ou un test, préparé avec `combatTest`     |
 | `damage(ctx, request)`, `heal(ctx, request)` | Lance, puis applique                                     |
 | `change(ctx, id, fn)`                        | Applique à un combattant une des fonctions vues plus bas |
+| `apply(ctx, id, effect)`                     | Pose un effet sur un combattant                          |
+| `endOn(ctx, id, event)`                      | Met fin aux effets qu'un événement termine               |
+| `use(ctx, id, resource, amount)`             | Dépense une ressource                                    |
+| `recover(ctx, id, event)`                    | Rend les ressources qu'un événement rend                 |
+| `react(ctx, id, source)`                     | Propose une réaction ; dit si elle a servi               |
 
 Une action refusée ne change rien et ne coûte rien, et le tour continue. La raison a un `code` :
 
@@ -81,6 +86,7 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 | `combat.out-of-range`                                   | Au-delà de l'allonge ou de la portée longue          |
 | `combat.not-wielded`, `combat.no-free-hand`             | L'arme n'est pas en main, ou demande aussi l'autre   |
 | `combat.no-ammunition`                                  | Plus rien à tirer                                    |
+| `combat.no-resource`                                    | Pas assez d'une ressource                            |
 | `combat.prevented`                                      | Pour les effets de votre jeu                         |
 
 ## Attaquer
@@ -89,7 +95,7 @@ Une action refusée ne change rien et ne coûte rien, et le tour continue. La ra
 
 - `cost` : `'action'` par défaut, `'bonusAction'`, `'reaction'`, ou `null` pour une attaque gratuite. Une action paie `attacksPerAction` attaques.
 - `twoHands` : à deux mains, pour une arme polyvalente.
-- `situation` : l'avantage, les bonus… Sa `difficulty` remplace la classe d'armure, pour une cible à couvert.
+- `situation` : l'avantage, les bonus… Sa `difficulty` remplace la classe d'armure, pour une cible à couvert : ajoutez l'abri à `currentArmorClass(target)`.
 
 `wield(combatant, ids)` prend des armes en main. Un bouclier occupe une main ; une arme qui a la propriété `natural`, comme une morsure, n'en occupe aucune.
 
@@ -128,11 +134,48 @@ Les conditions agissent d'elles-mêmes sur les tests, la vitesse et les actions.
 - une créature effrayée est supposée voir ce qui l'effraie ;
 - une empoignade ne cesse pas quand les deux créatures s'éloignent.
 
-`change` accepte aussi `removeCondition`, `exhaust`, `grantTemporary`, `stabilize` et `wield`.
+Une condition est un effet qui porte son nom : elle dure jusqu'à ce qu'on la retire, ou finit comme tout autre [effet](/fdw-dnd5/fr/guides/effects/). `change` accepte aussi `removeCondition`, `applyEffect`, `endEffect`, `exhaust`, `grantTemporary`, `stabilize` et `wield`.
 
 ## Les effets
 
-Un effet se pose sur un des pipelines, entre deux étapes :
+Ce qu'un [effet](/fdw-dnd5/fr/guides/effects/) fait à son porteur s'écrit une fois, moment par moment, puis s'enregistre. Quiconque porte un effet de ce nom, dans l'état, est concerné.
+
+```ts
+// Esquive instinctive
+const uncannyDodge: EffectDefinition = {
+  id: 'uncanny-dodge',
+  onDamageTaken: {
+    apply: async (ctx, effect, combat) => {
+      const { target } = ctx.value.bearers;
+      if (await reactInRoll(ctx, target, effect.id, combat.decide)) {
+        ctx.update((draft) => {
+          draft.halved.push(effect.id);
+        });
+      }
+    },
+  },
+};
+combat.register(uncannyDodge);
+```
+
+| Moment                     | Quand                                                    | Porte sur  |
+| -------------------------- | -------------------------------------------------------- | ---------- |
+| `onTest`                   | Le porteur fait un test de d20, avant le jet             | Le test    |
+| `onTargeted`               | Une attaque est lancée contre le porteur                 | Le test    |
+| `onDamageDealt`            | Le porteur inflige des dégâts, avant le jet              | Les dégâts |
+| `onDamageTaken`            | Le porteur subit des dégâts, avant leur calcul           | Les dégâts |
+| `onHealed`                 | Le porteur est soigné, avant le jet                      | Les soins  |
+| `onAttack`                 | Le porteur attaque, avant le jet                         | L'état     |
+| `onAttacked`               | Le porteur est attaqué : le jet est fait, pas les dégâts | L'état     |
+| `onTurnStart`, `onTurnEnd` | Le tour du porteur                                       | L'état     |
+
+`order` place un moment ailleurs dans son pipeline.
+
+Sur l'état, `combat.react(ctx, id, name)` propose une réaction. Le pipeline d'un jet n'atteint pas les combattants : `reactInRoll` et `spendInRoll` y notent ce qui est dépensé, dans `spent`, et le combat le paie avec le jet.
+
+### Sur les pipelines
+
+Ce qui n'appartient à aucune créature se pose directement sur un pipeline, entre deux étapes :
 
 | Pipeline                   | Étapes                                    | Porte sur                                        |
 | -------------------------- | ----------------------------------------- | ------------------------------------------------ |
@@ -142,19 +185,20 @@ Un effet se pose sur un des pipelines, entre deux étapes :
 | `combat.pipelines.attack`  | `attackOrder` : `check`, `roll`, `damage` | Tout l'état, avec `pending.attack`               |
 
 ```ts
-// Esquive instinctive
-combat.pipelines.damage.use({
-  source: 'uncanny-dodge',
-  order: before(damageOrder.resolve),
+combat.pipelines.test.use({
+  source: 'heat',
+  order: before(d20Order.roll),
   middleware: async (ctx) => {
-    if (ctx.value.target === 'doran') {
-      ctx.update((draft) => {
-        draft.halved.push('uncanny dodge');
-      });
-    }
+    ctx.update((draft) => {
+      draft.disadvantage.push('heat');
+    });
     await ctx.next();
   },
 });
 ```
 
-`combat.removeBySource(source)` retire un effet partout. Ce que coûte une armure est aussi un effet : `combat.pipelines.test.use(gearEffect('doran', gear))`.
+`combat.removeBySource(source)` le retire partout. Ce que coûte une armure en fait partie : `combat.pipelines.test.use(gearEffect('doran', gear))`.
+
+## Après le combat
+
+`afterFight(state)` rend les combattants, pour la suite de l'aventure : ce qui reste de leurs effets est de nouveau en secondes, et le budget d'un tour est oublié.

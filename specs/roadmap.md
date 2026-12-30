@@ -2,16 +2,149 @@
 
 Ce qui reste à faire, dans l'ordre. Ce qui est fait est au [journal](journal.md).
 
-Les règles s'appuient sur `fdw-kit` et `fdw-tgk`, qui avancent d'abord (leurs propres roadmaps).
+Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage à une campagne entière. Les règles s'appuient sur `fdw-kit` et `fdw-tgk`, qui avancent d'abord : ce qui n'est pas propre à D&D y entre par leurs propres roadmaps, au début du lot qui en a besoin.
 
-## Lot 3 : publier la documentation
+## Les choix
 
-La CI publie la documentation à chaque push sur `main`. Il reste à :
+- **L'édition : celle de 2024 seule**, comme `combat` et `equipment` l'ont déjà choisi. Suivre aussi celle de 2014 doublerait chaque règle et chaque catalogue.
+- **Le contenu : celui du SRD 5.2.1 seul**, publié sous [CC-BY-4.0](https://www.dndbeyond.com/srd), avec son attribution. Il a les 12 classes avec une sous-classe chacune, mais pas tout le contenu des livres : ni l'artificier, ni le tyrannœil. Le reste s'ajoute par un jeu, avec la même API.
+- **Les règles et le contenu sont séparés.** Les packages de règles n'ont aucun catalogue. Le contenu va dans `@fdw-dnd5/srd`, une entrée par domaine (`srd/spells`, `srd/monsters`…). Les identifiants sont en anglais, les noms en anglais et en français.
 
-- choisir « GitHub Actions » comme source dans les réglages du dépôt (Settings > Pages) ;
-- voir la CI verte sur GitHub, avec `actions/checkout@v7` ;
-- vérifier le site en ligne : `https://benjamin-fukdawurld.github.io/fdw-dnd5/`.
+## Vue d'ensemble
+
+| Lot | Sujet                                      | Packages                     | Dépend de |
+| --- | ------------------------------------------ | ---------------------------- | --------- |
+| 5   | Le combat complet                          | `combat`, `equipment`, `srd` |           |
+| 6   | La carte et les positions                  | `space`, `@fdw-tgk/grid`     | 5         |
+| 7   | Créer un personnage et le faire évoluer    | `character`, `srd`           |           |
+| 8   | L'inventaire, les repos et la santé        | `equipment`, `rest`          | 7         |
+| 9   | La magie : le moteur                       | `magic`                      | 5, 6, 8   |
+| 10  | La magie : les sorts                       | `srd`                        | 9         |
+| 11  | Les classes                                | `classes`, `srd`             | 7, 8, 10  |
+| 12  | Les monstres et les rencontres             | `monsters`, `srd`            | 6, 10     |
+| 13  | Les objets magiques                        | `equipment`, `srd`           | 8, 10     |
+| 14  | L'exploration et les interactions sociales | `adventure`                  | 6, 8      |
+| 15  | La campagne                                | `campaign`                   | tous      |
+
+Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
+
+## Lot 5 : le combat complet
+
+**Étape 1, les actions et les attaques**
+
+- Les actions qui manquent : aider, se cacher, se désengager, se tenir prêt, influencer, étudier, chercher, utiliser un objet.
+- L'attaque d'opportunité, par une décision d'`effects`.
+- L'attaque à mains nues : les dégâts, la lutte, la bousculade ; s'échapper d'une lutte et traîner une créature.
+- Le combat à deux armes, les propriétés `heavy`, `light` et `loading`, une arme sans dé (la sarbacane), les armes improvisées.
+- Les bottes d'arme de 2024 (`cleave`, `graze`, `nick`, `push`, `sap`, `slow`, `topple`, `vex`).
+- Assommer au lieu de tuer.
+
+**Étape 2, les créatures et leur milieu**
+
+- La taille, les sens et les autres vitesses : nager, grimper, voler, creuser.
+- Le saut, la chute, le combat monté, le combat sous l'eau.
+- Les abris, donnés par le jeu avant le lot 6.
+- Le retour d'un mort dans les tours, d'abord dans `@fdw-tgk/turn`, où `leave` est définitif.
+- Le premier catalogue de `srd` : les armes, les armures et les boucliers.
+
+## Lot 6 : la carte et les positions
+
+Facultative : sans carte, le jeu donne toujours les distances et les cibles lui-même.
+
+- `@fdw-tgk/grid`, sans règle de D&D : les cases, les distances, les obstacles, la ligne de vue, le chemin le plus court.
+- L'espace occupé par taille, l'allonge, le terrain difficile, passer à travers une créature, se glisser dans un passage étroit.
+- Les abris et ce que chacun voit, calculés d'après la carte.
+- **Les zones d'effet** : cône, cube, cylindre, émanation, ligne, sphère, et les créatures touchées.
+- Les déplacements forcés et la téléportation ; l'attaque d'opportunité déclenchée par un déplacement.
+- La lumière et l'obscurité, la vision dans le noir, la vision aveugle, la vision véritable, la perception des vibrations.
+
+## Lot 7 : créer un personnage et le faire évoluer
+
+- Les caractéristiques : le tableau standard, l'achat par points, les dés.
+- L'espèce et ses traits, l'historique et ses augmentations de caractéristique, les langues, l'alignement.
+- **Les dons** : d'origine, généraux, styles de combat, faveurs épiques, avec leurs prérequis.
+- La maîtrise des outils et ses tests, avec la compétence qui s'y ajoute.
+- Les points d'expérience, le passage de niveau, l'augmentation de caractéristique, les points de vie tirés aux dés en option.
+- Le multiclassage : les prérequis et les maîtrises gagnées.
+- La création par étapes, avec les choix restants et leurs erreurs, pour qu'une interface puisse la suivre.
+- `srd` : les espèces, les historiques et les dons.
+
+## Lot 8 : l'inventaire, les repos et la santé
+
+- L'inventaire : les contenants, le poids et la capacité de charge, la monnaie, l'achat et la vente.
+- La force exigée par une armure lourde ; mettre et retirer une armure.
+- Le matériel d'aventurier et les consommables ; les outils et la fabrication.
+- **Le repos court et le repos long** : les dés de vie, les ressources d'`effects`, l'épuisement, l'interruption.
+- Les poisons, les maladies magiques, la faim, la soif, la suffocation.
+- `srd` : le matériel, les outils, les montures et les véhicules, les poisons.
+
+## Lot 9 : la magie, le moteur
+
+- Les emplacements de sort, la magie de pacte, le multiclassage des lanceurs.
+- Les sorts connus et préparés, les sorts mineurs, le livre de sorts, les rituels.
+- L'incantation en pipeline : le temps, la portée, les composantes (verbale, somatique, matérielle), le focaliseur, un seul emplacement dépensé par tour.
+- Le DD de sauvegarde et l'attaque de sort ; les cibles et les zones du lot 6.
+- **La concentration** : une seule à la fois, la sauvegarde aux dégâts, sa fin qui retire ses effets.
+- Lancer à un niveau supérieur, l'amélioration des sorts mineurs avec le niveau.
+- Les réactions magiques (Bouclier, Contresort) et la dissipation.
+- Lancer en armure non maîtrisée.
+- Une dizaine de sorts choisis pour couvrir chaque mécanisme, avant le catalogue.
+
+## Lot 10 : la magie, les sorts
+
+Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 3, les niveaux 4 à 6, les niveaux 7 à 9.
+
+- Un sort courant se décrit en données ; seul un sort à part demande du code.
+- Un sort dont l'effet revient au meneur (Souhait, Illusion majeure) donne ses cibles, sa durée et son texte, et laisse le jeu trancher.
+- Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12.
+- Un test vérifie que le catalogue est complet, et liste les sorts sans automatisme.
+
+## Lot 11 : les classes
+
+- Le moteur : les tables de progression, les capacités par niveau, la sous-classe, les choix à faire et à refaire.
+- **Étape 1, les martiaux** : barbare, guerrier, moine, roublard.
+- **Étape 2, les demi-lanceurs et le soutien** : paladin, rôdeur, barde, clerc.
+- **Étape 3, les lanceurs** : druide, ensorceleur, magicien, occultiste. La forme sauvage du druide attend le lot 12.
+- Chaque classe va du niveau 1 au niveau 20, avec sa sous-classe du SRD et un personnage joué à plusieurs niveaux en test.
+
+## Lot 12 : les monstres et les rencontres
+
+**Étape 1, le moteur**
+
+- Le bloc de statistiques : le type, la taille, les sens, les défenses, les traits, les actions, le facteur de puissance.
+- Les attaques multiples, les capacités à recharge, les actions et résistances légendaires, les effets de repaire.
+- L'incantation des monstres, les groupes de monstres et leur initiative.
+- Le budget d'expérience d'une rencontre et sa difficulté.
+- Les invocations, les compagnons, les métamorphoses et la forme sauvage, avec les sorts et la capacité laissés en attente par les lots 10 et 11.
+
+**Étape 2, le catalogue** : tous les monstres du SRD, par facteur de puissance.
+
+## Lot 13 : les objets magiques
+
+- La rareté, l'identification, l'harmonisation et sa limite de trois objets.
+- Les charges et leur récupération, les objets maudits, les objets intelligents.
+- Les potions, les parchemins et les objets qui lancent un sort.
+- La fabrication d'un objet magique.
+- `srd` : tous les objets magiques.
+
+## Lot 14 : l'exploration et les interactions sociales
+
+- Le temps hors combat, le rythme de voyage, l'orientation, la recherche de nourriture, la marche forcée.
+- La discrétion et la perception hors combat, les tests de groupe.
+- Les objets et les structures : la classe d'armure, les points de vie, les portes et les serrures.
+- Les pièges, les dangers, les températures extrêmes, l'altitude.
+- L'attitude d'un personnage non joueur et l'influence.
+- Les véhicules, leur déplacement et leur combat.
+
+## Lot 15 : la campagne
+
+- Le groupe, les récompenses en expérience ou par étapes, les trésors.
+- Les activités entre deux aventures.
+- La sauvegarde et la reprise d'une partie, avec une version du format.
+- **L'épreuve finale** : une aventure courte jouée de bout en bout en test (création, exploration, dialogue, combats, repos, passage de niveau), et son tutoriel.
 
 ## Déscopé pour l'instant
 
 - La publication des packages sur npm. Les dépôts restent liés par leurs clones voisins.
+- Les règles de 2014, et le contenu hors du SRD.
+- Une application de jeu (table virtuelle, fiche en ligne) : ce dépôt fournit les règles, une application viendrait au-dessus.

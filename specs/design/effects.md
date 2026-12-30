@@ -1,0 +1,54 @@
+# `@fdw-dnd5/effects`
+
+Statut : implémenté le 29 décembre 2026 (lot 4).
+
+Le socle de tout ce qui dure : les effets actifs, les conditions, les durées, les ressources, et les décisions que les règles demandent au jeu. [`combat`](combat.md) les fait agir.
+
+**Hors périmètre** : les repos eux-mêmes (lot 8), la concentration (lot 9), les effets posés sur un lieu plutôt que sur une créature (lot 6), l'horloge d'une aventure (lot 14).
+
+## L'API
+
+```ts
+interface ActiveEffect {
+  id: string; // le nom de l'effet dans les règles
+  source: string | null;
+  until: { id; round; phase } | { seconds: number } | null;
+  endsOn: string[]; // 'attacks', 'takes-damage', 'long-rest'…
+  save: { ability; difficulty; phase } | null;
+  potency: number;
+  conditions: Condition[];
+  modifiers: { armorClass?; speed? };
+  data: Record<string, Scalar | Scalar[]>;
+}
+
+(createEffect, addEffect, removeEffect, applyingEffects, sumModifiers);
+(expireEffects, elapseEffects, endEffectsOn, effectsInTurns, effectsInTime);
+(conditionsOf, hasCondition, isIncapacitated);
+(lasting, inSeconds, toTurns, toTime);
+(createResource, spendResource, resourceLeft, recoverResources, inspire);
+
+type Decide = (
+  kind: 'reaction' | 'reroll' | 'choice',
+  question,
+  signal?,
+) => answer | null;
+(ask, declineAll, scriptedDecisions);
+
+function effectMiddleware(
+  { id, bySource },
+  { order, read, apply },
+): MiddlewareConfig;
+```
+
+## Les décisions
+
+- **Un effet vit sur la créature qui le porte**, et non dans une liste de l'état. Les fonctions pures de `combat` (la vitesse, la classe d'armure) le lisent donc sans rien d'autre, et un jet emporte l'état de ses deux créatures comme avant.
+- **Les données dans l'état, le comportement dans une définition.** L'état ne garde que le nom de l'effet. La définition s'enregistre une fois, pour tous les porteurs : rien à poser ni à retirer quand un effet commence ou finit, et un tour refusé défait l'effet comme le reste.
+- **Une condition est un effet qui porte son nom.** Une seule liste, une seule gestion des durées. Un sort qui paralyse porte la condition lui-même : elle finit avec lui.
+- **Un effet de même nom ne s'ajoute pas**, mais il reste dans la liste : il prend le relais si le plus fort finit avant lui. Les conditions, elles, comptent de toutes les sources : il faut savoir qui effraie, qui empoigne.
+- **Deux façons de compter le temps, jamais mélangées.** En combat, un moment précis (un tour, un round) : le journal ne change pas à chaque tour. Hors combat, des secondes. La conversion se fait à l'entrée et à la sortie ; les mélanger plante.
+- **Une durée convertie finit au début du tour où l'effet a commencé.** Une minute donne donc dix tours entiers à chacun.
+- **Un repos long vaut un repos court**, pour les effets comme pour les ressources.
+- **La recharge d'un monstre** (« 5–6 ») est une récupération au début du tour, avec un d6. Aucun dé n'est lancé pour une ressource pleine.
+- **Trois sortes de questions suffisent** : une réaction, un dé à relancer, un choix parmi des options. La liste est fermée, pour qu'une interface puisse toutes les traiter. `null` décline toujours ; une réponse qui n'était pas proposée plante.
+- **Un nom sans définition n'est pas une erreur** : beaucoup d'effets ne sont que des données. Une faute de frappe passe donc inaperçue ; les catalogues de `srd` le vérifieront.

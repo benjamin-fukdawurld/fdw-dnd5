@@ -2,7 +2,7 @@
 title: Combat
 description: Hit points, conditions, attacks and turns, with @fdw-dnd5/combat.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 `@fdw-dnd5/combat` makes [creatures](/fdw-dnd5/guides/character/) and their [equipment](/fdw-dnd5/guides/equipment/) fight. The state of the fight is a plain object; the `Combat` class changes it, in the turns of `@fdw-tgk/turn`. Where the rules differ, those of 2024 apply.
@@ -70,6 +70,11 @@ They all take the context of a middleware on the state.
 | `test(ctx, test)`                            | A saving throw or a check, made with `combatTest` |
 | `damage(ctx, request)`, `heal(ctx, request)` | Rolls, then applies                               |
 | `change(ctx, id, fn)`                        | Applies one of the functions below to a combatant |
+| `apply(ctx, id, effect)`                     | Puts an effect on a combatant                     |
+| `endOn(ctx, id, event)`                      | Ends the effects that an event ends               |
+| `use(ctx, id, resource, amount)`             | Uses up a resource                                |
+| `recover(ctx, id, event)`                    | Gives back the resources that an event does       |
+| `react(ctx, id, source)`                     | Offers a reaction; whether it was used            |
 
 A refused action changes nothing and costs nothing, and the turn goes on. The reason has a `code`:
 
@@ -81,6 +86,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 | `combat.out-of-range`                                   | Beyond the reach or the long range                 |
 | `combat.not-wielded`, `combat.no-free-hand`             | The weapon is not in hand, or needs the other one  |
 | `combat.no-ammunition`                                  | Nothing left to shoot                              |
+| `combat.no-resource`                                    | Not enough of a resource                           |
 | `combat.prevented`                                      | For the effects of your game                       |
 
 ## Attack
@@ -89,7 +95,7 @@ A refused action changes nothing and costs nothing, and the turn goes on. The re
 
 - `cost`: `'action'` by default, `'bonusAction'`, `'reaction'`, or `null` for a free attack. One action pays for `attacksPerAction` attacks.
 - `twoHands`: with both hands, for a versatile weapon.
-- `situation`: advantage, bonuses… Its `difficulty` replaces the armor class, for a target under cover.
+- `situation`: advantage, bonuses… Its `difficulty` replaces the armor class, for a target under cover: add the cover to `currentArmorClass(target)`.
 
 `wield(combatant, ids)` takes weapons in hand. A shield takes one hand; a weapon with the `natural` property, such as a bite, takes none.
 
@@ -128,11 +134,48 @@ The conditions act on the tests, the speed and the actions by themselves. Three 
 - a frightened creature is taken to see what frightens it;
 - a grapple does not end when the two move apart.
 
-`change` also takes `removeCondition`, `exhaust`, `grantTemporary`, `stabilize` and `wield`.
+A condition is an effect of its name, which may last until it is removed or end as any [effect](/fdw-dnd5/guides/effects/) does. `change` also takes `removeCondition`, `applyEffect`, `endEffect`, `exhaust`, `grantTemporary`, `stabilize` and `wield`.
 
 ## Effects
 
-An effect goes on one of the pipelines, between two steps:
+What an [effect](/fdw-dnd5/guides/effects/) does to its bearer is written once, moment by moment, then registered. Whoever bears an effect of this name, in the state, is concerned.
+
+```ts
+// Uncanny Dodge
+const uncannyDodge: EffectDefinition = {
+  id: 'uncanny-dodge',
+  onDamageTaken: {
+    apply: async (ctx, effect, combat) => {
+      const { target } = ctx.value.bearers;
+      if (await reactInRoll(ctx, target, effect.id, combat.decide)) {
+        ctx.update((draft) => {
+          draft.halved.push(effect.id);
+        });
+      }
+    },
+  },
+};
+combat.register(uncannyDodge);
+```
+
+| Moment                     | When                                               | On          |
+| -------------------------- | -------------------------------------------------- | ----------- |
+| `onTest`                   | The bearer rolls a d20 test, before the roll       | The test    |
+| `onTargeted`               | An attack is rolled against the bearer             | The test    |
+| `onDamageDealt`            | The bearer deals damage, before the roll           | The damage  |
+| `onDamageTaken`            | The bearer takes damage, before it is resolved     | The damage  |
+| `onHealed`                 | The bearer is healed, before the roll              | The healing |
+| `onAttack`                 | The bearer attacks, before the roll                | The state   |
+| `onAttacked`               | The bearer is attacked: rolled, not yet the damage | The state   |
+| `onTurnStart`, `onTurnEnd` | The turn of the bearer                             | The state   |
+
+`order` moves a moment elsewhere in its pipeline.
+
+On the state, `combat.react(ctx, id, name)` offers a reaction. The pipeline of a roll cannot reach the combatants: there, `reactInRoll` and `spendInRoll` write down what is used up in `spent`, and the fight pays it with the roll.
+
+### On the pipelines
+
+What belongs to no creature goes straight on a pipeline, between two steps:
 
 | Pipeline                   | Steps                                    | On                                         |
 | -------------------------- | ---------------------------------------- | ------------------------------------------ |
@@ -142,19 +185,20 @@ An effect goes on one of the pipelines, between two steps:
 | `combat.pipelines.attack`  | `attackOrder`: `check`, `roll`, `damage` | The whole state, with `pending.attack`     |
 
 ```ts
-// Uncanny Dodge
-combat.pipelines.damage.use({
-  source: 'uncanny-dodge',
-  order: before(damageOrder.resolve),
+combat.pipelines.test.use({
+  source: 'heat',
+  order: before(d20Order.roll),
   middleware: async (ctx) => {
-    if (ctx.value.target === 'doran') {
-      ctx.update((draft) => {
-        draft.halved.push('uncanny dodge');
-      });
-    }
+    ctx.update((draft) => {
+      draft.disadvantage.push('heat');
+    });
     await ctx.next();
   },
 });
 ```
 
-`combat.removeBySource(source)` removes an effect everywhere. The penalties of an armor are an effect too: `combat.pipelines.test.use(gearEffect('doran', gear))`.
+`combat.removeBySource(source)` removes it everywhere. The penalties of an armor are one of those: `combat.pipelines.test.use(gearEffect('doran', gear))`.
+
+## After the fight
+
+`afterFight(state)` gives the combatants back, for the rest of the adventure: what their effects have left is in seconds again, and the budget of a turn is forgotten.

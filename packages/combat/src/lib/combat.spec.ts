@@ -5,6 +5,7 @@ import {
   type Situation,
 } from '@fdw-dnd5/character';
 import { d20Order, d20Pipeline } from '@fdw-dnd5/core';
+import { conditionsOf, type Condition } from '@fdw-dnd5/effects';
 import { createGear, type Weapon } from '@fdw-dnd5/equipment';
 import {
   Pipeline,
@@ -37,7 +38,6 @@ import {
   type CombatTest,
   type Combatant,
   type CombatantInput,
-  type Condition,
   type DamageRequest,
 } from '../index.js';
 
@@ -820,7 +820,7 @@ describe('the actions', () => {
       await combat.standUp(ctx, 'mira');
       expect((await combat.standUp(ctx, 'mira')).status).toBe('success');
     });
-    expect(combatants['mira'].conditions).toEqual([]);
+    expect(combatants['mira'].effects).toEqual([]);
     expect(combatants['mira'].budget.moved).toBe(22);
   });
 
@@ -931,7 +931,7 @@ describe('a turn', () => {
     const combat = new Combat(loadedRoller([]));
     let during: string[] = [];
     const list = (state: CombatState) =>
-      state.combatants['orc'].conditions.map(({ condition }) => condition);
+      conditionsOf(state.combatants['orc']).map(({ condition }) => condition);
     combat.turn.actions.use({
       source: 'game',
       order: step,

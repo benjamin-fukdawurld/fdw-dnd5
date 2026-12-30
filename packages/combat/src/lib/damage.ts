@@ -1,8 +1,10 @@
 import type { Bonus } from '@fdw-dnd5/core';
+import { declineAll, hasCondition, type Decide } from '@fdw-dnd5/effects';
 import type { DamageType } from '@fdw-dnd5/equipment';
 import { Pipeline, defineOrders } from '@fdw-kit/pipeline';
 import { parseDice, rollDice, type Dice, type Roller } from '@fdw-tgk/dice';
-import { hasCondition } from './conditions.js';
+import { statusOf } from './combatant.js';
+import { offerInspiration } from './offers.js';
 import { COMBAT_RULES } from './tests.js';
 import type {
   CombatRefusal,
@@ -35,7 +37,7 @@ function sumBonuses(bonuses: readonly Bonus[]): number {
   return sum(bonuses.map(({ value }) => value));
 }
 
-/** Damage ready to be rolled against a target. */
+/** Damage ready to be rolled against a target; `dealer` is who attacks. */
 export function createDamage(
   target: Combatant,
   {
@@ -44,11 +46,16 @@ export function createDamage(
     halved = [],
     parts,
   }: Omit<DamageRequest, 'target'>,
+  dealer: Combatant | null = null,
 ): Damage {
   const { resistances, vulnerabilities, immunities } = target.defenses;
   return {
     target: target.creature.id,
     attacker,
+    bearers: {
+      target: statusOf(target),
+      attacker: dealer && statusOf(dealer),
+    },
     critical,
     parts: parts.map(({ dice, type, bonuses = [], rolls = [] }) => ({
       dice: read(dice),
@@ -59,6 +66,7 @@ export function createDamage(
     halved,
     defenses: { resistances, vulnerabilities, immunities },
     resistsAll: hasCondition(target, 'petrified'),
+    spent: [],
     result: null,
   };
 }
@@ -100,6 +108,7 @@ export function resolveDamage({
  */
 export function damagePipeline(
   roller: Roller,
+  decide: Decide = declineAll,
 ): Pipeline<Damage, CombatRefusal> {
   const pipeline = new Pipeline<Damage, CombatRefusal>();
   pipeline.use({
@@ -121,6 +130,25 @@ export function damagePipeline(
           draft.parts[index].rolls = [...rolls];
         });
       });
+      // Dice rolled for several targets are not those of this one.
+      const own = parts.flatMap(({ dice: { faces }, rolls }, part) =>
+        rolls.length > 0
+          ? []
+          : thrown[part].map((roll, index) => ({ faces, roll, part, index })),
+      );
+      const chosen = await offerInspiration(
+        ctx,
+        ctx.value.bearers.attacker,
+        own.map(({ faces, roll }) => ({ faces, roll })),
+        decide,
+      );
+      if (chosen !== null) {
+        const { faces, part, index } = own[chosen];
+        const { total } = rollDice(`1d${faces}`, roller);
+        ctx.update((draft) => {
+          draft.parts[part].rolls[index] = total;
+        });
+      }
       await ctx.next();
     },
   });
@@ -139,16 +167,18 @@ export function damagePipeline(
   return pipeline;
 }
 
-export function createHealing({
-  target,
-  dice,
-  bonuses = [],
-}: HealingRequest): Healing {
+/** Healing ready to be rolled for a target. */
+export function createHealing(
+  target: Combatant,
+  { dice, bonuses = [] }: Omit<HealingRequest, 'target'>,
+): Healing {
   return {
-    target,
+    target: target.creature.id,
+    bearer: statusOf(target),
     dice: dice === undefined ? null : read(dice),
     bonuses,
     rolls: [],
+    spent: [],
     total: null,
   };
 }

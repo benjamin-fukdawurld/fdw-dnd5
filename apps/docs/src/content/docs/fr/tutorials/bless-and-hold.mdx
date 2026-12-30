@@ -1,0 +1,18 @@
+---
+title: Bénir et immobiliser
+description: Deux sorts qui durent, un dé relancé et une sauvegarde qui libère.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Mira a béni Doran avant le combat. À son premier tour, elle immobilise l'orc, et il frappe. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="effects" />
+
+1. **La bénédiction vient d'avant.** Elle a été lancée pour une minute. `begin` la compte en tours : dix rounds, à partir du premier tour de Doran, puisque Mira ne combat pas.
+2. **Immobilisation de personne n'est que des données.** `conditions` paralyse l'orc, et `save` lui donne une issue. L'attaque a d'elle-même l'avantage, et toucher de si près est un coup critique.
+3. **Doran relance.** Il a l'inspiration héroïque : `decide` est donc interrogée sur ses deux d20. Il relance le 3, obtient 14, et n'a plus d'inspiration.
+4. **La bénédiction agit.** `bless` est enregistrée une fois, pour quiconque la porte : son d4 est compris dans le 21.
+5. **L'orc se libère.** Il rate sa première sauvegarde, avec un 9. Au round 2, un 16 met fin à l'effet, et la condition part avec lui.
+
+Ensuite : les durées, les ressources et les décisions, dans le [guide des effets](/fdw-dnd5/fr/guides/effects/).

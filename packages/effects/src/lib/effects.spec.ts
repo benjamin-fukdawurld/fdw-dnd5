@@ -1,0 +1,251 @@
+import { Pipeline, defineOrders } from '@fdw-kit/pipeline';
+import {
+  addEffect,
+  applyingEffects,
+  conditionsOf,
+  createEffect,
+  effectMiddleware,
+  effectSource,
+  effectsInTime,
+  effectsInTurns,
+  elapseEffects,
+  endEffectsOn,
+  expireEffects,
+  hasCondition,
+  inSeconds,
+  isIncapacitated,
+  lasting,
+  removeEffect,
+  sumModifiers,
+  toTime,
+  toTurns,
+  type ActiveEffect,
+  type EffectInput,
+} from '../index.js';
+
+const names = (effects: readonly ActiveEffect[]) =>
+  effects.map(({ id, source }) => `${id}/${source}`);
+const from = (id: string, source: string, more: Partial<EffectInput> = {}) =>
+  createEffect({ id, source, ...more });
+const point = { id: 'orc', round: 2, phase: 'end' } as const;
+
+describe('an effect', () => {
+  it('has a default for all but its name', () => {
+    expect(createEffect({ id: 'bless' })).toEqual({
+      id: 'bless',
+      source: null,
+      until: null,
+      endsOn: [],
+      save: null,
+      potency: 0,
+      conditions: [],
+      modifiers: {},
+      data: {},
+    });
+  });
+
+  it.each<[string, Partial<EffectInput>]>([
+    ['end', { until: { seconds: 0 } }],
+    ['end', { until: { ...point, round: 1.5 } }],
+    [
+      'difficulty',
+      { save: { ability: 'wisdom', difficulty: NaN, phase: 'end' } },
+    ],
+    ['potency', { potency: Infinity }],
+    ['condition', { conditions: ['sleepy' as 'prone'] }],
+    ['speed', { modifiers: { speed: 2.5 } }],
+  ])('refuses: %s', (what, input) => {
+    expect(() => createEffect({ id: 'x', ...input })).toThrow(
+      `Invalid ${what} of "x"`,
+    );
+  });
+
+  it('replaces the same one from the same source only', () => {
+    let effects = [from('hex', 'ana'), from('hex', 'bo')];
+    effects = addEffect(effects, from('hex', 'ana', { potency: 2 }));
+    expect(names(effects)).toEqual(['hex/bo', 'hex/ana']);
+    expect(effects[1].potency).toBe(2);
+  });
+
+  it('is removed whole, or for one source', () => {
+    const effects = [from('hex', 'ana'), from('hex', 'bo')];
+    expect(names(removeEffect(effects, 'hex', 'ana'))).toEqual(['hex/bo']);
+    expect(removeEffect(effects, 'hex')).toEqual([]);
+    expect(removeEffect(effects, 'bless')).toBe(effects);
+  });
+});
+
+describe('two effects of one name', () => {
+  const weak = from('aid', 'ana', { modifiers: { speed: 5 } });
+  const strong = from('aid', 'bo', { potency: 1, modifiers: { speed: 10 } });
+
+  it('do not add up: the strongest counts', () => {
+    for (const effects of [
+      [weak, strong],
+      [strong, weak],
+    ]) {
+      expect(applyingEffects(effects)).toEqual([strong]);
+      expect(sumModifiers(effects, 'speed')).toBe(10);
+    }
+    expect(sumModifiers([weak, strong], 'armorClass')).toBe(0);
+  });
+
+  it('count for the latest when they are equal', () => {
+    const effects = [from('aid', 'ana'), from('aid', 'bo')];
+    expect(names(applyingEffects(effects))).toEqual(['aid/bo']);
+  });
+
+  it('count once for each source when the definition says so', () => {
+    const applying = applyingEffects([weak, strong], { bySource: true });
+    expect(applying).toEqual([weak, strong]);
+  });
+
+  it('leave those of other names alone', () => {
+    const effects = [strong, from('haste', 'ana', { modifiers: { speed: 5 } })];
+    expect(sumModifiers(effects, 'speed')).toBe(15);
+  });
+});
+
+describe('the conditions', () => {
+  const held = from('hold-person', 'ana', { conditions: ['paralyzed'] });
+
+  it('come from the effects', () => {
+    const effects = [held, from('prone', 'bo', { conditions: ['prone'] })];
+    expect(conditionsOf({ effects })).toEqual([
+      { condition: 'paralyzed', source: 'ana', until: null },
+      { condition: 'prone', source: 'bo', until: null },
+    ]);
+    expect(hasCondition({ effects }, 'blinded', 'prone')).toBe(true);
+    expect(hasCondition({ effects }, 'blinded')).toBe(false);
+  });
+
+  it('incapacitate, or not', () => {
+    expect(isIncapacitated({ effects: [held] })).toBe(true);
+    const prone = from('prone', 'bo', { conditions: ['prone'] });
+    expect(isIncapacitated({ effects: [prone] })).toBe(false);
+  });
+});
+
+describe('a duration', () => {
+  it('is counted in seconds', () => {
+    expect(inSeconds({ amount: 1, unit: 'round' })).toBe(6);
+    expect(inSeconds({ amount: 10, unit: 'minute' })).toBe(600);
+    expect(lasting({ amount: 8, unit: 'hour' })).toEqual({ seconds: 28_800 });
+    expect(inSeconds({ amount: 2, unit: 'day' })).toBe(172_800);
+    expect(() => inSeconds({ amount: 0, unit: 'day' })).toThrow(
+      'Invalid duration: 0 day',
+    );
+  });
+
+  it('becomes rounds, rounded up', () => {
+    const now = { id: 'ana', round: 3 };
+    expect(toTurns({ seconds: 60 }, now)).toEqual({
+      id: 'ana',
+      round: 13,
+      phase: 'start',
+    });
+    expect(toTurns({ seconds: 7 }, now)).toMatchObject({ round: 5 });
+    expect(toTurns(point, now)).toBe(point);
+  });
+
+  it('becomes seconds again, unless it is about to end', () => {
+    expect(toTime({ id: 'ana', round: 13, phase: 'start' }, 5)).toEqual({
+      seconds: 48,
+    });
+    expect(toTime(point, 2)).toBeNull();
+    expect(toTime({ seconds: 5 }, 2)).toEqual({ seconds: 5 });
+  });
+
+  it('goes from one count to the other for a whole list', () => {
+    const effects = [
+      from('bless', 'ana', { until: { seconds: 60 } }),
+      from('curse', 'bo'),
+    ];
+    const inTurns = effectsInTurns(effects, { id: 'ana', round: 1 });
+    expect(inTurns[0].until).toEqual({ id: 'ana', round: 11, phase: 'start' });
+    expect(effectsInTime(inTurns, 1)).toEqual(effects);
+    expect(names(effectsInTime(inTurns, 11))).toEqual(['curse/bo']);
+  });
+});
+
+describe('the end of an effect', () => {
+  it.each([
+    ['another turn', 'mira', 2, 'end', false],
+    ['the start of the turn', 'orc', 2, 'start', false],
+    ['the round before', 'orc', 1, 'end', false],
+    ['its time', 'orc', 2, 'end', true],
+    ['the round after, if the orc is gone', 'mira', 3, 'start', true],
+  ] as const)('in a fight: %s', (_, id, round, phase, over) => {
+    const effects = [from('curse', 'bo'), from('x', 'ana', { until: point })];
+    const left = expireEffects(effects, { id, round, phase });
+    expect(left).toHaveLength(over ? 1 : 2);
+    if (!over) expect(left).toBe(effects);
+  });
+
+  it('comes with time, outside of a fight', () => {
+    const effects = [
+      from('curse', 'bo'),
+      from('bless', 'ana', { until: { seconds: 60 } }),
+    ];
+    expect(elapseEffects(effects, 59)[1].until).toEqual({ seconds: 1 });
+    expect(names(elapseEffects(effects, 60))).toEqual(['curse/bo']);
+    expect(() => elapseEffects(effects, -1)).toThrow('Invalid time: -1');
+  });
+
+  it('crashes when the two counts are mixed', () => {
+    const seconds = [from('bless', 'ana', { until: { seconds: 60 } })];
+    expect(() => expireEffects(seconds, point)).toThrow('ends in seconds');
+    const turns = [from('bless', 'ana', { until: point })];
+    expect(() => elapseEffects(turns, 6)).toThrow('ends in turns');
+  });
+
+  it('comes early with an event, a long rest being a short one too', () => {
+    const effects = [
+      from('invisibility', 'ana', { endsOn: ['attacks'] }),
+      from('song', 'ana', { endsOn: ['short-rest'] }),
+      from('aid', 'ana', { endsOn: ['long-rest'] }),
+    ];
+    expect(names(endEffectsOn(effects, 'attacks'))).toEqual([
+      'song/ana',
+      'aid/ana',
+    ]);
+    expect(endEffectsOn(effects, 'short-rest')).toHaveLength(2);
+    expect(endEffectsOn(effects, 'long-rest')).toHaveLength(1);
+    expect(endEffectsOn(effects, 'dawn')).toBe(effects);
+  });
+});
+
+describe('effectMiddleware', () => {
+  interface Value {
+    effects: ActiveEffect[];
+    seen: string[];
+  }
+  const { step } = defineOrders(['step']);
+
+  function run(effects: ActiveEffect[], bySource: boolean) {
+    const pipeline = new Pipeline<Value>();
+    pipeline.use(
+      effectMiddleware<Value>(
+        { id: 'mark', bySource },
+        {
+          order: step,
+          read: (value) => value.effects,
+          apply: (ctx, { source }) =>
+            ctx.update((draft) => {
+              draft.seen.push(String(source));
+            }),
+        },
+      ),
+    );
+    return { pipeline, result: pipeline.run({ effects, seen: [] }) };
+  }
+  const marks = [from('mark', 'ana'), from('mark', 'bo'), from('aid', 'cy')];
+
+  it('applies what counts, and leaves the value alone without it', async () => {
+    const { pipeline, result } = run(marks, false);
+    expect((await result).value.seen).toEqual(['bo']);
+    expect((await run(marks, true).result).value.seen).toEqual(['ana', 'bo']);
+    expect((await run([marks[2]], true).result).value.seen).toEqual([]);
+    expect(pipeline.removeBySource(effectSource('mark'))).toBe(1);
+  });
+});

@@ -1,0 +1,18 @@
+---
+title: Bless and hold
+description: Two spells that last, a die rerolled and a save that sets free.
+---
+
+import Example from '../../../components/Example.astro';
+
+Mira has blessed Doran before the fight. In his first turn, she holds the orc, and he strikes. The dice are loaded, so that the fight is always the same.
+
+<Example name="effects" />
+
+1. **Bless comes from before.** It was cast for a minute. `begin` counts it in turns: ten rounds, from the first turn of Doran, since Mira does not fight.
+2. **Hold Person is only data.** `conditions` paralyzes the orc, and `save` gives it a way out. The attack has advantage by itself, and a hit from this close is critical.
+3. **Doran rerolls.** He holds Heroic Inspiration, so `decide` is asked about his two d20s. He rerolls the 3 into a 14, and the inspiration is gone.
+4. **Bless acts.** `bless` is registered once, for whoever bears it: its d4 is in the 21.
+5. **The orc breaks free.** It fails its first save, with a 9. In round 2, a 16 ends the effect, and the condition goes with it.
+
+Next: durations, resources and decisions, in the [guide to effects](/fdw-dnd5/guides/effects/).

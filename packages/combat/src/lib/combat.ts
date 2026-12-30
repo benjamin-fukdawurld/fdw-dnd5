@@ -1,14 +1,36 @@
-import type { Situation } from '@fdw-dnd5/character';
-import { d20Pipeline } from '@fdw-dnd5/core';
+import { savingThrow, type Situation } from '@fdw-dnd5/character';
+import { d20Order, d20Pipeline } from '@fdw-dnd5/core';
+import {
+  ask,
+  conditionsOf,
+  createEffect,
+  declineAll,
+  effectSource,
+  effectsInTime,
+  effectsInTurns,
+  endEffectsOn,
+  expireEffects,
+  hasCondition,
+  isIncapacitated,
+  recoverResources,
+  resourceLeft,
+  spendResource,
+  toTurns,
+  type Decide,
+  type EffectInput,
+  type EndingEvent,
+  type Recovery,
+} from '@fdw-dnd5/effects';
 import { weaponDamage, type Weapon } from '@fdw-dnd5/equipment';
 import {
   Pipeline,
+  after,
   defineOrders,
   type IMiddlewareContext,
   type Middleware,
   type RunResult,
 } from '@fdw-kit/pipeline';
-import type { Roller } from '@fdw-tgk/dice';
+import { rollDice, type Roller } from '@fdw-tgk/dice';
 import { Turn, createCursor, leave } from '@fdw-tgk/turn';
 import {
   checkCount,
@@ -16,13 +38,14 @@ import {
   freeHands,
   freshBudget,
   movementLeft,
+  statusOf,
 } from './combatant.js';
 import {
+  applyEffect,
   currentSpeed,
-  expireConditions,
-  hasCondition,
-  isIncapacitated,
+  endEffect,
   removeCondition,
+  withEffects,
 } from './conditions.js';
 import {
   createDamage,
@@ -30,6 +53,7 @@ import {
   damagePipeline,
   healingPipeline,
 } from './damage.js';
+import { registerEffect, type EffectDefinition } from './definitions.js';
 import {
   failDeathSave,
   isDying,
@@ -37,9 +61,11 @@ import {
   regainHitPoints,
   takeDamage,
 } from './hit-points.js';
+import { offerInspiration, pay } from './offers.js';
 import {
   COMBAT_RULES,
   attackTest,
+  combatTest,
   conditionsEffect,
   deathSaveTest,
   initiativeTest,
@@ -58,14 +84,15 @@ import type {
   DamageRequest,
   Healing,
   HealingRequest,
+  Spendable,
 } from './types.js';
 
 /** The steps of an attack: may it be made, does it hit, what does it do. */
 export const attackOrder = defineOrders(['check', 'roll', 'damage']);
 
 /** What the rules do in the phases of a turn, to place an effect around. */
-export const startOrder = defineOrders(['refresh', 'death-save']);
-export const endOrder = defineOrders(['expire']);
+export const startOrder = defineOrders(['refresh', 'saves', 'death-save']);
+export const endOrder = defineOrders(['saves', 'expire']);
 
 const actionOrder = defineOrders(['action']);
 
@@ -89,6 +116,22 @@ function valueOf<T>(
   run: Result<T>,
 ): T {
   return run.status === 'failure' ? ctx.refuse(run.reason) : run.value;
+}
+
+/**
+ * The combatants once the fight is over: what they have left is counted in
+ * seconds again, and the budget of a turn is forgotten.
+ */
+export function afterFight({
+  combatants,
+  turn: { round },
+}: Pick<CombatState, 'combatants' | 'turn'>): Combatant[] {
+  return Object.values(combatants).map((combatant) => ({
+    ...combatant,
+    effects: effectsInTime(combatant.effects, round),
+    dodging: false,
+    budget: freshBudget(),
+  }));
 }
 
 /** Takes the first of these weapons out of the hands. */
@@ -116,17 +159,62 @@ export class Combat<C extends CombatState = CombatState> {
     readonly attack: Pipeline<C, CombatRefusal>;
   };
 
-  constructor(roller: Roller) {
+  /** How the players answer; without it, nothing optional is used. */
+  readonly decide: Decide;
+  private readonly registered = new Set<string>();
+
+  constructor(
+    readonly roller: Roller,
+    { decide = declineAll }: { decide?: Decide } = {},
+  ) {
+    this.decide = decide;
     const test = d20Pipeline<CombatTest, CombatRefusal>(roller);
     test.use(conditionsEffect());
+    test.use({
+      label: 'Heroic Inspiration',
+      source: COMBAT_RULES,
+      order: after(d20Order.roll),
+      middleware: async (ctx) => {
+        const dice = ctx.value.rolls.map((roll) => ({ faces: 20, roll }));
+        const index = await offerInspiration(
+          ctx,
+          ctx.value.roller,
+          dice,
+          decide,
+        );
+        if (index !== null) {
+          const { total } = rollDice('1d20', roller);
+          ctx.update((draft) => {
+            draft.rolls[index] = total;
+          });
+        }
+        await ctx.next();
+      },
+    });
     this.pipelines = {
       test,
-      damage: damagePipeline(roller),
+      damage: damagePipeline(roller, decide),
       healing: healingPipeline(roller),
       attack: new Pipeline<C, CombatRefusal>(),
     };
     this.registerAttack();
     this.registerTurn();
+  }
+
+  /** Makes the effects of a name act, whoever bears them. */
+  register(definition: EffectDefinition<C>): this {
+    if (this.registered.has(definition.id)) {
+      throw new Error(`"${definition.id}" is already registered`);
+    }
+    this.registered.add(definition.id);
+    registerEffect(this, definition);
+    return this;
+  }
+
+  /** Forgets a definition; the effects of its name do nothing any more. */
+  unregister(id: string): void {
+    this.registered.delete(id);
+    this.removeBySource(effectSource(id));
   }
 
   /** Removes what a source registered, in the pipelines and the turn. */
@@ -145,11 +233,14 @@ export class Combat<C extends CombatState = CombatState> {
    * Rolls initiative and gives the state of a new fight, with the tests, by
    * descending initiative. Ties go to the higher dexterity, then to the order
    * given. `situations` are by id: a surprised creature has disadvantage.
+   * What the effects have left is counted in turns from there.
    */
   async begin(
     combatants: readonly Combatant[],
     situations: Readonly<Record<string, Situation>> = {},
   ): Promise<{ state: CombatState; initiative: CombatTest[] }> {
+    const ids = combatants.map(({ creature }) => creature.id);
+    const ready: Record<string, Combatant> = {};
     const rolled: { test: CombatTest; dexterity: number; total: number }[] = [];
     for (const combatant of combatants) {
       const { id, abilities } = combatant.creature;
@@ -161,6 +252,15 @@ export class Combat<C extends CombatState = CombatState> {
       if (result.status === 'failure' || typeof total !== 'number') {
         throw new Error(`"${id}" has no initiative`);
       }
+      const paid = result.value.spent.reduce(pay, combatant);
+      ready[id] = {
+        ...paid,
+        effects: paid.effects.flatMap((effect) => {
+          const { source } = effect;
+          const anchor = source !== null && ids.includes(source) ? source : id;
+          return effectsInTurns([effect], { id: anchor, round: 1 });
+        }),
+      };
       rolled.push({
         test: result.value,
         dexterity: abilities.dexterity,
@@ -179,9 +279,7 @@ export class Combat<C extends CombatState = CombatState> {
           })),
         ),
         events: [],
-        combatants: Object.fromEntries(
-          combatants.map((combatant) => [combatant.creature.id, combatant]),
-        ),
+        combatants: ready,
         pending: { attack: null, test: null, damage: null, healing: null },
       },
       initiative: rolled.map(({ test }) => test),
@@ -215,12 +313,14 @@ export class Combat<C extends CombatState = CombatState> {
 
   /** Runs a d20 test, such as a saving throw made with `combatTest`. */
   test(ctx: Context<C>, test: CombatTest): Promise<Result<CombatTest>> {
-    return this.resolve(ctx, 'test', test, (child) =>
-      child.run(
+    return this.resolve(ctx, 'test', test, async (child) => {
+      const run = await child.run(
         this.pipelines.test,
         ({ pending }) => pending.test as CombatTest,
-      ),
-    );
+      );
+      if (run.status === 'success') this.settle(child, run.value);
+      return run;
+    });
   }
 
   /** Rolls damage and applies it to its target. */
@@ -228,13 +328,25 @@ export class Combat<C extends CombatState = CombatState> {
     ctx: Context<C>,
     { target, ...request }: DamageRequest,
   ): Promise<Result<Damage>> {
-    const damage = createDamage(findCombatant(ctx.value, target), request);
+    const { attacker = null } = request;
+    const { combatants } = ctx.value;
+    // Not everything that deals damage takes part: a trap does not.
+    const dealer =
+      attacker !== null && Object.hasOwn(combatants, attacker)
+        ? combatants[attacker]
+        : null;
+    const damage = createDamage(
+      findCombatant(ctx.value, target),
+      request,
+      dealer,
+    );
     return this.resolve(ctx, 'damage', damage, async (child) => {
       const run = await child.run(
         this.pipelines.damage,
         ({ pending }) => pending.damage as Damage,
       );
       if (run.status === 'failure') return run;
+      this.settle(child, run.value);
       const { result, critical } = run.value;
       if (!result) throw new Error('The damage was not resolved');
       if (result.total > 0 && !findCombatant(child.value, target).dead) {
@@ -245,6 +357,8 @@ export class Combat<C extends CombatState = CombatState> {
         this.change(child, target, (combatant) =>
           takeDamage(combatant, result.total, { critical }),
         );
+        this.endOn(child, target, 'takes-damage');
+        if (dealer) this.endOn(child, dealer.creature.id, 'deals-damage');
       }
       return run;
     });
@@ -253,17 +367,17 @@ export class Combat<C extends CombatState = CombatState> {
   /** Rolls healing and applies it to its target; the dead stay so. */
   heal(ctx: Context<C>, request: HealingRequest): Promise<Result<Healing>> {
     const { target } = request;
-    findCombatant(ctx.value, target);
     return this.resolve(
       ctx,
       'healing',
-      createHealing(request),
+      createHealing(findCombatant(ctx.value, target), request),
       async (child) => {
         const run = await child.run(
           this.pipelines.healing,
           ({ pending }) => pending.healing as Healing,
         );
         if (run.status === 'failure') return run;
+        this.settle(child, run.value);
         const { total } = run.value;
         if (total === null) throw new Error('The healing was not resolved');
         this.regain(child, target, total);
@@ -295,6 +409,68 @@ export class Combat<C extends CombatState = CombatState> {
       if (run.status === 'failure') return run;
       return { ...run, value: run.value.pending.attack as Attack };
     });
+  }
+
+  /**
+   * Puts an effect on a combatant. An end in seconds is counted in turns, from
+   * this one.
+   */
+  apply(ctx: Context<C>, id: string, input: EffectInput): void {
+    const effect = createEffect(input);
+    const { current, round } = ctx.value.turn;
+    const until =
+      effect.until && toTurns(effect.until, { id: current ?? id, round });
+    this.change(ctx, id, (value) => applyEffect(value, { ...effect, until }));
+  }
+
+  /** Ends what an event ends on a combatant: a rest, an attack made… */
+  endOn(ctx: Context<C>, id: string, event: EndingEvent): void {
+    this.change(ctx, id, (value) =>
+      withEffects(value, endEffectsOn(value.effects, event)),
+    );
+  }
+
+  /** Uses up a resource; refused when there is not enough of it. */
+  use(
+    ctx: Context<C>,
+    id: string,
+    resource: string,
+    amount = 1,
+  ): Promise<Result<C>> {
+    return this.act(ctx, `Use: ${resource}`, async (child) => {
+      const { resources } = findCombatant(child.value, id);
+      const left = resourceLeft(resources, resource);
+      if (left < amount) {
+        child.refuse({
+          code: 'combat.no-resource',
+          detail: { resource, left },
+        });
+      }
+      const spent = spendResource(resources, resource, amount);
+      this.change(child, id, (value) => ({ ...value, resources: spent }));
+    });
+  }
+
+  /** Gives back the resources that an event does. */
+  recover(ctx: Context<C>, id: string, event: Recovery['on']): void {
+    this.change(ctx, id, (value) => {
+      const resources = recoverResources(value.resources, event, this.roller);
+      return resources === value.resources ? value : { ...value, resources };
+    });
+  }
+
+  /**
+   * Offers a reaction to a creature that can use one, and uses it; whether it
+   * did. In the pipeline of a roll, `reactInRoll` does the same.
+   */
+  async react(ctx: Context<C>, id: string, source: string): Promise<boolean> {
+    if (!statusOf(findCombatant(ctx.value, id)).reaction) return false;
+    const question = { creature: id, source };
+    if (!(await ask(this.decide, 'reaction', question, ctx.signal))) {
+      return false;
+    }
+    this.pay(ctx, id, 'reaction');
+    return true;
   }
 
   /**
@@ -407,6 +583,37 @@ export class Combat<C extends CombatState = CombatState> {
     // The journal of the whole, with what was applied.
     if (done.status === 'failure') return done as Result<T>;
     return { ...(resolved as Result<T>), journal: done.journal };
+  }
+
+  /** Pays what was used up while a roll was being resolved. */
+  private settle(ctx: Context<C>, { spent }: Spendable): void {
+    for (const spending of spent) {
+      this.change(ctx, spending.creature, (value) => pay(value, spending));
+    }
+  }
+
+  /** Rolls again the saving throws that end the effects of a combatant. */
+  private async repeatSaves(
+    ctx: Context<C>,
+    phase: 'start' | 'end',
+  ): Promise<void> {
+    const id = ctx.value.turn.current as string;
+    const { dead, effects } = findCombatant(ctx.value, id);
+    if (dead) return;
+    for (const { id: effect, source, save } of effects) {
+      if (save?.phase !== phase) continue;
+      const combatant = findCombatant(ctx.value, id);
+      const { ability, difficulty } = save;
+      const test = savingThrow(combatant.creature, ability, { difficulty });
+      const { result } = valueOf(
+        ctx,
+        await this.test(ctx, combatTest(combatant, test)),
+      );
+      if (!result) throw new Error(`The save of "${effect}" was not resolved`);
+      if (result.success) {
+        this.change(ctx, id, (value) => endEffect(value, effect, source));
+      }
+    }
   }
 
   /** Changes a combatant in place, when nothing can follow from it. */
@@ -545,7 +752,7 @@ export class Combat<C extends CombatState = CombatState> {
           ctx.refuse({ code: 'combat.dead', detail: { id: request.target } });
         }
         if (
-          attacker.conditions.some(
+          conditionsOf(attacker).some(
             ({ condition, source: by }) =>
               condition === 'charmed' && by === request.target,
           )
@@ -591,6 +798,7 @@ export class Combat<C extends CombatState = CombatState> {
         ctx.update((draft) => {
           ((draft as CombatState).pending.attack as Attack).test = value;
         });
+        this.endOn(ctx, request.attacker, 'attacks');
         await ctx.next();
       },
     });
@@ -631,7 +839,9 @@ export class Combat<C extends CombatState = CombatState> {
       const { current, round } = ctx.value.turn;
       const until = { id: current as string, round, phase };
       for (const id of Object.keys(ctx.value.combatants)) {
-        this.change(ctx, id, (value) => expireConditions(value, until));
+        this.change(ctx, id, (value) =>
+          withEffects(value, expireEffects(value.effects, until)),
+        );
       }
     };
 
@@ -641,10 +851,24 @@ export class Combat<C extends CombatState = CombatState> {
       order: startOrder.refresh,
       middleware: async (ctx) => {
         expire(ctx, 'start');
-        this.edit(ctx, ctx.value.turn.current as string, (combatant) => {
+        const id = ctx.value.turn.current as string;
+        this.edit(ctx, id, (combatant) => {
           Object.assign(combatant.budget, freshBudget());
           combatant.dodging = false;
         });
+        if (!findCombatant(ctx.value, id).dead) {
+          this.recover(ctx, id, 'turn-start');
+        }
+        await ctx.next();
+      },
+    });
+
+    this.turn.start.use({
+      label: 'Repeated saving throws',
+      source,
+      order: startOrder.saves,
+      middleware: async (ctx) => {
+        await this.repeatSaves(ctx, 'start');
         await ctx.next();
       },
     });
@@ -671,6 +895,16 @@ export class Combat<C extends CombatState = CombatState> {
             );
           }
         }
+        await ctx.next();
+      },
+    });
+
+    this.turn.end.use({
+      label: 'Repeated saving throws',
+      source,
+      order: endOrder.saves,
+      middleware: async (ctx) => {
+        await this.repeatSaves(ctx, 'end');
         await ctx.next();
       },
     });

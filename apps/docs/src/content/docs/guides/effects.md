@@ -1,0 +1,88 @@
+---
+title: Effects
+description: What lasts on a creature, what it uses up and what it decides, with @fdw-dnd5/effects.
+sidebar:
+  order: 6
+---
+
+`@fdw-dnd5/effects` holds what lasts on a creature: a spell, a condition, a feature. An effect is plain data, so it is saved with the game, and undone with a refused action. [`@fdw-dnd5/combat`](/fdw-dnd5/guides/combat/) makes it act in a fight.
+
+## An effect
+
+```ts
+const holdPerson = createEffect({
+  id: 'hold-person',
+  source: 'mira',
+  until: lasting({ amount: 1, unit: 'minute' }),
+  conditions: ['paralyzed'],
+  save: { ability: 'wisdom', difficulty: 13, phase: 'end' },
+});
+```
+
+Only `id` is required.
+
+| Field        | Role                                                     |
+| ------------ | -------------------------------------------------------- |
+| `source`     | The id of a creature, or a name                          |
+| `until`      | When it ends; `null` until it is removed                 |
+| `endsOn`     | The events that end it early                             |
+| `save`       | A saving throw made again each turn, which ends it       |
+| `conditions` | What the bearer has as long as it lasts                  |
+| `modifiers`  | `armorClass` and `speed`, added to those of the bearer   |
+| `potency`    | Of two effects of one name, the higher one counts        |
+| `data`       | For its definition: the die of a feature, a chosen type… |
+
+Many effects need nothing more. One that changes rolls also has a [definition](/fdw-dnd5/guides/combat/#effects), registered once by its `id`. An effect whose name has no definition does only what its data says: check the spelling.
+
+## Two effects of one name
+
+They do not add up. `applyingEffects(effects)` gives those that count: the strongest of each name, or the latest of equals. The others stay, and take over when it ends. The same effect from the same source is replaced.
+
+A definition with `bySource: true` lets each source have its own, as for a mark that helps only who put it.
+
+## How long
+
+`lasting` counts in seconds. A fight counts in turns: `begin` and `Combat.apply` convert, and `afterFight` converts back. A round is 6 seconds; what is counted in turns this way ends at the start of a turn.
+
+`until` also takes a point of the fight, such as “until the end of its next turn”: `{ id: 'orc', round: 3, phase: 'end' }`.
+
+Outside of a fight, `elapseEffects(effects, seconds)` lets time go by, and `endEffectsOn(effects, 'long-rest')` ends what an event ends. A long rest counts as a short one too. A fight tells the bearers `attacks`, `deals-damage` and `takes-damage` by itself.
+
+## Resources
+
+What a creature can use up, by name:
+
+```ts
+const resources = {
+  'second-wind': createResource({
+    max: 2,
+    recovers: [
+      { on: 'short-rest', amount: 1 },
+      { on: 'long-rest', amount: 'all' },
+    ],
+  }),
+  // Recharge 5–6
+  'fire-breath': createResource({
+    max: 1,
+    recovers: [{ on: 'turn-start', amount: 'all', recharge: 5 }],
+  }),
+};
+```
+
+`spendResource` throws when there is not enough; `resourceLeft` tells. `recoverResources(resources, event, roller)` gives back what an event does; `amount` may be dice, such as `1d6+4`.
+
+`inspire(resources)` gives Heroic Inspiration, which is a resource too. In a fight, its holder is offered to reroll a die of its tests and of its damage.
+
+## Decisions
+
+The rules sometimes need an answer: use this reaction, reroll which die, choose which target. The game gives a function, which may take its time:
+
+```ts
+const decide: Decide = async (kind, question, signal) => {
+  // 'reaction' → true, 'reroll' → the index of a die, 'choice' → the options
+  return show(kind, question, signal); // null declines
+};
+const combat = new Combat(roller, { decide });
+```
+
+Without it, everything optional is declined. An answer that was not offered throws. For the tests, `scriptedDecisions` gives answers written in advance.

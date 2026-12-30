@@ -1,0 +1,88 @@
+---
+title: Les effets
+description: Ce qui dure sur une créature, ce qu'elle dépense et ce qu'elle décide, avec @fdw-dnd5/effects.
+sidebar:
+  order: 6
+---
+
+`@fdw-dnd5/effects` tient ce qui dure sur une créature : un sort, une condition, une capacité. Un effet est une simple donnée : il se sauvegarde avec la partie, et se défait avec une action refusée. [`@fdw-dnd5/combat`](/fdw-dnd5/fr/guides/combat/) le fait agir en combat.
+
+## Un effet
+
+```ts
+const holdPerson = createEffect({
+  id: 'hold-person',
+  source: 'mira',
+  until: lasting({ amount: 1, unit: 'minute' }),
+  conditions: ['paralyzed'],
+  save: { ability: 'wisdom', difficulty: 13, phase: 'end' },
+});
+```
+
+Seul `id` est obligatoire.
+
+| Champ        | Rôle                                                       |
+| ------------ | ---------------------------------------------------------- |
+| `source`     | L'identifiant d'une créature, ou un nom                    |
+| `until`      | Quand il finit ; `null` : quand on le retire               |
+| `endsOn`     | Les événements qui y mettent fin plus tôt                  |
+| `save`       | Un jet de sauvegarde refait à chaque tour, qui y met fin   |
+| `conditions` | Ce que le porteur subit tant qu'il dure                    |
+| `modifiers`  | `armorClass` et `speed`, ajoutés à ceux du porteur         |
+| `potency`    | De deux effets du même nom, le plus haut compte            |
+| `data`       | Pour sa définition : le dé d'une capacité, un type choisi… |
+
+Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a aussi une [définition](/fdw-dnd5/fr/guides/combat/#les-effets), enregistrée une fois sous son `id`. Un effet dont le nom n'a pas de définition ne fait que ce que disent ses données : vérifiez l'orthographe.
+
+## Deux effets du même nom
+
+Ils ne s'ajoutent pas. `applyingEffects(effects)` donne ceux qui comptent : le plus fort de chaque nom, ou le dernier à égalité. Les autres restent, et prennent le relais quand il finit. Le même effet venu de la même source est remplacé.
+
+Une définition avec `bySource: true` laisse à chaque source le sien, comme une marque qui n'aide que celui qui l'a posée.
+
+## La durée
+
+`lasting` compte en secondes. Un combat compte en tours : `begin` et `Combat.apply` convertissent, et `afterFight` fait l'inverse. Un round dure 6 secondes ; ce qui est ainsi compté en tours finit au début d'un tour.
+
+`until` accepte aussi un moment du combat, comme « jusqu'à la fin de son prochain tour » : `{ id: 'orc', round: 3, phase: 'end' }`.
+
+Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `deals-damage` et `takes-damage`.
+
+## Les ressources
+
+Ce qu'une créature peut dépenser, par nom :
+
+```ts
+const resources = {
+  'second-wind': createResource({
+    max: 2,
+    recovers: [
+      { on: 'short-rest', amount: 1 },
+      { on: 'long-rest', amount: 'all' },
+    ],
+  }),
+  // Recharge 5–6
+  'fire-breath': createResource({
+    max: 1,
+    recovers: [{ on: 'turn-start', amount: 'all', recharge: 5 }],
+  }),
+};
+```
+
+`spendResource` lève une erreur s'il n'y en a pas assez ; `resourceLeft` dit ce qui reste. `recoverResources(resources, event, roller)` rend ce qu'un événement rend ; `amount` peut être des dés, comme `1d6+4`.
+
+`inspire(resources)` donne l'inspiration héroïque, qui est aussi une ressource. En combat, qui la détient se voit proposer de relancer un dé de ses tests et de ses dégâts.
+
+## Les décisions
+
+Les règles ont parfois besoin d'une réponse : utiliser cette réaction, relancer quel dé, choisir quelle cible. Le jeu donne une fonction, qui peut prendre son temps :
+
+```ts
+const decide: Decide = async (kind, question, signal) => {
+  // 'reaction' → true, 'reroll' → le rang d'un dé, 'choice' → les options
+  return show(kind, question, signal); // null décline
+};
+const combat = new Combat(roller, { decide });
+```
+
+Sans elle, tout ce qui est facultatif est décliné. Une réponse qui n'était pas proposée lève une erreur. Pour les tests, `scriptedDecisions` donne des réponses écrites d'avance.

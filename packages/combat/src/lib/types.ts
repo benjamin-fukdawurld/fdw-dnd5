@@ -1,25 +1,9 @@
 import type { Creature, SheetTest, Situation } from '@fdw-dnd5/character';
 import type { Ability, Bonus } from '@fdw-dnd5/core';
+import type { ActiveEffect, Condition, Resources } from '@fdw-dnd5/effects';
 import type { DamageType, Gear, Weapon } from '@fdw-dnd5/equipment';
 import type { Dice } from '@fdw-tgk/dice';
 import type { TurnEvents, TurnState } from '@fdw-tgk/turn';
-import type { Condition } from './conditions.js';
-
-/** When something ends: at the start or the end of a turn. */
-export interface Until {
-  /** Whose turn. */
-  id: string;
-  round: number;
-  phase: 'start' | 'end';
-}
-
-export interface ActiveCondition {
-  condition: Condition;
-  /** What it comes from: the id of a creature, or a name; `null` if unknown. */
-  source: string | null;
-  /** `null` when it lasts until it is removed. */
-  until: Until | null;
-}
 
 export interface HitPoints {
   current: number;
@@ -66,7 +50,10 @@ export interface Combatant {
   deathSaves: DeathSaves | null;
   dead: boolean;
   defenses: Defenses;
-  conditions: ActiveCondition[];
+  /** What lasts on it, the conditions included. */
+  effects: ActiveEffect[];
+  /** What it can use up: features, charges, Heroic Inspiration… */
+  resources: Resources;
   /** From 0 to 6, which is death. */
   exhaustion: number;
   /** In feet, before what the conditions take away. */
@@ -88,6 +75,8 @@ export type CombatantInput = Pick<Combatant, 'creature'> &
     Pick<
       Combatant,
       | 'gear'
+      | 'effects'
+      | 'resources'
       | 'exhaustion'
       | 'speed'
       | 'attacksPerAction'
@@ -105,14 +94,30 @@ export type CombatantInput = Pick<Combatant, 'creature'> &
 /** What a test knows of the state of a combatant. */
 export interface Status {
   id: string;
-  conditions: ActiveCondition[];
+  effects: ActiveEffect[];
+  resources: Resources;
+  /** Whether it can use a reaction now. */
+  reaction: boolean;
   exhaustion: number;
   /** Whether the Dodge action still counts. */
   dodging: boolean;
 }
 
+/** Something used up while a roll was being resolved. */
+export type Spending = { creature: string } & (
+  { cost: Cost } | { resource: string; amount: number }
+);
+
+/**
+ * What the pipeline of a roll works on. It cannot reach the combatants: what
+ * is used up there is written down, and paid once the roll is done.
+ */
+export interface Spendable {
+  spent: Spending[];
+}
+
 /** A d20 test made in a fight, with what the effects need to read. */
-export interface CombatTest extends SheetTest {
+export interface CombatTest extends SheetTest, Spendable {
   roller: Status;
   /** For an attack. */
   target: (Status & { distance: number }) | null;
@@ -135,10 +140,12 @@ export interface DamageResult {
 }
 
 /** Damage, from its dice to what a target takes. Plain data. */
-export interface Damage {
+export interface Damage extends Spendable {
   target: string;
   /** `null` when nobody attacks, as for a trap. */
   attacker: string | null;
+  /** Their state, for the effects to read. */
+  bearers: { target: Status; attacker: Status | null };
   /** Twice the dice. */
   critical: boolean;
   parts: DamagePart[];
@@ -165,8 +172,10 @@ export interface DamageRequest {
 }
 
 /** Healing, from its dice to its total. Plain data. */
-export interface Healing {
+export interface Healing extends Spendable {
   target: string;
+  /** The state of the target, for the effects to read. */
+  bearer: Status;
   dice: Dice | null;
   bonuses: Bonus[];
   rolls: number[];
@@ -241,6 +250,7 @@ export type CombatRefusal =
   | { code: 'combat.not-wielded'; detail: { weapon: string } }
   | { code: 'combat.no-free-hand'; detail: { weapon: string } }
   | { code: 'combat.no-ammunition'; detail: { weapon: string } }
+  | { code: 'combat.no-resource'; detail: { resource: string; left: number } }
   | { code: 'combat.charmed'; detail: { by: string } }
   /** For the effects of the game. */
   | { code: 'combat.prevented'; detail: { by: string } };

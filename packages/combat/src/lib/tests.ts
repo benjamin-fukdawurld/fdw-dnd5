@@ -4,10 +4,15 @@ import {
   type Situation,
 } from '@fdw-dnd5/character';
 import { createD20Test, d20Order } from '@fdw-dnd5/core';
+import {
+  conditionsOf,
+  hasCondition,
+  isIncapacitated,
+  sumModifiers,
+} from '@fdw-dnd5/effects';
 import { armorClass, weaponAttack, type Weapon } from '@fdw-dnd5/equipment';
 import { before, type MiddlewareConfig } from '@fdw-kit/pipeline';
 import { statusOf } from './combatant.js';
-import { hasCondition, isIncapacitated } from './conditions.js';
 import type {
   AttackRequest,
   CombatRefusal,
@@ -38,6 +43,7 @@ export function combatTest(
     target: null,
     weapon: null,
     purpose,
+    spent: [],
   };
 }
 
@@ -62,6 +68,15 @@ export function deathSaveTest(combatant: Combatant): CombatTest {
     difficulty: 10,
   });
   return combatTest(combatant, { ...test, skill: null }, 'death-save');
+}
+
+/** The armor class of the gear, with what the effects change. */
+export function currentArmorClass({
+  creature,
+  gear,
+  effects,
+}: Pick<Combatant, 'creature' | 'gear' | 'effects'>): number {
+  return armorClass(creature, gear).total + sumModifiers(effects, 'armorClass');
 }
 
 /** The attack roll against the armor class of a target, at a distance. */
@@ -93,14 +108,14 @@ export function attackTest(
   return {
     ...weaponAttack(creature, gear, weapon, {
       ...situation,
-      difficulty:
-        situation.difficulty ?? armorClass(target.creature, target.gear).total,
+      difficulty: situation.difficulty ?? currentArmorClass(target),
       disadvantage,
       ...(ability && { ability }),
     }),
     roller: statusOf(attacker),
     target: { ...statusOf(target), distance },
     purpose: null,
+    spent: [],
   };
 }
 
@@ -114,7 +129,7 @@ function attackChanges(
   { roller, target }: Readonly<CombatTest>,
   { advantage, disadvantage }: Changes,
 ): boolean {
-  for (const { condition, source } of roller.conditions) {
+  for (const { condition, source } of conditionsOf(roller)) {
     if (
       ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'].includes(
         condition,
@@ -128,7 +143,7 @@ function attackChanges(
   if (!target) return false;
 
   const close = target.distance <= ADJACENT;
-  for (const { condition } of target.conditions) {
+  for (const { condition } of conditionsOf(target)) {
     const label = `target ${condition}`;
     if (
       [
@@ -154,7 +169,7 @@ function checkChanges(
   { roller, purpose }: Readonly<CombatTest>,
   { advantage, disadvantage }: Changes,
 ): void {
-  for (const { condition } of roller.conditions) {
+  for (const { condition } of conditionsOf(roller)) {
     if (condition === 'frightened' || condition === 'poisoned') {
       disadvantage.push(condition);
     }

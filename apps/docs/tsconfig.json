@@ -7,16 +7,19 @@
   "exclude": ["dist"],
   "references": [
     {
-      "path": "../../packages/core"
-    },
-    {
-      "path": "../../packages/character"
-    },
-    {
       "path": "../../packages/equipment"
     },
     {
+      "path": "../../packages/effects"
+    },
+    {
+      "path": "../../packages/core"
+    },
+    {
       "path": "../../packages/combat"
+    },
+    {
+      "path": "../../packages/character"
     }
   ]
 }

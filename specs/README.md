@@ -1,6 +1,6 @@
 # Spécifications et suivi
 
-Les designs, le plan et le suivi du projet, en français. La documentation publiée est dans `apps/docs`.
+Les designs, le plan et le suivi du projet, en français. La [documentation publiée](https://benjamin-fukdawurld.github.io/fdw-dnd5/) est dans `apps/docs`.
 
 - [roadmap.md](roadmap.md) : ce qui reste à faire, dans l'ordre, en lots
 - [journal.md](journal.md) : ce qui a été fait, par date
@@ -12,6 +12,7 @@ Les designs, le plan et le suivi du projet, en français. La documentation publi
 - [La base des règles](design/core.md)
 - [Les personnages](design/character.md)
 - [L'équipement](design/equipment.md)
+- [Les effets](design/effects.md)
 - [Le combat](design/combat.md)
 
 ## Les règles

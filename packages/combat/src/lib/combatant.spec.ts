@@ -1,18 +1,19 @@
 import type { Creature } from '@fdw-dnd5/character';
+import { conditionsOf, hasCondition, isIncapacitated } from '@fdw-dnd5/effects';
 import { createGear, type Weapon } from '@fdw-dnd5/equipment';
 import {
   DOWNED,
   addCondition,
+  applyEffect,
   createCombatant,
+  currentArmorClass,
   currentSpeed,
+  endEffect,
   exhaust,
-  expireConditions,
   failDeathSave,
   freeHands,
   grantTemporary,
-  hasCondition,
   isDying,
-  isIncapacitated,
   movementLeft,
   passDeathSave,
   regainHitPoints,
@@ -59,8 +60,8 @@ const mira = (input: Partial<CombatantInput> = {}): Combatant =>
     deathSaves: true,
     ...input,
   });
-const names = ({ conditions }: Combatant) =>
-  conditions.map(({ condition }) => condition);
+const names = (combatant: Combatant) =>
+  conditionsOf(combatant).map(({ condition }) => condition);
 
 describe('createCombatant', () => {
   it('has a default for all but the creature and its hit points', () => {
@@ -191,12 +192,12 @@ describe('healing', () => {
       source: 'sleep',
     });
     const healed = regainHitPoints(takeDamage(asleep, 10), 5);
-    expect(healed.conditions).toContainEqual({
+    expect(conditionsOf(healed)).toContainEqual({
       condition: 'unconscious',
       source: 'sleep',
       until: null,
     });
-    expect(healed.conditions).not.toContainEqual(
+    expect(conditionsOf(healed)).not.toContainEqual(
       expect.objectContaining({ condition: 'unconscious', source: DOWNED }),
     );
   });
@@ -219,17 +220,17 @@ describe('the conditions', () => {
       source: 'orc',
       until,
     });
-    expect(combatant.conditions).toEqual([
+    expect(conditionsOf(combatant)).toEqual([
       { condition: 'grappled', source: 'orc', until },
     ]);
     combatant = addCondition(combatant, {
       condition: 'grappled',
       source: 'ogre',
     });
-    expect(combatant.conditions).toHaveLength(2);
-    expect(removeCondition(combatant, 'grappled', 'orc').conditions).toEqual([
-      { condition: 'grappled', source: 'ogre', until: null },
-    ]);
+    expect(conditionsOf(combatant)).toHaveLength(2);
+    expect(conditionsOf(removeCondition(combatant, 'grappled', 'orc'))).toEqual(
+      [{ condition: 'grappled', source: 'ogre', until: null }],
+    );
     expect(names(removeCondition(combatant, 'grappled'))).toEqual([]);
   });
 
@@ -260,22 +261,54 @@ describe('the conditions', () => {
     }
   });
 
-  it.each([
-    ['another turn', 'mira', 2, 'end', 1],
-    ['the start of the turn', 'orc', 2, 'start', 1],
-    ['the round before', 'orc', 1, 'end', 1],
-    ['its time', 'orc', 2, 'end', 0],
-    ['the round after, if the orc is gone', 'mira', 3, 'start', 0],
-  ] as const)('end in time: %s', (_, id, round, phase, count) => {
-    const combatant = addCondition(
-      addCondition(mira(), { condition: 'prone' }),
-      {
-        condition: 'poisoned',
-        until: { id: 'orc', round: 2, phase: 'end' },
-      },
-    );
-    const { conditions } = expireConditions(combatant, { id, round, phase });
-    expect(conditions).toHaveLength(1 + count);
+  it('go with the effect that gives them', () => {
+    const held = applyEffect(mira(), {
+      id: 'hold-person',
+      source: 'elf',
+      conditions: ['paralyzed', 'poisoned'],
+    });
+    expect(names(held)).toEqual(['paralyzed', 'poisoned']);
+    const cured = removeCondition(held, 'poisoned');
+    expect(names(cured)).toEqual(['paralyzed']);
+    expect(endEffect(cured, 'hold-person', 'orc')).toBe(cured);
+    expect(names(endEffect(cured, 'hold-person', 'elf'))).toEqual([]);
+  });
+
+  it('are left out of an effect for the immune', () => {
+    const immune = mira({ defenses: { conditions: ['paralyzed'] } });
+    const held = applyEffect(immune, {
+      id: 'hold-person',
+      conditions: ['paralyzed'],
+    });
+    expect(held.effects).toHaveLength(1);
+    expect(names(held)).toEqual([]);
+  });
+
+  it('make prone whoever an effect puts to sleep', () => {
+    const asleep = applyEffect(mira({ wielded: ['sword'] }), {
+      id: 'sleep',
+      conditions: ['unconscious'],
+    });
+    expect(names(asleep)).toEqual(['unconscious', 'prone']);
+    expect(asleep.wielded).toEqual([]);
+  });
+});
+
+describe('the modifiers of the effects', () => {
+  const shielded = applyEffect(mira(), {
+    id: 'shield-of-faith',
+    modifiers: { armorClass: 2, speed: 10 },
+  });
+
+  it('change the armor class and the speed', () => {
+    expect(currentArmorClass(mira())).toBe(10);
+    expect(currentArmorClass(shielded)).toBe(12);
+    expect(currentSpeed(shielded)).toBe(40);
+  });
+
+  it('do not move who is held', () => {
+    const held = addCondition(shielded, { condition: 'grappled' });
+    expect(currentSpeed(held)).toBe(0);
   });
 });
 

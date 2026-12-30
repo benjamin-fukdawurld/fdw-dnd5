@@ -4,7 +4,14 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 29 décembre 2026
 
-- **Lot 3, la publication de la documentation** : préparée, pas encore en ligne.
+- **Lot 4, `@fdw-dnd5/effects`** : le socle de tout ce qui dure, selon son [design](design/effects.md).
+  - Les effets actifs sont dans l'état, sur la créature qui les porte. Leur comportement est une définition, enregistrée une fois (`Combat.register`).
+  - Les durées en tours ou en secondes, la fin par une sauvegarde répétée ou un événement, le cumul des effets du même nom.
+  - Les ressources et leur récupération, et les décisions demandées au jeu (une réaction, une relance, un choix). L'inspiration héroïque les utilise.
+  - `combat` passe dessus : une condition est un effet comme un autre. `Combatant.conditions` devient `conditionsOf(combatant)` ; `Until`, `CONDITIONS`, `hasCondition` et `isIncapacitated` s'importent d'`effects`.
+  - Un guide, un tutoriel avec un exemple vivant, testé, et la référence d'API. Les combats tirés au hasard ont aussi des effets, des ressources et des relances.
+- La [roadmap](roadmap.md) couvre désormais toutes les règles de D&D 5e, en douze lots (4 à 15), du socle des effets à la campagne. Trois choix sont validés : l'édition de 2024 seule, le contenu du SRD 5.2.1 seul, les règles séparées du contenu.
+- **Lot 3, la publication de la documentation** : [en ligne](https://benjamin-fukdawurld.github.io/fdw-dnd5/). Le lot 3 est terminé ; chaque page du site publié répond et chaque exemple y affiche la même sortie que Node.
   - Sur `main`, la CI publie sur GitHub Pages la documentation qu'elle vient de vérifier (job `publish`). Un push n'interrompt plus une CI de `main` en cours.
   - `npm run docs:examples` clique sur chaque bouton « Exécuter » dans Chrome et compare avec la sortie de Node. Il pilote le Chrome de la machine (`playwright-core`), sans télécharger de navigateur.
   - `combat` a des tests de propriété sur des combats entiers tirés au hasard (`fast-check`). Ils n'ont révélé aucun défaut.

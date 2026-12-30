@@ -1,4 +1,13 @@
 import type { Creature } from '@fdw-dnd5/character';
+import {
+  CONDITIONS,
+  createEffect,
+  createResource,
+  hasCondition,
+  inspire,
+  resourceLeft,
+  type Decide,
+} from '@fdw-dnd5/effects';
 import { createGear, type Weapon } from '@fdw-dnd5/equipment';
 import {
   defineOrders,
@@ -8,16 +17,15 @@ import {
 import { randomRoller } from '@fdw-tgk/dice';
 import * as fc from 'fast-check';
 import {
-  CONDITIONS,
   Combat,
   addCondition,
   createCombatant,
   exhaust,
   freeHands,
   grantTemporary,
-  hasCondition,
   type CombatRefusal,
   type CombatState,
+  type CombatTest,
   type Combatant,
 } from '../index.js';
 
@@ -81,21 +89,31 @@ const fighters = fc
       arrows: fc.integer({ min: 0, max: 3 }),
       resistances: fc.subarray(['slashing', 'piercing', 'fire'] as const),
       immunities: fc.subarray(['poison', 'piercing'] as const),
+      inspired: fc.boolean(),
     }),
     { minLength: 2, maxLength: IDS.length },
   )
   .map((all) =>
-    all.map(({ score, arrows, resistances, immunities, ...input }, index) =>
-      createCombatant({
-        ...input,
-        creature: creature(IDS[index], score),
-        gear: createGear({
-          weapons,
-          training: { armor: [], weapons: ['martial'] },
+    all.map(
+      ({ score, arrows, inspired, resistances, immunities, ...input }, index) =>
+        createCombatant({
+          ...input,
+          effects: [createEffect({ id: 'bless', until: { seconds: 18 } })],
+          resources: {
+            ...(inspired && inspire({})),
+            breath: createResource({
+              max: 1,
+              recovers: [{ on: 'turn-start', amount: 'all', recharge: 5 }],
+            }),
+          },
+          creature: creature(IDS[index], score),
+          gear: createGear({
+            weapons,
+            training: { armor: [], weapons: ['martial'] },
+          }),
+          ammunition: { bow: arrows },
+          defenses: { resistances, immunities },
         }),
-        ammunition: { bow: arrows },
-        defenses: { resistances, immunities },
-      }),
     ),
   );
 
@@ -149,6 +167,17 @@ const action = fc.oneof(
     rounds: fc.integer({ min: 0, max: 2 }),
     phase: fc.constantFrom('start' as const, 'end' as const),
   }),
+  fc.record({
+    kind: fc.constant('effect' as const),
+    id: who,
+    source: who,
+    conditions: fc.subarray([...CONDITIONS], { maxLength: 2 }),
+    seconds: fc.integer({ min: 1, max: 20 }),
+    endsOn: fc.subarray(['attacks', 'deals-damage', 'takes-damage']),
+    phase: fc.constantFrom('start' as const, 'end' as const),
+    difficulty: fc.integer({ min: 5, max: 20 }),
+  }),
+  fc.record({ kind: fc.constant('use' as const), id: who }),
 );
 type Action = typeof action extends fc.Arbitrary<infer T> ? T : never;
 
@@ -164,6 +193,13 @@ const fight = fc.record({
     maxLength: 60,
   }),
 });
+
+/** Rerolls every low die it can. */
+const decide: Decide = (_kind, question) => {
+  if (!('dice' in question)) return null;
+  const low = question.dice.findIndex(({ roll }) => roll < 8);
+  return (low === -1 ? null : low) as never;
+};
 
 function rollerOf(draws: readonly number[]) {
   let index = 0;
@@ -228,6 +264,22 @@ async function act(combat: Combat, ctx: Context, made: Action) {
         addCondition(value, { condition, source, until }),
       );
     }
+    case 'effect': {
+      const { conditions, seconds, endsOn, phase, difficulty } = made;
+      if (!ctx.value.combatants[id(made.id)].dead) {
+        combat.apply(ctx, id(made.id), {
+          id: 'curse',
+          source: id(made.source),
+          until: { seconds },
+          endsOn,
+          conditions,
+          save: { ability: 'wisdom', difficulty, phase },
+        });
+      }
+      return null;
+    }
+    case 'use':
+      return combat.use(ctx, id(made.id), 'breath');
   }
 }
 
@@ -243,6 +295,12 @@ function checkState(state: CombatState): void {
     expect(budget.attacks).toBeGreaterThanOrEqual(0);
     expect(budget.attacks).toBeLessThan(combatant.attacksPerAction);
     expect(combatant.ammunition['bow']).toBeGreaterThanOrEqual(0);
+    expect(resourceLeft(combatant.resources, 'breath')).toBeGreaterThanOrEqual(
+      0,
+    );
+    for (const { until } of combatant.effects) {
+      if (until) expect(until).toHaveProperty('round');
+    }
 
     // The dead, and only them, have left the turns.
     const place = state.turn.order.find((other) => other.id === id);
@@ -261,13 +319,22 @@ function checkState(state: CombatState): void {
 
 const { play } = defineOrders(['play']);
 
+function bless(ctx: IMiddlewareContext<CombatTest, CombatRefusal>): void {
+  ctx.update((draft) => {
+    draft.bonuses.push({ label: 'bless', value: 2 });
+  });
+}
+
 /** Plays a fight to its end, checking every step; what happened in it. */
 async function playFight({
   combatants,
   turns,
   draws,
 }: typeof fight extends fc.Arbitrary<infer T> ? T : never) {
-  const combat = new Combat(rollerOf(draws));
+  const combat = new Combat(rollerOf(draws), { decide }).register({
+    id: 'bless',
+    onTest: { apply: bless },
+  });
   const seen = {
     refused: 0,
     died: [] as string[],
@@ -293,6 +360,9 @@ async function playFight({
 
   let { state } = await combat.begin(combatants);
   seen.states.push(state);
+  const inspired = Object.values(state.combatants).filter(
+    ({ resources }) => 'heroic-inspiration' in resources,
+  );
   for (actions of turns) {
     if (state.turn.current === null) break;
     const text = JSON.stringify(state);
@@ -312,15 +382,21 @@ async function playFight({
     expect(state).toEqual({ ...result.value, events: [] });
     seen.states.push(state);
   }
-  return { ...seen, state };
+  // Used at least once in the fight, and paid.
+  const rerolled = inspired.filter(
+    ({ creature: { id } }) =>
+      resourceLeft(state.combatants[id].resources, 'heroic-inspiration') === 0,
+  ).length;
+  return { ...seen, rerolled, state };
 }
 
 describe('a whole fight, at random', () => {
   it('keeps the rules after every action, and undoes what it refuses', async () => {
-    const total = { refused: 0, died: 0, dying: 0 };
+    const total = { refused: 0, died: 0, dying: 0, rerolled: 0 };
     await fc.assert(
       fc.asyncProperty(fight, async (input) => {
-        const { state, died, refused, states } = await playFight(input);
+        const { state, died, refused, rerolled, states } =
+          await playFight(input);
         // Each death is told once.
         const dead = Object.values(state.combatants)
           .filter((combatant) => combatant.dead)
@@ -328,6 +404,7 @@ describe('a whole fight, at random', () => {
         expect([...died].sort()).toEqual(dead.sort());
 
         total.refused += refused;
+        total.rerolled += rerolled;
         total.died += died.length;
         total.dying += states.filter(({ combatants }) =>
           Object.values(combatants).some(
