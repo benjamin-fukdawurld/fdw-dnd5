@@ -16,6 +16,7 @@ import sewers from './sewers.js';
 import skirmish from './skirmish.js';
 import spells from './spells.js';
 import thicket from './thicket.js';
+import vault from './vault.js';
 
 /** What the live examples of the tutorials print. */
 async function output(run: (log: (line: string) => void) => Promise<void>) {
@@ -247,6 +248,26 @@ describe('the live examples', () => {
       'spiritual-weapon, hermit: 11 damage',
       'The hermit is dead: true',
       'speak-with-dead, up to the game: You grant the semblance of life to a corpse of your choice within range, allowing it to answer questions you pose.',
+    ]);
+  });
+
+  it('vault: raises a wall of force, breaks it, and sends a cloud', async () => {
+    expect(await output(vault)).toEqual([
+      'isha, wall-of-force: done',
+      'isha sees the ghoul: clear',
+      'The ghoul has a way: false',
+      'necromancer, fire-bolt: combat.covered',
+      'necromancer, disintegrate: done',
+      'Areas left: 0',
+      'ghoul in 4,2',
+      'isha, dimension-door: done',
+      'isha in 16,1, lysandre in 15,1',
+      'lysandre, cloudkill: done',
+      'The cloud, columns 4 to 11',
+      'necromancer 35, ghoul 48',
+      'necromancer in 13,4',
+      'necromancer 35, ghoul 24',
+      'The cloud, columns 2 to 9',
     ]);
   });
 

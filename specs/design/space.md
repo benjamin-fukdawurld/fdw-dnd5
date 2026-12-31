@@ -1,6 +1,6 @@
 # `@fdw-dnd5/space`
 
-Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2) et les zones qui durent (lot 9, étape 2). Le lot 10, étape 1, y ajoute la lumière d'un sort et les zones portées.
+Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2) et les zones qui durent (lot 9, étape 2). Le lot 10, étape 1, y ajoute la lumière d'un sort et les zones portées, et l'étape 2 (le 31 décembre 2026) les murs nés d'un sort et les zones qui protègent ou dérivent.
 
 La carte d'un combat : les positions, et tout ce que [`combat`](combat.md) demande sinon au jeu. Le package pose les règles de D&D sur [`@fdw-tgk/grid`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -90,3 +90,9 @@ class Areas<C extends SpaceState> {
 - **`follows` est à part de l'emanation** : la forme reste une sphère, avec son origine, qui se déplace avec la créature.
 - **`step` est un moment de plus**, celui de Croissance d'épines : avancer d'une case dedans, ce qu'`enter` ne dit pas.
 - **`binds` retire ce que la définition a posé** quand la créature sort : la toile ne retient que dedans.
+- **Un mur né d'un sort est une zone `solid`**, et non une case changée : il finit avec le sort, et le terrain d'avant est toujours là. Il monte jusqu'au plafond, quelle que soit sa hauteur : la carte est plate pour les murs.
+- **`clear` laisse voir au travers d'un mur**, sans laisser passer un sort : la vue et l'abri sont deux questions.
+- **Les cases des autres zones sont refaites quand un mur né d'un sort apparaît ou finit**, et seulement alors : c'est la seule fois où ce qui les arrête change.
+- **`shields` et `anchors` sont lus par qui lance ou téléporte.** `space` ne fait que les garder : elle ne connaît pas la magie.
+- **`drifts` part de la source**, au début de son tour. Une zone qui dérive finit si elle passe sur qui elle tient dehors (`bars`).
+- **Pousser qui est dans un mur (`clear`) préfère un côté, sans l'exiger** : s'il n'y a pas de place de ce côté, l'autre vaut mieux que rester dans la pierre.

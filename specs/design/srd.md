@@ -1,6 +1,6 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 y ajoute `spells`, les 25 premiers sorts, et ceux des lignages et d'Initié à la magie. Le lot 10, étape 1, le complète jusqu'au niveau 3, avec `spell-texts`.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 y ajoute `spells`, les 25 premiers sorts, et ceux des lignages et d'Initié à la magie. Le lot 10, étape 1, le complète jusqu'au niveau 3, avec `spell-texts`, et l'étape 2 (le 31 décembre 2026) jusqu'au niveau 6.
 
 Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`, `gear`, `contagions`).
 
@@ -110,3 +110,15 @@ const ATTRIBUTION: string;
 - **Les textes sont en anglais**, tels que le SRD les publie. Il n'a pas de version française, et une traduction de notre main se lirait comme la règle.
 - **La Faveur de rappel de sort est un modificateur** (`recallsSlots`), que lit l'incantation : seule `magic` sait quel emplacement est dépensé.
 - **Le sort mineur que le haut-elfe change après un repos long** est laissé au jeu.
+
+Des choix d'interprétation des sorts des niveaux 4 à 6 :
+
+- **Festin des héros** touche 12 créatures à 10 pieds. Chacune lance ses propres 2d10.
+- **Sanctification** : les types choisis sont ceux qu'elle tient dehors. Son effet supplémentaire touche tout le monde, sauf ceux que le lanceur épargne.
+- **Invocation d'élémentaires mineurs** ne renforce que les coups du lanceur contre qui est dans la zone. Le type se demande à chaque coup.
+- **Réincarnation** ramène à 1 point de vie ; l'espèce tirée au sort revient au jeu.
+- **Mur de pierre et Pétrification** : ce qui devient permanent est laissé au jeu.
+- **Dissipation du mal et du bien** met fin à tout charme et à toute peur, sans chercher d'où ils viennent.
+- **La main puissante** pousse dans la direction opposée au lanceur, et non à la main, qui n'a pas de place sur la carte.
+- **Mythes et légendes** : toute sa composante, 450 po, est consommée.
+- **Le texte de Télékinésie est coupé** dans le PDF officiel. Le nôtre l'est au même endroit.

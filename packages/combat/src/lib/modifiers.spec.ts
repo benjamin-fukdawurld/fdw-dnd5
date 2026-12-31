@@ -1,5 +1,6 @@
 import type { Creature } from '@fdw-dnd5/character';
 import {
+  createEffect,
   hasCondition,
   type EffectInput,
   type Modifiers,
@@ -9,16 +10,24 @@ import { defineOrders, replay } from '@fdw-kit/pipeline';
 import { loadedRoller } from '@fdw-tgk/dice';
 import {
   Combat,
+  WITHERED,
+  applyEffect,
   canSee,
   createCombatant,
   currentArmorClass,
   currentSpeed,
   deniedBy,
+  endEffect,
   formOf,
+  isApart,
   isAway,
   isOutside,
+  movementCost,
+  slay,
   staysAloft,
   statusOf,
+  takeDamage,
+  wither,
   type AttackRequest,
   type CombatRefusal,
   type CombatState,
@@ -612,4 +621,151 @@ it('strikes for more than its weapon does', async () => {
   });
   // 4 + 3 of strength, then 3.
   expect(hp('orc').current).toBe(20);
+});
+
+describe('what holds and what harms', () => {
+  const free = { id: 'free', modifiers: { unhindered: true } };
+
+  it('no magic slows down who is unhindered', async () => {
+    const { turn, combat, of } = await duel();
+    await turn((ctx) => {
+      combat.apply(ctx, 'mira', {
+        id: 'slow',
+        level: 3,
+        modifiers: { halvesSpeed: true, speed: -5 },
+      });
+      combat.apply(ctx, 'mira', { id: 'boots', modifiers: { speed: 10 } });
+    });
+    expect(currentSpeed(of('mira'))).toBe(17);
+    await turn((ctx) => combat.apply(ctx, 'mira', free));
+    expect(currentSpeed(of('mira'))).toBe(40);
+    await turn((ctx) => {
+      combat.apply(ctx, 'mira', { id: 'mud', modifiers: { stops: true } });
+    });
+    expect(currentSpeed(of('mira'))).toBe(0);
+  });
+
+  it('no difficult terrain either, but the thorns', async () => {
+    const { turn, combat, state } = await duel();
+    await turn((ctx) => {
+      const cost = (difficult: boolean | number) =>
+        movementCost(ctx.value, 'mira', 10, { difficult }).needed;
+      expect([cost(true), cost(3), cost(false)]).toEqual([20, 40, 10]);
+      combat.apply(ctx, 'mira', free);
+      expect([cost(true), cost(3), cost(false)]).toEqual([10, 40, 10]);
+    });
+    expect(state().turn.current).toBe('orc');
+  });
+
+  it('slips out of what holds it, for 5 feet, but not of a spell', async () => {
+    const { turn, combat, of } = await duel();
+    await turn(async (ctx) => {
+      const hold = { conditions: ['grappled' as const], source: 'orc' };
+      combat.apply(ctx, 'mira', { id: 'grasp', ...hold });
+      const slip = (effect?: string) =>
+        combat.slip(ctx, 'mira', effect ? { effect } : undefined);
+      expect(await slip()).toMatchObject({
+        reason: { code: 'combat.no-effect' },
+      });
+      combat.apply(ctx, 'mira', free);
+      combat.apply(ctx, 'mira', {
+        id: 'web',
+        level: 2,
+        conditions: ['restrained'],
+      });
+      expect((await slip('web')).status).toBe('failure');
+      expect((await slip('chains')).status).toBe('failure');
+      expect((await slip('grasp')).status).toBe('success');
+      expect(hasEffect(ctx.value.combatants['mira'], 'grasp')).toBe(false);
+      expect((await slip()).status).toBe('failure');
+      // 5 feet of the 30.
+      expect((await combat.move(ctx, 'mira', 30)).status).toBe('failure');
+      expect((await combat.move(ctx, 'mira', 25)).status).toBe('success');
+    });
+    expect(hasEffect(of('mira'), 'web')).toBe(true);
+  });
+
+  it('who is alone on its plane is out of reach of everyone', () => {
+    const plane = (away?: Modifiers['away']) => {
+      const one = someone('mira');
+      const effects = away
+        ? [createEffect({ id: 'gone', modifiers: { away } })]
+        : [];
+      return { ...one, effects };
+    };
+    const [here, gone, alone] = [plane(), plane(true), plane('alone')];
+    expect(isApart(here, plane())).toBe(false);
+    expect(isApart(gone, plane(true))).toBe(false);
+    expect(isApart(gone, here)).toBe(true);
+    expect(isApart(alone, gone)).toBe(true);
+    expect(isApart(alone, plane('alone'))).toBe(true);
+    expect(isApart(alone, alone)).toBe(false);
+  });
+
+  it('a vulnerability comes and goes with its effect', async () => {
+    const { turn, combat, hp } = await duel();
+    await turn(async (ctx) => {
+      combat.apply(ctx, 'orc', {
+        id: 'curse',
+        modifiers: { vulnerable: ['cold'] },
+      });
+      await combat.damage(ctx, {
+        target: 'orc',
+        parts: [
+          { dice: '4', type: 'cold' },
+          { dice: '3', type: 'fire' },
+        ],
+      });
+    });
+    expect(hp('orc').current).toBe(19);
+  });
+});
+
+describe('a maximum of hit points that goes down', () => {
+  it('adds up, down to 1, and heals nobody when it comes back', async () => {
+    const { turn, combat, hp, of } = await duel();
+    const change = (fn: (one: Combatant) => Combatant) =>
+      turn((ctx) => combat.change(ctx, 'mira', fn));
+    await change((one) => wither(one, 10));
+    expect(hp('mira')).toMatchObject({ max: 20, current: 20 });
+    await change((one) => wither(one, 5));
+    expect(of('mira').effects).toHaveLength(1);
+    expect(hp('mira')).toMatchObject({ max: 15, current: 15 });
+    // Someone strengthens it meanwhile.
+    await change((one) =>
+      applyEffect(one, { id: 'aid', modifiers: { maximum: 5 } }),
+    );
+    expect(hp('mira')).toMatchObject({ max: 20, current: 20 });
+    await change((one) => endEffect(one, WITHERED));
+    expect(hp('mira')).toMatchObject({ max: 35, current: 20 });
+    await change((one) => wither(one, 500));
+    expect(hp('mira')).toMatchObject({ max: 1, current: 1 });
+    // One that grows and another that shrinks it, at once.
+    await change((one) =>
+      applyEffect(endEffect(one, WITHERED), {
+        id: 'curse',
+        modifiers: { maximum: -34 },
+      }),
+    );
+    expect(hp('mira')).toMatchObject({ max: 1, current: 1 });
+  });
+
+  it('is nothing for the dead, nor without a loss', () => {
+    const one = someone('mira');
+    expect(wither(one, 0)).toBe(one);
+    const dead = slay(one);
+    expect(wither(dead, 5)).toBe(dead);
+    expect(dead).toMatchObject({ dead: true, hitPoints: { current: 0 } });
+    expect(() => wither(one, -1)).toThrow('reduction');
+  });
+
+  it('lets its bearer survive anything, when it always does', () => {
+    const one = someone('mira');
+    const left = (survive: boolean | 'always', amount: number) =>
+      takeDamage(one, amount, { survive }).hitPoints.current;
+    expect(left('always', 500)).toBe(1);
+    expect(left(true, 59)).toBe(1);
+    expect(left(true, 60)).toBe(0);
+    expect(takeDamage(one, 60, { survive: true }).dead).toBe(true);
+  });
 });

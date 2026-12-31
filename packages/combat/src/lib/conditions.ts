@@ -13,6 +13,7 @@ import {
   createEffect,
   hasCondition,
   isIncapacitated,
+  isMagical,
   modifiersOf,
   removeEffect,
   sumModifiers,
@@ -71,6 +72,14 @@ export function isAway({ effects }: Bearer): boolean {
   return modifiersOf(effects, 'away').some(Boolean);
 }
 
+/** Whether two creatures are out of reach of each other, on two planes. */
+export function isApart(a: Bearer, b: Bearer): boolean {
+  if (a === b) return false;
+  const isAlone = ({ effects }: Bearer) =>
+    modifiersOf(effects, 'away').includes('alone');
+  return isAway(a) !== isAway(b) || isAlone(a) || isAlone(b);
+}
+
 /** The speed of a movement before what changes it; 0 without one. */
 export function ownSpeed(
   { speed, speeds, effects }: Pick<Combatant, 'speed' | 'speeds'> & Bearer,
@@ -102,25 +111,36 @@ export function currentSpeed(
   movement: Movement = 'walk',
 ): number {
   const { creature, gear, effects, exhaustion, overloaded } = combatant;
+  // Magic does not slow down who is unhindered.
+  const slowing = isUnhindered(combatant)
+    ? effects.filter((effect) => !isMagical(effect))
+    : effects;
   if (
     hasCondition(combatant, ...MOTIONLESS) ||
-    modifiersOf(effects, 'stops').some(Boolean)
+    modifiersOf(slowing, 'stops').some(Boolean)
   ) {
     return 0;
   }
   const speed = ownSpeed(combatant, movement);
   if (speed === 0) return 0;
+  const gained = modifiersOf(effects, 'speed').filter((feet) => feet > 0);
+  const lost = modifiersOf(slowing, 'speed').filter((feet) => feet < 0);
   const changed =
     speed +
-    sumModifiers(effects, 'speed') -
+    [...gained, ...lost].reduce((sum, feet) => sum + feet, 0) -
     armorBurden(creature, gear) -
     5 * exhaustion;
   const hasted = modifiersOf(effects, 'doublesSpeed').some(Boolean) ? 2 : 1;
-  const slowed = modifiersOf(effects, 'halvesSpeed').some(Boolean) ? 2 : 1;
+  const slowed = modifiersOf(slowing, 'halvesSpeed').some(Boolean) ? 2 : 1;
   return loadedSpeed(
     Math.floor((Math.max(0, changed) * hasted) / slowed),
     overloaded ? 'overloaded' : 'free',
   );
+}
+
+/** Whether neither the terrain nor magic slows down a creature. */
+export function isUnhindered({ effects }: Bearer): boolean {
+  return modifiersOf(effects, 'unhindered').some(Boolean);
 }
 
 /**

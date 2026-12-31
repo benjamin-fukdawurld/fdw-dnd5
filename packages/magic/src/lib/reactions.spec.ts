@@ -411,6 +411,7 @@ describe('a spell against who hurts', () => {
       far.magic.map = {
         line: () => ({ distance: 90 }),
         around: () => [],
+        shields: () => false,
         spellOf: () => null,
         end: () => undefined,
         areasOf: () => [],

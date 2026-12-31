@@ -21,7 +21,9 @@ import {
   distanceToPoint,
   findRoute,
   harassersOf,
+  isInZone,
   lightAt,
+  lineOfAttack,
   originFor,
   sees,
   squaresIn,
@@ -815,4 +817,316 @@ describe('the light of a spell', () => {
       ['cantrip'],
     ]);
   });
+});
+
+describe('the walls that magic makes', () => {
+  /** Across the map, on one column. */
+  const wall = (x: number, more: Partial<AreaInput> = {}): AreaInput => ({
+    id: 'wall',
+    zone: {
+      shape: 'line',
+      origin: { x: x + 0.5, y: 0 },
+      direction: { x: 0, y: 1 },
+      length: 60,
+      width: 5,
+      height: 10,
+    },
+    terrain: { solid: true },
+    ...more,
+  });
+  const ring = (radius: number, width = 5): Zone => ({
+    shape: 'ring',
+    origin: { x: 4.5, y: 4.5 },
+    radius,
+    width,
+    height: 10,
+  });
+  const OPEN = Array(9).fill('.........').join('\n');
+
+  it('stop the steps, and the sight unless they are clear', async () => {
+    const { space, turn, state } = await scene('A.....b\n.......');
+    await turn(async (ctx) => {
+      const key = space.areas.add(ctx, wall(3));
+      expect(viewOf(ctx.value, 'A', 'b')).toBeNull();
+      expect(findRoute(ctx.value, 'A', at(5))).toBeNull();
+      expect(
+        (
+          await space.move(
+            ctx,
+            'A',
+            [1, 2, 3].map((x) => at(x)),
+          )
+        ).refusal,
+      ).toMatchObject({ code: 'combat.blocked' });
+      space.areas.end(ctx, key);
+      space.areas.add(ctx, wall(3, { terrain: { solid: true, clear: true } }));
+      expect(viewOf(ctx.value, 'A', 'b')).toBe('clear');
+      expect(lineOfAttack(ctx.value, 'A', 'b').cover).toBe('total');
+    });
+    expect(findRoute(state(), 'b', at(0))).toBeNull();
+  });
+
+  it('push out who they catch, on the side that is chosen', async () => {
+    const { space, turn, state } = await scene('A..b..c\n.......');
+    await turn(async (ctx) => {
+      space.areas.add(ctx, wall(3));
+      expect(space.clear(ctx, ({ x }) => x > 3)).toEqual(['b']);
+      expect(ctx.value.space.tokens['b'].x).toBe(4);
+      // Nowhere on that side: anywhere.
+      space.areas.add(ctx, wall(6));
+      expect(space.clear(ctx, ({ x }) => x > 6)).toEqual(['c']);
+      expect(space.clear(ctx)).toEqual([]);
+    });
+    expect(state().space.tokens['c'].x).toBe(5);
+  });
+
+  it('cut the other areas, which come back once they are gone', async () => {
+    const { space, turn, watch, log } = await scene('A..b..c\n.......');
+    watch({ id: 'fog', on: ['enter'] });
+    await turn(async (ctx) => {
+      const fog = space.areas.add(ctx, {
+        id: 'fog',
+        zone: ball(0.5, 40),
+        effect: { modifiers: { speed: -5 } },
+      });
+      const inside = () => areaIn(ctx.value, fog).inside;
+      expect(inside()).toEqual(['A', 'b', 'c']);
+      const key = space.areas.add(ctx, wall(2));
+      expect(inside()).toEqual(['A']);
+      expect(currentSpeed(ctx.value.combatants['c'])).toBe(30);
+      expect(areaIn(ctx.value, fog).squares).not.toContain('5,0');
+      space.areas.end(ctx, key);
+      expect(inside()).toEqual(['A', 'b', 'c']);
+      expect(areaIn(ctx.value, fog).squares).toContain('5,0');
+      expect(currentSpeed(ctx.value.combatants['c'])).toBe(25);
+      await space.areas.settle(ctx);
+    });
+    // Nobody came in.
+    expect(log).toEqual([]);
+  });
+
+  it('may be round', async () => {
+    const { state } = await scene(`${OPEN}\nA........`);
+    const squares = squaresIn(state(), ring(15));
+    expect(squares).not.toContainEqual({ x: 4, y: 4 });
+    expect(squares).toContainEqual({ x: 1, y: 4 });
+    expect(squares).not.toContainEqual({ x: 2, y: 4 });
+    expect(squares).toHaveLength(16);
+    // Up to its height.
+    const high = { ...ring(15), elevation: 20 };
+    expect(isInZone(state(), high, 'A')).toBe(false);
+  });
+
+  it('may cover who is behind, as an arrow slit', async () => {
+    const { space, turn } = await scene('A.....b\n.......');
+    await turn((ctx) => {
+      const terrain = { cover: 'three-quarters' as const };
+      space.areas.add(ctx, wall(3, { terrain }));
+      expect(lineOfAttack(ctx.value, 'A', 'b').cover).toBe('three-quarters');
+    });
+  });
+
+  it('may only be thorns, slow to go through', async () => {
+    const { space, turn, combat } = await scene('A......');
+    await turn(async (ctx) => {
+      space.areas.add(ctx, {
+        id: 'thorns',
+        zone: square(1),
+        terrain: { difficult: 3 },
+      });
+      combat.apply(ctx, 'A', { id: 'free', modifiers: { unhindered: true } });
+      // 20 feet, then 5, and 5.
+      const path = [1, 2, 3].map((x) => at(x));
+      expect((await space.move(ctx, 'A', path)).refusal).toBeNull();
+      expect((await space.move(ctx, 'A', [at(4)])).refusal).not.toBeNull();
+    });
+  });
+});
+
+describe('what an area keeps out', () => {
+  const shell: AreaInput = {
+    id: 'shell',
+    zone: { shape: 'emanation', from: 'A', distance: 5 },
+    source: 'A',
+    bars: { but: ['undead'] },
+  };
+
+  it('stops those it bars, but not from inside', async () => {
+    const { space, turn, state } = await scene('A.b...c\n.......');
+    await turn(async (ctx) => {
+      space.areas.add(ctx, { ...shell, spared: ['c'] });
+    });
+    await turn(async (ctx) => {
+      const { refusal } = await space.move(ctx, 'b', [at(1)]);
+      expect(refusal).toEqual({
+        code: 'combat.prevented',
+        detail: { by: 'shell' },
+      });
+    });
+    await turn(async (ctx) => {
+      const path = [5, 4, 3].map((x) => at(x));
+      expect((await space.move(ctx, 'c', path)).refusal).toBeNull();
+    });
+    await turn(async (ctx) => {
+      // It comes over b.
+      expect((await space.move(ctx, 'A', [at(1)])).refusal).toBeNull();
+      expect(ctx.value.space.areas).toEqual({});
+      space.areas.add(ctx, { ...shell, spared: ['c'] });
+    });
+    // Already in, b goes away.
+    await turn(async (ctx) => {
+      expect((await space.move(ctx, 'b', [at(2, 1)])).refusal).toBeNull();
+      expect((await space.move(ctx, 'b', [at(3, 1)])).refusal).toBeNull();
+      expect((await space.move(ctx, 'b', [at(2, 1)])).refusal).not.toBeNull();
+    });
+    expect(Object.keys(state().space.areas)).toEqual(['shell:A']);
+  });
+
+  it('may only bar some types', async () => {
+    const { space, turn } = await scene('A..b');
+    const zone = square(1);
+    await turn(async (ctx) => {
+      const key = space.areas.add(ctx, {
+        id: 'circle',
+        zone,
+        bars: { types: ['fiend'] },
+      });
+      expect((await space.move(ctx, 'A', [at(1)])).refusal).toBeNull();
+      space.areas.end(ctx, key);
+      space.areas.add(ctx, {
+        id: 'circle',
+        zone: square(2),
+        bars: { types: ['humanoid'] },
+      });
+      expect((await space.move(ctx, 'A', [at(2)])).refusal).not.toBeNull();
+    });
+  });
+
+  it('may only act on some types', async () => {
+    const { space, turn } = await scene('Ab');
+    await turn((ctx) => {
+      const key = space.areas.add(ctx, {
+        id: 'ward',
+        zone: ball(1, 20),
+        types: ['fiend'],
+        effect: { conditions: ['blinded'] },
+      });
+      expect(areaIn(ctx.value, key).inside).toEqual([]);
+      expect(ctx.value.combatants['A'].effects).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['in', 'failure', 'success'],
+    ['both', 'failure', 'failure'],
+    [undefined, 'success', 'success'],
+  ] as const)('keeps from teleporting: %s', async (anchors, there, back) => {
+    const { space, turn } = await scene('A......b');
+    await turn(async (ctx) => {
+      space.areas.add(ctx, {
+        id: 'ward',
+        zone: ball(6.5, 5),
+        ...(anchors && { anchors }),
+      });
+      const go = async (id: string, x: number) =>
+        (await space.teleport(ctx, id, at(x))).status;
+      expect(await go('A', 6)).toBe(there);
+      // From inside to inside, nothing changes.
+      expect(await go('b', 6)).toBe('success');
+      expect(await go('b', 1)).toBe(back);
+    });
+  });
+});
+
+describe('an area that drifts', () => {
+  const cloud = (x: number, y: number): AreaInput => ({
+    id: 'cloud',
+    source: 'A',
+    zone: ball(x, 5, y),
+    drifts: 10,
+  });
+  const originOf = (state: SpaceState, key = 'cloud:A') => {
+    const { zone } = areaIn(state, key);
+    return zone.shape === 'emanation' ? null : zone.origin;
+  };
+
+  it('goes away from who made it, at the start of its turns', async () => {
+    const { space, turn, state } = await scene('A..........b');
+    await turn((ctx) => {
+      space.areas.add(ctx, cloud(3, 0.5));
+    });
+    expect(originOf(state())).toEqual({ x: 3, y: 0.5 });
+    await turn();
+    await turn();
+    expect(originOf(state())).toEqual({ x: 5, y: 0.5 });
+  });
+
+  it('stops at a wall, and stays right above its maker', async () => {
+    const { space, turn, state } = await scene('A...#...b');
+    await turn((ctx) => {
+      space.areas.add(ctx, cloud(3.5, 0.5));
+      space.areas.add(ctx, cloud(0.5, 0.5));
+      space.areas.add(ctx, {
+        ...cloud(0, 0),
+        zone: { shape: 'emanation', from: 'A', distance: 5 },
+      });
+    });
+    await turn();
+    await turn();
+    expect(originOf(state())).toEqual({ x: 3.5, y: 0.5 });
+    expect(originOf(state(), 'cloud:A:2')).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it('may end on its way, with the others', async () => {
+    const { space, turn, state } = await scene('A..b..c', {});
+    await turn((ctx) => {
+      for (const x of [1.5, 5.5]) {
+        space.areas.add(ctx, {
+          ...cloud(x, 0.5),
+          zone: ball(x, 2),
+          heldBy: 'A',
+          bars: { types: ['humanoid'] },
+        });
+      }
+      concentrate(space.combat, ctx, 'A', {
+        on: 'cloud',
+        until: null,
+        onCreatures: false,
+      });
+    });
+    await turn();
+    await turn();
+    await turn();
+    expect(state().space.areas).toEqual({});
+  });
+});
+
+it('acts beside itself at the start of a turn, when it is asked to', async () => {
+  const { space, turn, watch, log } = await scene('Ab.....c');
+  watch({ id: 'spirit', on: ['start'] });
+  await turn((ctx) => {
+    space.areas.add(ctx, {
+      id: 'spirit',
+      zone: square(2),
+      beside: ball(2.5, 7),
+      besideOn: 'start',
+      types: ['humanoid'],
+    });
+  });
+  expect(log).toEqual([]);
+  await turn();
+  expect(log).toEqual(['spirit b']);
+  await turn();
+  await turn();
+  expect(log).toEqual(['spirit b']);
+});
+
+it('keeps a note in the data of an area', async () => {
+  const { space, turn, state } = await scene('A');
+  await turn((ctx) => {
+    space.areas.add(ctx, { id: 'ward', zone: square(0), data: { left: 3 } });
+    space.areas.note(ctx, 'ward', { dealt: 5 });
+    expect(() => space.areas.note(ctx, 'other', {})).toThrow('other');
+  });
+  expect(areaIn(state(), 'ward').data).toEqual({ left: 3, dealt: 5 });
 });

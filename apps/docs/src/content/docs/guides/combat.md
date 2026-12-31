@@ -205,7 +205,7 @@ await combat.move(ctx, 'eagle', 50, { movement: 'fly' });
 
 Each foot costs one more:
 
-- in a `difficult` terrain;
+- in a `difficult` terrain, or so many feet more for each foot with a number: `difficult: 3`, through thorns;
 - when prone, where a creature can only crawl;
 - when climbing or swimming without a speed for it;
 - when `dragging` a grappled creature, unless it is tiny or two sizes smaller.

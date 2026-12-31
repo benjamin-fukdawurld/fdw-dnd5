@@ -1,6 +1,6 @@
-import { modifiersOf, sumModifiers } from '@fdw-dnd5/effects';
+import { modifiersOf, sumModifiers, type Bearer } from '@fdw-dnd5/effects';
 import { checkCount } from './combatant.js';
-import { addCondition, removeCondition } from './conditions.js';
+import { addCondition, applyEffect, removeCondition } from './conditions.js';
 import type { Combatant, DeathSaves } from './types.js';
 
 /** The source of the unconsciousness of a creature at 0 hit points. */
@@ -9,9 +9,13 @@ export const DOWNED = '@fdw-dnd5/combat:downed';
 /** The source of the unconsciousness of a creature knocked out. */
 export const KNOCKED_OUT = '@fdw-dnd5/combat:knocked-out';
 
+/** The effect of who has its maximum of hit points reduced. */
+export const WITHERED = 'withered';
+
 const FATAL = 3;
 
-function die(combatant: Combatant): Combatant {
+/** Kills a creature at once. */
+export function slay(combatant: Combatant): Combatant {
   return {
     ...combatant,
     dead: true,
@@ -42,7 +46,7 @@ export function failDeathSave(combatant: Combatant, count = 1): Combatant {
     stable: false,
   };
   const failed = { ...combatant, deathSaves };
-  return deathSaves.failures === FATAL ? die(failed) : failed;
+  return deathSaves.failures === FATAL ? slay(failed) : failed;
 }
 
 /** A successful death saving throw; the third one stabilizes. */
@@ -67,7 +71,8 @@ export function stabilize(combatant: Combatant): Combatant {
  * falls unconscious if it makes death saving throws; it still dies at once if
  * what is left of the damage reaches its maximum. With `knockOut`, it is left
  * unconscious at 1 hit point instead, until the end of a short rest. With
- * `survive`, it is left at 1 hit point, awake, unless it would die at once.
+ * `survive`, it is left at 1 hit point, awake, unless it would die at once;
+ * `always` even then.
  */
 export function takeDamage(
   combatant: Combatant,
@@ -76,7 +81,11 @@ export function takeDamage(
     critical = false,
     knockOut = false,
     survive = false,
-  }: { critical?: boolean; knockOut?: boolean; survive?: boolean } = {},
+  }: {
+    critical?: boolean;
+    knockOut?: boolean;
+    survive?: boolean | 'always';
+  } = {},
 ): Combatant {
   checkCount('damage', amount);
   if (combatant.dead || amount === 0) return combatant;
@@ -93,7 +102,11 @@ export function takeDamage(
     },
   };
   if (left < current) return hurt;
-  if (survive && current > 0 && left - current < max) {
+  if (
+    survive &&
+    current > 0 &&
+    (survive === 'always' || left - current < max)
+  ) {
     return { ...hurt, hitPoints: { ...hurt.hitPoints, current: 1 } };
   }
   if (knockOut && current > 0) {
@@ -106,7 +119,7 @@ export function takeDamage(
       },
     );
   }
-  if (!hurt.deathSaves || left - current >= max) return die(hurt);
+  if (!hurt.deathSaves || left - current >= max) return slay(hurt);
   if (current > 0) {
     return addCondition(
       { ...hurt, deathSaves: noSaves() },
@@ -118,18 +131,40 @@ export function takeDamage(
 
 /**
  * What a change of its effects does to the maximum of hit points of a
- * creature. One that rises gives as many hit points.
+ * creature. One that rises gives as many hit points, unless it only comes back
+ * to what it was.
  */
 export function withMaximum(old: Combatant, changed: Combatant): Combatant {
+  const raised = ({ effects }: Bearer) =>
+    modifiersOf(effects, 'maximum')
+      .filter((value) => value > 0)
+      .reduce((sum, value) => sum + value, 0);
   const gained =
     sumModifiers(changed.effects, 'maximum') -
     sumModifiers(old.effects, 'maximum');
-  if (gained === 0) return changed;
+  const given = raised(changed) - raised(old);
+  if (gained === 0 && given === 0) return changed;
   const { hitPoints } = changed;
   const max = Math.max(1, hitPoints.max + gained);
   const current = Math.min(max, hitPoints.current);
   const adjusted = { ...changed, hitPoints: { ...hitPoints, max, current } };
-  return gained > 0 ? regainHitPoints(adjusted, gained) : adjusted;
+  return given > 0 ? regainHitPoints(adjusted, given) : adjusted;
+}
+
+/**
+ * Reduces the maximum of hit points of a creature, down to 1, until the end of
+ * a long rest. What was already lost adds up.
+ */
+export function wither(combatant: Combatant, amount: number): Combatant {
+  checkCount('reduction', amount);
+  const lost = Math.min(amount, combatant.hitPoints.max - 1);
+  if (combatant.dead || lost === 0) return combatant;
+  const before = combatant.effects.find(({ id }) => id === WITHERED);
+  return applyEffect(combatant, {
+    id: WITHERED,
+    endsOn: ['long-rest'],
+    modifiers: { maximum: (before?.modifiers.maximum ?? 0) - lost },
+  });
 }
 
 /** Wakes up who was knocked out, but not who is at 0 hit points. */

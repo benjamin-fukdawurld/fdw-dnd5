@@ -24,7 +24,7 @@ Each domain has its own entry point, so that a game only loads what it uses.
 | `@fdw-dnd5/srd/gear`        | What the [adventuring gear](/fdw-dnd5/guides/gear/) does: potions, flasks, nets, ropes, traps, and the `LIGHTS`             |
 | `@fdw-dnd5/srd/poisons`     | `POISONS`, the 15 poisons with the price of a dose, and `POISON_NAMES`                                                      |
 | `@fdw-dnd5/srd/contagions`  | `CONTAGIONS`, the 3 magical contagions, and `CONTAGION_NAMES`                                                               |
-| `@fdw-dnd5/srd/spells`      | `SPELLS`, the [spells](/fdw-dnd5/guides/magic/#the-spells) up to level 3, and `SPELL_NAMES`                                 |
+| `@fdw-dnd5/srd/spells`      | `SPELLS`, the [spells](/fdw-dnd5/guides/magic/#the-spells) up to level 6, and `SPELL_NAMES`                                 |
 | `@fdw-dnd5/srd/spell-texts` | `SPELL_TEXTS`, the words of the spells that your game plays or finishes, in English                                         |
 | `@fdw-dnd5/srd/spills`      | `SPILLS`, the caltrops, the ball bearings and the oil [on a map](/fdw-dnd5/guides/gear/#on-a-map)                           |
 | `@fdw-dnd5/srd/mounts`      | `MOUNTS`, `LAND_VEHICLES`, `SHIPS`, and `MOUNT_NAMES`                                                                       |
@@ -51,7 +51,7 @@ Not there yet:
 
 - the prices of an inn and of a service;
 - the features of the classes, except the feats, the fighting style and the names of their magic;
-- the spells of levels 4 to 9, except Wall of Fire.
+- the spells of levels 7 to 9.
 
 ## The license
 

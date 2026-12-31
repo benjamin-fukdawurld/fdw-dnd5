@@ -51,7 +51,19 @@ export interface SpellEffect extends Pick<
   'conditions' | 'data' | 'endsOn' | 'leaves' | 'modifiers' | 'potency'
 > {
   /** When it does not last as long as the spell. */
-  lasts?: TurnEnd;
+  lasts?: TurnEnd | Duration | 'dispelled';
+}
+
+/** Where a spell takes its caster. */
+export interface Teleport {
+  /** So many feet away at most. */
+  feet: number;
+  /** Even where it does not see. */
+  blind?: boolean;
+  /** How many willing creatures within 5 feet come along. */
+  along?: number;
+  /** What they all take, and they stay, when the place is not free. */
+  mishap?: readonly Pick<SpellDamage, 'dice' | 'type'>[];
 }
 
 /**
@@ -75,6 +87,8 @@ export interface SpellDeeds {
     more?: number;
     /** Each one is a dart or a ray: the same creature may take several. */
     repeat?: boolean;
+    /** The next ones are so close to the first one, whatever the range. */
+    within?: number;
     /** The caster must see them. */
     seen?: boolean;
     /** It does nothing to the others. */
@@ -84,13 +98,25 @@ export interface SpellDeeds {
   };
   /** Whom it touches is what is inside; its size is in feet. */
   area?: {
-    /** A `square` is flat on the ground; a `line` from afar is a wall. */
+    /**
+     * A `square` is flat on the ground; a `line` from afar is a wall, and a
+     * `ring` a round one, whose size is the radius.
+     */
     shape:
-      'cone' | 'cube' | 'cylinder' | 'emanation' | 'line' | 'sphere' | 'square';
+      | 'cone'
+      | 'cube'
+      | 'cylinder'
+      | 'emanation'
+      | 'line'
+      | 'ring'
+      | 'sphere'
+      | 'square';
     size: number;
     /** Added to the size for each level above that of the spell. */
     more?: number;
-    /** Of a line; 5 feet by default. */
+    /** An emanation that stays where it is, around where the caster was. */
+    fixed?: boolean;
+    /** Of a line or a ring; 5 feet by default. */
     width?: number;
     /** Of a cylinder or a wall. */
     height?: number;
@@ -119,13 +145,17 @@ export interface SpellDeeds {
   };
   save?: {
     ability: Ability;
+    /** In place of that of the caster. */
+    difficulty?: number;
     /** Whether a success still takes half of the damage. */
     half?: boolean;
     /** Made again at each of its turns, to end the effect. */
     repeat?: 'start' | 'end';
     ignoresCover?: boolean;
-    /** What a target is changes its roll. */
-    mode?(target: Combatant): 'advantage' | 'disadvantage' | null;
+    /** What a target is changes its roll, or does without it. */
+    mode?(
+      target: Combatant,
+    ): 'advantage' | 'disadvantage' | 'success' | 'failure' | null;
   };
   damage?: readonly SpellDamage[];
   /** With `ability`, that of the caster is added. */
@@ -141,14 +171,30 @@ export interface SpellDeeds {
   cures?: readonly Condition[];
   /** Ends the curses: the effects whose `data` says `curse`. */
   lifts?: boolean;
+  /** The other effects that it ends, by name. */
+  ends?: readonly string[];
+  /** How many levels of exhaustion it takes away. */
+  refreshes?: number;
   /** The casting that it reacts to fails, if it affects the caster. */
   counters?: boolean;
   /** Ends the spells that go on on its targets, by their level. */
   dispels?: boolean;
+  /** The areas that it destroys when it is aimed at them, by name. */
+  breaks?: readonly string[];
+  /** Who it affects dies if it has no hit points left. */
+  slays?: boolean;
+  /**
+   * The maximum of hit points of who it affects goes down by the damage taken,
+   * until the end of a long rest.
+   */
+  withers?: boolean;
   /** Who it affects falls prone. */
   prone?: boolean;
-  /** Who it affects is pushed away from the caster, in feet. */
-  push?: number;
+  /**
+   * Who it affects is pushed away from the caster, in feet; `ability` more for
+   * each point of the modifier of the caster.
+   */
+  push?: number | { feet: number; ability: number };
   /** Who it affects drops what it holds. */
   disarms?: boolean;
   /** Who it affects loses its concentration. */
@@ -156,12 +202,16 @@ export interface SpellDeeds {
   /** Who it affects has its speed once more, as with the Dash action. */
   hurries?: boolean;
   /** The caster appears elsewhere, where it sees, so many feet away at most. */
-  teleports?: number;
+  teleports?: number | Teleport;
   /** What lasts on who is affected. */
   effect?: SpellEffect;
+  /** Its effect raises the maximum of hit points, for each one its own roll. */
+  bolsters?: SpellDice;
+  /** What the caster has meanwhile, besides what it does to the others. */
+  onCaster?: SpellEffect;
   /**
-   * What lasts on who resists, until the start of the next turn of the caster;
-   * its `data` says `resisted`.
+   * What lasts on who resists, until the start of the next turn of the caster
+   * by default; its `data` says `resisted`.
    */
   resisted?: SpellEffect;
   /** What it does next: to those it affected, or to whoever is `around`. */
@@ -219,17 +269,25 @@ export interface Spell extends SpellDeeds {
   weapons?: 'any' | readonly string[];
   /** Casting it again ends the one before. */
   once?: boolean;
+  /** Its concentration goes on even when nobody has its effect. */
+  endures?: boolean;
+  /** Nothing that `dispels` ends it. */
+  undispellable?: boolean;
   /** What may be done with it on a later turn: see `Magic.again`. */
   again?: Again;
   /** How an action ends its effect: see `Magic.undo`. */
   undone?: {
     /** With a check, against the difficulty of the spell. */
     skill?: Skill;
+    /** With a saving throw, in place of a check. */
+    save?: Ability;
+    /** Only when it was cast with this option. */
+    option?: string;
     /** Who may do it. */
     by: 'bearer' | 'anyone';
   };
   /** It does nothing to these, whatever their type. */
-  immune?(target: Combatant): boolean;
+  immune?(target: Combatant, casting: CastingPlan): boolean;
   /** What the effect does, moment by moment. */
   definition?: Omit<EffectDefinition, 'id'>;
 }
@@ -247,6 +305,10 @@ export interface Again extends SpellDeeds {
   same?: boolean;
   /** Its effect goes from a target at 0 hit points to another one. */
   moves?: boolean;
+  /** Its effect leaves those that it is not used at. */
+  switches?: boolean;
+  /** The spell is over once it is used so. */
+  last?: boolean;
   /** What the option of the casting changes. */
   options?: Readonly<Record<string, SpellDeeds>>;
 }
@@ -271,7 +333,8 @@ export interface Trigger {
 /** An area that stays, and what it does meanwhile. */
 export interface Lasting extends Pick<
   AreaInput,
-  'terrain' | 'dark' | 'light' | 'glow' | 'sheds' | 'binds' | 'dispels'
+  | ('terrain' | 'dark' | 'light' | 'glow' | 'sheds' | 'binds' | 'dispels')
+  | ('anchors' | 'bars' | 'besideOn' | 'drifts')
 > {
   /**
    * When the spell does what it does to who is inside: as it `appear`s, by
@@ -292,6 +355,22 @@ export interface Lasting extends Pick<
   beside?: number;
   /** The caster chooses who is not affected. */
   spares?: boolean;
+  /**
+   * The caster chooses the types of creature it affects; or that it bars, which
+   * neither charm nor frighten anyone inside.
+   */
+  typed?: boolean | 'barred';
+  /**
+   * The highest level of the spells from outside that do nothing inside, one
+   * more for each level above that of the spell.
+   */
+  shields?: number;
+  /** Once it has appeared, in place of the damage of the spell. */
+  damage?: readonly SpellDamage[];
+  /** It vanishes once it has dealt so much damage. */
+  worth?: number;
+  /** Does nothing as long as someone has its effect. */
+  single?: boolean;
   /** Starts from the caster, and moves with it. */
   follows?: boolean;
   /** May start from what a creature carries, and move with it. */
@@ -391,6 +470,8 @@ export interface MagicMap<C extends CombatState = CombatState> {
     state: Readonly<C>,
     key: string,
   ): Pick<Dispelled, 'spell' | 'source' | 'level'> | null;
+  /** Whether an area stops the spells of a level from a creature to another. */
+  shields(state: Readonly<C>, from: string, to: string, level: number): boolean;
   /** Ends an area. */
   end(ctx: Context<C>, key: string): void;
   /** Who is within some feet of a creature, itself included. */

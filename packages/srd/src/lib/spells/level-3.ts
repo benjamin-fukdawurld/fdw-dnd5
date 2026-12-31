@@ -419,6 +419,7 @@ export const LEVEL_3 = {
         {
           lasting: {
             on: [],
+            bars: { types: [type] },
             inside: {
               modifiers: {
                 wardsFrom: {

@@ -1,4 +1,4 @@
-import type { Size } from '@fdw-dnd5/character';
+import type { CreatureType, Size } from '@fdw-dnd5/character';
 import type { Attack, CombatRefusal, CombatState } from '@fdw-dnd5/combat';
 import type { ActiveEffect, EffectInput, Until } from '@fdw-dnd5/effects';
 import type { Cell, Grid, Point } from '@fdw-tgk/grid';
@@ -7,9 +7,12 @@ import type { Cell, Grid, Point } from '@fdw-tgk/grid';
 export interface Terrain {
   /** Fills the square, up to the ceiling: a wall. */
   solid?: boolean;
+  /** Seen through, though `solid`: glass, or a wall of force. */
+  clear?: boolean;
   /** Hides what is behind, and stops nothing else: a curtain. */
   opaque?: boolean;
-  difficult?: boolean;
+  /** Or how many feet more each foot takes, as through thorns. */
+  difficult?: boolean | number;
   /** What it gives to who is behind: a low wall, an arrow slit. */
   cover?: 'half' | 'three-quarters';
   /** By fog or foliage. Nothing is seen in or through a `heavily` one. */
@@ -70,8 +73,8 @@ export interface LastingArea {
   heldBy?: string;
   /** That of its spell; `null` if it is not magical. */
   level: number | null;
-  /** What it makes of its squares. */
-  terrain: Pick<Terrain, 'difficult' | 'opaque' | 'obscured'>;
+  /** What it makes of its squares, up to the ceiling. */
+  terrain: Omit<Terrain, 'opening'>;
   /** A magical darkness: neither darkvision nor a light goes through. */
   dark: boolean;
   /** The light that fills it. */
@@ -90,14 +93,29 @@ export interface LastingArea {
    */
   dispels: number | null;
   /** What a creature has as long as it is inside, under the `id`. */
-  effect: Pick<EffectInput, 'conditions' | 'modifiers'> | null;
+  effect: Pick<EffectInput, 'conditions' | 'data' | 'modifiers'> | null;
   /**
    * Where the end of a turn counts too: a side of a wall of fire, or what is
    * around a ball of fire.
    */
   beside: Zone | null;
+  /** Whether that is at the start of a turn, and not at its end. */
+  besideOn: 'start' | 'end';
   /** Those it does nothing to. */
   spared: string[];
+  /** The only types of creature it does something to; `null` for all. */
+  types: CreatureType[] | null;
+  /**
+   * The creatures that do not walk into it: of these `types`, or all `but`
+   * these. It ends when it moves over one of them.
+   */
+  bars: { types?: CreatureType[]; but?: CreatureType[] } | null;
+  /** The highest level of the spells from outside that do nothing inside. */
+  shields: number | null;
+  /** Nobody teleports `in`, or neither in nor out, `both`. */
+  anchors: 'in' | 'both' | null;
+  /** How far from its `source` it moves at the start of each of its turns. */
+  drifts: number;
   /** For its definition to read. */
   data: ActiveEffect['data'];
 
@@ -148,6 +166,13 @@ export type Zone =
   | ({ shape: 'cone'; length: number } & Aim)
   /** Up to a `height` from its origin, for a wall. */
   | ({ shape: 'line'; length: number; width: number; height?: number } & Aim)
+  /** The wall of a round tower, `width` thick inside of its `radius`. */
+  | ({
+      shape: 'ring';
+      radius: number;
+      width: number;
+      height: number;
+    } & Origin)
   /** On the ground, around its origin: nothing above it is in. */
   | ({ shape: 'square'; size: number } & Origin)
   /** Around a creature, which is not in it. */

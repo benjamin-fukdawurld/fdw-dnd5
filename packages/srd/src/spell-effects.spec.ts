@@ -6,12 +6,16 @@ import {
   createCombatant,
   currentArmorClass,
   currentSpeed,
+  exhaust,
   formOf,
+  grantTemporary,
   isAway,
+  slay,
   type Attack,
   type AttackRequest,
   type CombatRefusal,
   type CombatState,
+  type Combatant,
   type CombatantInput,
   type Context,
   type Result,
@@ -177,6 +181,12 @@ async function world(inputs: Record<string, Input> = {}) {
           }),
         ...rolls,
       ),
+    change: (id: string, fn: (one: Combatant) => Combatant) =>
+      run((ctx) =>
+        combat.action(ctx, 'Change', async (child) => {
+          combat.change(child, id, fn);
+        }),
+      ),
     /** Plays the turns up to that of someone, which has not started yet. */
     to: async (id: string, ...rolls: number[]) => {
       dice.push(...rolls);
@@ -195,6 +205,12 @@ const far = (...ids: string[]) => ({
   targets: ids.map((id) => ({ id, distance: 30 })),
 });
 const total = (one: Attack) => one.damage?.result?.total;
+/** The same die, several times. */
+const dice = (count: number, face: number) => Array<number>(count).fill(face);
+/** Enough for more than one spell of level 6. */
+const powerful = {
+  resources: spellSlots([{ progression: 'full', level: 20 }]),
+};
 
 describe('the cantrips', () => {
   it('guidance helps the checks with one skill', async () => {
@@ -1201,5 +1217,600 @@ describe('the spells of level 3', () => {
     await to('ana');
     await again('vampiric-touch', { targets: ['cy'] }, 15, 1, 1, 1);
     expect([hp('ana'), hp('cy')]).toEqual([38, 57]);
+  });
+});
+
+describe('the spells of level 4', () => {
+  const strong = { hitPoints: 200 };
+
+  it('banishment leaves its target out of reach of everyone', async () => {
+    const { cast, attack, of, to, has } = await world();
+    await cast('banishment', bo);
+    expect(hasCondition(of('bo'), 'incapacitated')).toBe(true);
+    await expect(attack('cy', 'bo')).rejects.toThrow('away');
+    await to('ana');
+    await cast('banishment', { targets: ['cy'] });
+    expect([has('bo', 'banishment'), has('cy', 'banishment')]).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it('black tentacles hold until a check', async () => {
+    const { cast, to, undo, has } = await world();
+    await cast('black-tentacles', bo);
+    await to('bo');
+    await undo('black-tentacles', undefined, 13);
+    expect(has('bo', 'black-tentacles')).toBe(true);
+    await to('bo');
+    await undo('black-tentacles', undefined, 14);
+    expect(has('bo', 'black-tentacles')).toBe(false);
+  });
+
+  it('a plant does not resist a blight', async () => {
+    const is = { type: 'plant' as const };
+    const { cast, hp } = await world({ bo: { is, ...strong } });
+    await cast('blight', bo);
+    expect(hp('bo')).toBe(136);
+    const other = await world({ bo: strong });
+    await other.cast('blight', bo, ...dice(8, 8), 20);
+    expect(other.hp('bo')).toBe(168);
+  });
+
+  it('compulsion is resisted after the walk', async () => {
+    const { cast, again, to, has } = await world();
+    await cast('compulsion', bo);
+    // Nobody has driven it anywhere yet.
+    await to('ana');
+    expect(has('bo', 'compulsion')).toBe(true);
+    await again('compulsion');
+    await to('cy', 1);
+    expect(has('bo', 'compulsion')).toBe(true);
+    await to('ana');
+    await again('compulsion');
+    await to('cy', 20);
+    expect(has('bo', 'compulsion')).toBe(false);
+  });
+
+  it.each([
+    [1, 4, { direction: 4 }, ['action'], 30],
+    [6, null, { direction: null }, ['action'], 0],
+    [8, null, { direction: null }, ['cast'], 0],
+    [9, null, { direction: null }, [], 30],
+  ])('confusion: %s', async (roll, way, data, denies, speed) => {
+    const { cast, to, of, combat } = await world();
+    await cast('confusion', bo);
+    let seen: unknown[] = [];
+    combat.turn.actions.use({
+      source: 'test',
+      order: step,
+      middleware: async (ctx) => {
+        if (ctx.value.turn.current === 'bo') {
+          const one = ctx.value.combatants['bo'];
+          const [effect] = one.effects;
+          const { modifiers, data } = effect;
+          seen = [data['direction'], modifiers.denies, currentSpeed(one)];
+        }
+        await ctx.next();
+      },
+    });
+    await to('cy', roll, ...(way ? [way] : []), 10);
+    expect(seen).toEqual([
+      data.direction,
+      ['bonusAction', 'reaction', ...denies],
+      speed,
+    ]);
+    // Its save, at the end of its turn, had failed.
+    expect(of('bo').effects).toHaveLength(1);
+    await to('bo');
+    await to('cy', 9, 20);
+    expect(of('bo').effects).toEqual([]);
+  });
+
+  it('death ward keeps from dying, once, whatever the damage', async () => {
+    const { cast, hurt, hp, has } = await world();
+    await cast('death-ward', bo);
+    await hurt('bo', 59);
+    expect([hp('bo'), has('bo', 'death-ward')]).toEqual([1, true]);
+    await hurt('bo', 500);
+    expect([hp('bo'), has('bo', 'death-ward')]).toEqual([1, false]);
+    await hurt('bo', 1);
+    expect(hp('bo')).toBe(0);
+    // It does nothing for who is already down.
+    const other = await world({ cy: strong });
+    await other.hurt('bo', 60);
+    await other.cast('death-ward', bo);
+    await other.hurt('bo', 1);
+    expect(other.has('bo', 'death-ward')).toBe(true);
+  });
+
+  it.each([
+    ['dominate-beast', 'beast', 'spell-slot:4'],
+    ['dominate-person', 'humanoid', 'spell-slot:6'],
+  ] as const)('%s is resisted when hurt', async (spell, type, slot) => {
+    const { cast, hurt, has, of } = await world({ bo: { is: { type } } });
+    await cast(spell, { ...bo, slot });
+    expect(hasCondition(of('bo'), 'charmed')).toBe(true);
+    await hurt('bo', 1, 1);
+    expect(has('bo', spell)).toBe(true);
+    await hurt('bo', 1, 20);
+    expect(has('bo', spell)).toBe(false);
+    expect(concentrationOf(of('ana'))).toBeUndefined();
+  });
+
+  it('the faithful hound bites once a turn', async () => {
+    const { cast, again, hp, to } = await world();
+    await cast('faithful-hound');
+    await again('faithful-hound', far('bo'));
+    expect(hp('bo')).toBe(28);
+    await expect(again('faithful-hound', bo)).rejects.toThrow('no-follow-up');
+    await to('ana');
+    await again('faithful-hound', bo, ...dice(4, 8), 20);
+    expect(hp('bo')).toBe(28);
+  });
+
+  it('a fire shield burns who hits from close by', async () => {
+    const { cast, attack, hp, of, to } = await world();
+    await cast('fire-shield', { option: 'chill' });
+    expect(of('ana').effects.at(-1)?.modifiers.resists).toEqual(['fire']);
+    const fist = { weapon: 'unarmed-strike' };
+    await attack('bo', 'ana', [15, 3, 4], fist);
+    expect(hp('bo')).toBe(53);
+    // A miss, a dagger from afar, then a spell.
+    await attack('bo', 'ana', [1], fist);
+    await attack('bo', 'ana', [15, 1], { distance: 20 });
+    expect(hp('bo')).toBe(53);
+    await to('bo');
+    // The shield, the concentration that it tries, then the touch, which heals.
+    const rolls = [15, 1, 1, 15, 1, 1, 2];
+    await cast('vampiric-touch', { targets: ['ana'] }, ...rolls);
+    expect(hp('bo')).toBe(53);
+    await to('bo');
+    await cast('eldritch-blast', far('ana'), 15, 1, 15, 1);
+    expect(hp('bo')).toBe(53);
+  });
+
+  it('freedom of movement leaves no spell hold its bearer', async () => {
+    const { cast, to, of, run, combat } = await world();
+    await cast('freedom-of-movement', {
+      targets: ['bo', 'cy'],
+      slot: 'spell-slot:5',
+    });
+    await to('ana');
+    await cast('hold-person', { targets: ['bo'], slot: 'spell-slot:5' });
+    expect(hasCondition(of('bo'), 'paralyzed')).toBe(false);
+    await to('ana');
+    await cast('slow', bo);
+    expect(currentSpeed(of('bo'))).toBe(30);
+    expect(currentSpeed(of('bo'), 'swim')).toBe(30);
+    await to('ana');
+    await run((ctx) =>
+      combat.grapple(ctx, {
+        attacker: 'ana',
+        target: 'cy',
+        distance: 5,
+      }),
+    );
+    expect(hasCondition(of('cy'), 'grappled')).toBe(true);
+    await to('cy');
+    await run((ctx) => combat.slip(ctx, 'cy'));
+    expect(hasCondition(of('cy'), 'grappled')).toBe(false);
+  });
+
+  it('a phantasmal killer comes back each turn', async () => {
+    const { cast, to, hp, attack, check, save, has } = await world({
+      bo: strong,
+    });
+    await cast('phantasmal-killer', { ...bo, slot: 'spell-slot:5' });
+    expect(hp('bo')).toBe(150);
+    const { test } = await attack('bo', 'cy', [1, 1]);
+    expect(test?.disadvantage).toEqual(['phantasmal-killer']);
+    expect(await check('bo', 'stealth', 1, 1)).toMatchObject({
+      disadvantage: ['phantasmal-killer'],
+    });
+    expect(await save('bo', 'strength')).toMatchObject({ disadvantage: [] });
+    await to('cy');
+    expect(hp('bo')).toBe(100);
+    await to('bo');
+    await to('cy', 20);
+    expect([hp('bo'), has('bo', 'phantasmal-killer')]).toEqual([100, false]);
+  });
+
+  it('a polymorph ends with the hit points of the form', async () => {
+    const { cast, hurt, has, change, to } = await world();
+    await cast('polymorph', bo);
+    await change('bo', (value) => grantTemporary(value, 10));
+    await hurt('bo', 9);
+    expect(has('bo', 'polymorph')).toBe(true);
+    await to('bo');
+    await expect(cast('shocking-grasp', { targets: ['cy'] })).rejects.toThrow(
+      'prevented',
+    );
+    await hurt('bo', 1);
+    expect(has('bo', 'polymorph')).toBe(false);
+  });
+
+  it('a resilient sphere holds no giant', async () => {
+    const { cast, has, attack, of } = await world({
+      cy: { is: { size: 'huge' } },
+    });
+    await cast('resilient-sphere', bo);
+    expect(currentSpeed(of('bo'))).toBe(15);
+    await expect(attack('bo', 'cy')).rejects.toThrow('away');
+    const other = await world({ cy: { is: { size: 'huge' } } });
+    await other.cast('resilient-sphere', { targets: ['cy'] });
+    expect(other.has('cy', 'resilient-sphere')).toBe(false);
+    expect(has('bo', 'resilient-sphere')).toBe(true);
+  });
+
+  it('vitriol burns once more, at the end of the next turn', async () => {
+    const { cast, to, hp, has } = await world({ ana: strong, bo: strong });
+    await cast(
+      'vitriolic-sphere',
+      { targets: ['ana', 'bo', 'cy'] },
+      ...dice(10, 4),
+      1,
+      1,
+      20,
+    );
+    expect([hp('ana'), hp('bo'), hp('cy')]).toEqual([160, 160, 40]);
+    await to('cy');
+    expect([hp('ana'), hp('bo')]).toEqual([160, 140]);
+    await to('bo');
+    expect([hp('ana'), hp('cy')]).toEqual([140, 40]);
+    expect(has('ana', 'vitriolic-sphere')).toBe(false);
+  });
+});
+
+describe('the spells of level 5', () => {
+  const strong = { hitPoints: 200 };
+
+  it('an arcane hand strikes, pushes, grasps and crushes', async () => {
+    const { cast, again, to, hp, of, run, combat } = await world({
+      bo: strong,
+      cy: { is: { size: 'gargantuan' }, ...strong },
+    });
+    await cast('arcane-hand', { ...far('bo'), option: 'clenched' }, 15);
+    expect(hp('bo')).toBe(160);
+    await to('ana');
+    await again('arcane-hand', { ...far('cy'), option: 'forceful' });
+    await to('ana');
+    // It crushes only what it holds.
+    await again('arcane-hand', { ...far('bo'), option: 'crush' });
+    expect(hp('bo')).toBe(160);
+    await to('ana');
+    await again('arcane-hand', { ...far('bo'), option: 'grasping' });
+    expect(hasCondition(of('bo'), 'grappled')).toBe(true);
+    await to('ana');
+    await again('arcane-hand', { ...far('bo'), option: 'crush' });
+    expect(hp('bo')).toBe(133);
+    await to('ana');
+    await again('arcane-hand', { option: 'interposing' });
+    await to('bo');
+    const escape = (ctx: Ctx) =>
+      combat.escape(ctx, 'bo', { skill: 'athletics' });
+    await run(escape, 13);
+    expect(hasCondition(of('bo'), 'grappled')).toBe(true);
+    await to('bo');
+    await run(escape, 14);
+    expect(hasCondition(of('bo'), 'grappled')).toBe(false);
+    expect(concentrationOf(of('ana'))).toBeDefined();
+  });
+
+  it('another plane may break the mind, until a restoration', async () => {
+    const { cast, to, of, hp, hurt } = await world({ bo: strong });
+    await to('bo');
+    // It takes ten turns.
+    for (let turn = 0; turn < 9; turn += 1) {
+      await cast('contact-other-plane');
+      await to('bo');
+    }
+    await cast('contact-other-plane', {}, ...dice(6, 6), 15);
+    expect(hp('bo')).toBe(200);
+    await to('bo');
+    for (let turn = 0; turn < 9; turn += 1) {
+      await cast('contact-other-plane');
+      await to('bo');
+    }
+    await cast('contact-other-plane', {}, ...dice(6, 6), 14);
+    expect(hp('bo')).toBe(164);
+    expect(hasCondition(of('bo'), 'incapacitated')).toBe(true);
+    await to('ana');
+    await cast('dispel-magic', bo);
+    expect(hasCondition(of('bo'), 'incapacitated')).toBe(true);
+    await hurt('bo', 1);
+    await to('ana');
+    await cast('greater-restoration', { ...bo, option: 'charmed' });
+    expect(of('bo').effects).toEqual([]);
+  });
+
+  it('a contagion settles after three saves alike', async () => {
+    const { cast, to, of, save, has } = await world({
+      bo: strong,
+      cy: strong,
+    });
+    await cast('contagion', { ...bo, option: 'strength' });
+    expect(await save('bo', 'strength', 9, 9)).toMatchObject({
+      disadvantage: ['contagion'],
+    });
+    for (const roll of [1, 20, 1, 20, 1]) {
+      await to('bo');
+      await to('cy', roll);
+    }
+    expect(of('bo').effects[0].data).toMatchObject({
+      successes: 2,
+      failures: 3,
+    });
+    // It no longer tries.
+    await to('bo');
+    await to('cy');
+    expect(has('bo', 'contagion')).toBe(true);
+    await to('ana');
+    await cast('contagion', { targets: ['cy'], option: 'dexterity' });
+    for (const roll of [20, 20, 20]) {
+      await to('cy');
+      await to('ana', roll);
+    }
+    expect(has('cy', 'contagion')).toBe(false);
+  });
+
+  it('dispel evil and good protects, then ends with one use', async () => {
+    const { cast, again, attack, to, of, has } = await world({
+      bo: { is: { type: 'undead' } },
+    });
+    await cast('dispel-evil-and-good');
+    const spoiled = await attack('bo', 'ana', [1, 1]);
+    expect(spoiled.test?.disadvantage).toEqual(['dispel-evil-and-good']);
+    expect((await attack('cy', 'ana', [1])).test?.disadvantage).toEqual([]);
+    await to('ana');
+    await again('dispel-evil-and-good', { ...bo, option: 'dismissal' });
+    expect(isAway(of('bo'))).toBe(true);
+    expect(has('ana', 'dispel-evil-and-good')).toBe(false);
+    await to('ana');
+    expect(isAway(of('bo'))).toBe(true);
+
+    const other = await world();
+    await other.cast('fear', { targets: ['cy'] });
+    await other.to('bo');
+    await other.cast('dispel-evil-and-good');
+    await other.to('bo');
+    await other.again('dispel-evil-and-good', {
+      targets: ['cy'],
+      option: 'enchantment',
+    });
+    expect(hasCondition(other.of('cy'), 'frightened')).toBe(false);
+    expect(other.of('bo').effects).toEqual([]);
+  });
+
+  it('greater restoration gives back what was withered', async () => {
+    const { cast, to, of, change } = await world({ bo: strong });
+    await cast('harm', bo);
+    expect(of('bo').hitPoints).toMatchObject({ max: 116, current: 116 });
+    await change('bo', (value) => exhaust(value, 2));
+    await to('ana');
+    await cast('greater-restoration', { ...bo, option: 'maximum' });
+    expect(of('bo').hitPoints).toMatchObject({ max: 200, current: 116 });
+    await to('bo');
+    await cast('greater-restoration', { ...bo, option: 'exhaustion' });
+    expect(of('bo').exhaustion).toBe(1);
+  });
+
+  it('hold monster holds several ones', async () => {
+    const { cast, of, to } = await world({ cy: { is: { type: 'dragon' } } });
+    const targets = ['bo', 'cy'];
+    await cast('hold-monster', { targets, slot: 'spell-slot:6' });
+    expect(targets.map((id) => hasCondition(of(id), 'paralyzed'))).toEqual([
+      true,
+      true,
+    ]);
+    await to('cy', 20);
+    expect(hasCondition(of('bo'), 'paralyzed')).toBe(false);
+  });
+
+  it('mislead goes on once its caster is seen', async () => {
+    const { cast, to, of } = await world();
+    await cast('mislead');
+    expect(hasCondition(of('ana'), 'invisible')).toBe(true);
+    await to('ana');
+    await cast('sacred-flame', bo);
+    expect(hasCondition(of('ana'), 'invisible')).toBe(false);
+    expect(concentrationOf(of('ana'))).toBeDefined();
+  });
+
+  it('coming back from the dead is an ordeal', async () => {
+    const { magic, combat, of, change, check, state } = await world();
+    await change('bo', slay);
+    const done = await combat.outside(
+      Object.values(state().combatants),
+      (ctx) => magic.cast(ctx, 'ana', 'raise-dead', { ...bo, materials: true }),
+    );
+    if (done.status === 'failure') throw new Error(done.reason.code);
+    let back = done.value.combatants[1];
+    expect(back).toMatchObject({ dead: false, hitPoints: { current: 1 } });
+    for (const penalty of [4, 3, 2, 1]) {
+      await change('bo', () => back);
+      expect(await check('bo', 'stealth', 10)).toMatchObject({
+        total: 10 - penalty,
+      });
+      const night = await combat.outside([of('bo')], (ctx) =>
+        combat.action(ctx, 'Sleep', (child) =>
+          combat.happen(child, 'bo', 'long-rest'),
+        ),
+      );
+      if (night.status === 'failure') throw new Error('It slept badly');
+      [back] = night.value.combatants;
+    }
+    expect(back.effects).toEqual([]);
+  });
+
+  it('telekinesis holds one creature at a time', async () => {
+    const { cast, again, to, has } = await world();
+    await cast('telekinesis', bo);
+    await to('ana');
+    expect(has('bo', 'telekinesis')).toBe(true);
+    await again('telekinesis', { targets: ['cy'] });
+    expect([has('bo', 'telekinesis'), has('cy', 'telekinesis')]).toEqual([
+      false,
+      true,
+    ]);
+    // Until the end of the next turn, unless it is caught again.
+    await to('ana');
+    await to('bo');
+    expect(has('cy', 'telekinesis')).toBe(false);
+    await to('ana');
+    await again('telekinesis', { option: 'object' });
+  });
+});
+
+describe('the spells of level 6', () => {
+  const strong = { hitPoints: 200 };
+
+  it('chain lightning leaps to four', async () => {
+    const { cast, hp } = await world({ bo: strong, cy: strong });
+    await cast('chain-lightning', far('bo', 'cy'), ...dice(10, 8), 1, 20);
+    expect([hp('bo'), hp('cy')]).toEqual([120, 160]);
+  });
+
+  it('a fey strikes each turn, and frightens', async () => {
+    const { cast, again, to, hp, of } = await world({ bo: strong });
+    await cast('conjure-fey', far('bo'), 15);
+    expect(hp('bo')).toBe(167);
+    expect(hasCondition(of('bo'), 'frightened')).toBe(true);
+    await to('ana');
+    await to('bo');
+    expect(hasCondition(of('bo'), 'frightened')).toBe(false);
+    await to('ana');
+    await again('conjure-fey', far('bo'), 1);
+    expect(hp('bo')).toBe(167);
+  });
+
+  it('disintegrate leaves nothing', async () => {
+    const { cast, of } = await world();
+    await cast('disintegrate', bo);
+    expect(of('bo').dead).toBe(true);
+    const other = await world({ bo: strong });
+    await other.cast('disintegrate', bo);
+    expect(other.hp('bo')).toBe(100);
+    const lucky = await world();
+    await lucky.cast('disintegrate', bo, ...dice(10, 6), 20);
+    expect(lucky.hp('bo')).toBe(60);
+  });
+
+  it('eyebite looks at another one each turn', async () => {
+    const { cast, again, undo, to, of, hurt } = await world();
+    await cast('eyebite', { ...far('bo'), option: 'asleep' });
+    expect(hasCondition(of('bo'), 'unconscious')).toBe(true);
+    await to('cy');
+    await undo('eyebite', 'bo');
+    expect(hasCondition(of('bo'), 'unconscious')).toBe(false);
+    await to('ana');
+    await again('eyebite', { ...far('cy'), option: 'sickened' }, 20);
+    // It has resisted: never again.
+    await to('ana');
+    await again('eyebite', { ...far('cy'), option: 'sickened' });
+    expect(hasCondition(of('cy'), 'poisoned')).toBe(false);
+    await to('cy');
+    await expect(undo('eyebite')).rejects.toThrow('no-effect');
+    await to('ana');
+    await again('eyebite', { ...far('bo'), option: 'panicked' });
+    await to('ana');
+    expect(hasCondition(of('bo'), 'frightened')).toBe(true);
+    await expect(undo('eyebite', 'bo')).rejects.toThrow('no-effect');
+    await hurt('bo', 1);
+    expect(hasCondition(of('bo'), 'frightened')).toBe(true);
+  });
+
+  it('flesh turns to stone after three failures', async () => {
+    const { cast, to, of } = await world({
+      ana: powerful,
+      cy: { is: { type: 'construct' } },
+    });
+    await cast('flesh-to-stone', bo);
+    expect(hasCondition(of('bo'), 'restrained')).toBe(true);
+    for (const roll of [1, 20, 1, 1]) {
+      expect(hasCondition(of('bo'), 'petrified')).toBe(false);
+      await to('bo');
+      await to('cy', roll);
+    }
+    expect(hasCondition(of('bo'), 'petrified')).toBe(true);
+    await to('ana');
+    await cast('greater-restoration', { ...bo, option: 'petrified' });
+    expect(hasCondition(of('bo'), 'petrified')).toBe(false);
+    await to('ana');
+    await cast('flesh-to-stone', { targets: ['cy'] });
+    expect(currentSpeed(of('cy'))).toBe(0);
+    await to('ana');
+  });
+
+  it('heal heals 70, and more with a higher slot', async () => {
+    const { cast, hp, hurt } = await world({ bo: strong });
+    await hurt('bo', 150);
+    await cast('heal', bo);
+    expect(hp('bo')).toBe(120);
+  });
+
+  it('a feast strengthens each guest by its own roll', async () => {
+    const { magic, combat, state } = await world();
+    const done = await combat.outside(
+      Object.values(state().combatants),
+      (ctx) =>
+        magic.cast(ctx, 'ana', 'heroes-feast', {
+          targets: ['ana', 'bo'],
+          materials: true,
+        }),
+    );
+    if (done.status === 'failure') throw new Error(done.reason.code);
+    expect(done.value.combatants[1].hitPoints).toMatchObject({
+      max: 80,
+      current: 80,
+    });
+  });
+
+  it('an irresistible dance lasts until a save, for an action', async () => {
+    const { cast, undo, to, of, attack, save } = await world({
+      ana: powerful,
+    });
+    await cast('irresistible-dance', bo);
+    expect(currentSpeed(of('bo'))).toBe(0);
+    expect((await attack('bo', 'cy', [1, 1])).test?.disadvantage).toEqual([
+      'irresistible-dance',
+    ]);
+    expect((await attack('cy', 'bo', [1, 1])).test?.advantage).toEqual([
+      'irresistible-dance',
+    ]);
+    expect(await save('bo', 'dexterity', 1, 1)).toMatchObject({
+      disadvantage: ['irresistible-dance'],
+    });
+    await to('bo');
+    await undo('irresistible-dance', undefined, 20);
+    expect(of('bo').effects).toEqual([]);
+    // Who resists dances until the end of its next turn.
+    await to('ana');
+    await cast('irresistible-dance', { targets: ['cy'] }, 20);
+    expect(currentSpeed(of('cy'))).toBe(0);
+    expect((await attack('bo', 'cy', [1])).test?.advantage).toEqual([]);
+    expect(await save('cy', 'dexterity', 1)).toMatchObject({
+      disadvantage: [],
+    });
+    await to('ana');
+    expect(currentSpeed(of('cy'))).toBe(30);
+  });
+
+  it('a sunbeam blinds, and shines on', async () => {
+    const { cast, again, to, of, hp } = await world({ bo: strong });
+    await cast('sunbeam', bo);
+    expect(hp('bo')).toBe(152);
+    expect(hasCondition(of('bo'), 'blinded')).toBe(true);
+    expect(of('ana').effects.at(-1)?.modifiers.sheds).toEqual({
+      bright: 30,
+      dim: 30,
+    });
+    await to('ana');
+    await to('bo');
+    expect(hasCondition(of('bo'), 'blinded')).toBe(false);
+    await to('ana');
+    await again('sunbeam', bo, ...dice(6, 8), 20);
+    expect(hp('bo')).toBe(128);
+    expect(hasCondition(of('bo'), 'blinded')).toBe(false);
   });
 });

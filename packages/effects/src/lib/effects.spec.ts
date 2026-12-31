@@ -14,6 +14,7 @@ import {
   hasCondition,
   inSeconds,
   isIncapacitated,
+  isMagical,
   lasting,
   modifiersOf,
   removeEffect,
@@ -354,5 +355,30 @@ describe('a suppressed effect', () => {
     };
     expect(await seen([rot])).toBe(1);
     expect(await seen([rot, balm])).toBe(0);
+  });
+});
+
+describe('who is unhindered', () => {
+  const free = createEffect({ id: 'free', modifiers: { unhindered: true } });
+  const held = (more: Partial<EffectInput>) =>
+    createEffect({
+      id: 'web',
+      conditions: ['restrained', 'blinded'],
+      ...more,
+    });
+
+  it.each<[string, Partial<EffectInput>, boolean]>([
+    ['a spell', { level: 2 }, true],
+    ['a concentration', { heldBy: 'ana' }, true],
+    ['a net', {}, false],
+  ])('is not held by %s', (_, more, spared) => {
+    const effect = held(more);
+    expect(isMagical(effect)).toBe(spared);
+    const conditions = (effects: ActiveEffect[]) =>
+      conditionsOf({ effects }).map(({ condition }) => condition);
+    expect(conditions([effect])).toEqual(['restrained', 'blinded']);
+    expect(conditions([effect, free])).toEqual(
+      spared ? ['blinded'] : ['restrained', 'blinded'],
+    );
   });
 });

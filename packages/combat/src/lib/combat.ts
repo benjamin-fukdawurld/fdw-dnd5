@@ -27,6 +27,7 @@ import {
   expireEffects,
   hasCondition,
   isIncapacitated,
+  isMagical,
   modifiersOf,
   recoverResources,
   resourceLeft,
@@ -82,7 +83,8 @@ import {
   deniedBy,
   endEffect,
   formOf,
-  isAway,
+  isApart,
+  isUnhindered,
   removeCondition,
   withEffects,
 } from './conditions.js';
@@ -205,6 +207,8 @@ const UNSEAT_DIFFICULTY = 10;
 const DIVE_DIFFICULTY = 15;
 const JUMP_LANDING_DIFFICULTY = 10;
 const SHOVE = 5;
+const SLIP = 5;
+const HOLDS: readonly Condition[] = ['grappled', 'restrained'];
 const RUN_UP = 10;
 const FALL = { feet: 10, maxDice: 20 };
 
@@ -1438,7 +1442,7 @@ export class Combat<C extends CombatState = CombatState> {
       if (
         !statusOf(watcher).reaction ||
         deniedBy(watcher, 'opportunity') !== null ||
-        isAway(watcher) !== isAway(mover) ||
+        isApart(watcher, mover) ||
         used.ranged ||
         distance > weaponReach(used) ||
         threat.cover === 'total' ||
@@ -1550,6 +1554,32 @@ export class Combat<C extends CombatState = CombatState> {
       );
       if (made.result?.success) this.free(child, id, grapple.source);
       return made;
+    });
+  }
+
+  /**
+   * Slips out of what holds it, a grapple or bonds, for 5 feet of movement: the
+   * first one unless `effect` is given. Only for who is `unhindered`, and not
+   * out of a spell, which does not hold it.
+   */
+  slip(
+    ctx: Context<C>,
+    id: string,
+    { effect }: { effect?: string } = {},
+  ): Promise<Result<C>> {
+    return this.act(ctx, 'Slip out', async (child) => {
+      const combatant = findCombatant(child.value, id);
+      const hold = combatant.effects.find(
+        (one) =>
+          (effect === undefined || one.id === effect) &&
+          !isMagical(one) &&
+          one.conditions.some((condition) => HOLDS.includes(condition)),
+      );
+      if (!hold || !isUnhindered(combatant)) {
+        return child.refuse({ code: 'combat.no-effect', detail: { id } });
+      }
+      this.change(child, id, (value) => endEffect(value, hold.id, hold.source));
+      this.walk(child, id, SLIP);
     });
   }
 
@@ -2148,7 +2178,7 @@ export class Combat<C extends CombatState = CombatState> {
     if (victim.dead) {
       ctx.refuse({ code: 'combat.dead', detail: { id: target } });
     }
-    if (isAway(striker) !== isAway(victim)) {
+    if (striker !== victim && isApart(striker, victim)) {
       ctx.refuse({ code: 'combat.away', detail: { id: target } });
     }
     if (isCharmedBy(striker, target)) {

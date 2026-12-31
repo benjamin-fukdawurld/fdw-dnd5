@@ -150,9 +150,9 @@ await magic.cast(ctx, 'mira', 'spiritual-weapon', { targets: ['orc'] });
 await magic.again(ctx, 'mira', 'spiritual-weapon', { targets: ['goblin'] });
 ```
 
-Il reçoit les `targets`, la `distance` et l'`option` d'une incantation. `combat.no-follow-up` quand le sort est fini, ou quand il ne coûte rien et a déjà servi à ce tour. `MapMagic` a la même méthode, avec son `at`.
+Il reçoit les `targets`, la `distance` et l'`option` d'une incantation. Certains changent de cible (Télékinésie), d'autres finissent une fois utilisés ainsi, comme le dit `last`. `combat.no-follow-up` quand le sort est fini, ou quand il ne coûte rien et a déjà servi à ce tour. `MapMagic` a la même méthode, avec son `at`.
 
-`magic.undo(ctx, id, spell, { target })` est pour qui le subit : il prend l'action d'arracher les lianes d'un Enchevêtrement, de secouer un dormeur ou de percer une illusion, sur soi ou sur quelqu'un à 5 pieds. Il rend le test, ou `null` s'il n'en faut pas.
+`magic.undo(ctx, id, spell, { target })` est pour qui le subit : il prend l'action d'arracher les lianes d'un Enchevêtrement, de secouer un dormeur ou de percer une illusion, sur soi ou sur quelqu'un à 5 pieds. Il rend le test ou la sauvegarde, ou `null` s'il n'en faut pas.
 
 Hâte donne une action à part. `hasten`, de `@fdw-dnd5/srd/spells`, la joue une fois par tour :
 
@@ -196,15 +196,18 @@ if (run.status === 'success') run.value.area; // 'fog-cloud:mira', dans `space.a
 
 La demande est celle de `Magic`, sans `distance`, et avec :
 
-| Dans la demande | Ce qu'il dit                                                                                                                                                          |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets`       | Des identifiants, ou `{ id, situation }` ; pas pour une zone                                                                                                          |
-| `at`            | Où mène le Pas brumeux, où la zone commence, ou ce que vise un cône, un cube ou une ligne partant du lanceur : un point de la grille, ou l'identifiant d'une créature |
-| `toward`        | Vers où va un mur ou un cube depuis là ; à l'opposé du lanceur par défaut                                                                                             |
-| `length`        | Celle d'un mur, s'il est plus court qu'il ne pourrait                                                                                                                 |
-| `side`          | Le côté que brûle un mur, `'left'` ou `'right'`, vu depuis son origine                                                                                                |
-| `spared`        | Ceux que le lanceur épargne, pour un sort qui le permet                                                                                                               |
-| `on`            | Qui porte l'objet d'où partent Lumière, Ténèbres ou Lumière du jour : la zone se déplace avec lui                                                                     |
+| Dans la demande | Ce qu'il dit                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `targets`       | Des identifiants, ou `{ id, situation }` ; pas pour une zone                                                                                                                                     |
+| `at`            | Où mène le Pas brumeux ou la Porte dimensionnelle, où la zone commence, ou ce que vise un cône, un cube ou une ligne partant du lanceur : un point de la grille, ou l'identifiant d'une créature |
+| `toward`        | Vers où va un mur ou un cube depuis là ; à l'opposé du lanceur par défaut                                                                                                                        |
+| `length`        | Celle d'un mur, s'il est plus court qu'il ne pourrait                                                                                                                                            |
+| `side`          | Pour un mur, le côté qu'il brûle, ou celui où il laisse ceux qu'il couperait : `'left'` ou `'right'` vu depuis son origine, `'inside'` ou `'outside'` d'un mur rond                              |
+| `types`         | Les types de créatures sur qui il agit, ou qu'il tient dehors, pour les sorts qui le demandent, comme Interdiction                                                                               |
+| `along`         | Qui passe aussi par la Porte dimensionnelle, depuis 5 pieds au plus                                                                                                                              |
+| `aimedAt`       | La clé de la zone à dissiper, ou à briser comme Désintégration le fait d'un Mur de force                                                                                                         |
+| `spared`        | Ceux que le lanceur épargne, pour un sort qui le permet                                                                                                                                          |
+| `on`            | Qui porte l'objet d'où partent Lumière, Ténèbres ou Lumière du jour : la zone se déplace avec lui                                                                                                |
 
 - Un mur entre le lanceur et le point arrête la zone de son côté.
 - `magic.move(ctx, id, spell, to)` déplace ce qui peut l'être, pour l'action que cela prend : `combat.too-far`, ou `combat.no-area` quand il ne reste rien.
@@ -215,6 +218,29 @@ La demande est celle de `Magic`, sans `distance`, et avec :
 Une zone finit avec sa durée ou avec la concentration. Ce qu'elle fait en attendant est dans le [guide de la carte](/fdw-dnd5/fr/guides/space/#les-zones-qui-durent).
 
 Sans carte, `Magic` lance aussi ces sorts. Votre jeu dit alors qui est dedans avec `targets`, puis qui y entre avec `magic.affect(ctx, plan, targets)`, où `plan` est ce qu'a donné `magic.plan` ou l'incantation.
+
+## Murs, protections et portes
+
+Les sorts des niveaux 4 à 6 changent ce que permet la carte :
+
+- **Un mur plein** (Mur de pierre, Mur de glace, Mur de force) arrête les déplacements, les lignes et les zones. Il monte jusqu'au plafond, et qui se trouve sur son passage va du côté (`side`) que vous dites. Ses points de vie et ses brèches reviennent à votre jeu, qui appelle alors `space.areas.end(ctx, key)`.
+- **Globe d'invulnérabilité** arrête les sorts venus du dehors jusqu'à son niveau. La zone d'un sort y va encore, mais ne fait rien à qui est dedans.
+- **Cercle magique, Sanctification et Interdiction** agissent sur les `types` que vous dites.
+- **Brume mortelle** s'éloigne toute seule de son lanceur, au début de chacun de ses tours.
+- **Porte dimensionnelle** n'a pas besoin de voir. Là où il n'y a pas la place, elle blesse.
+
+```ts
+await magic.cast(ctx, 'isha', 'wall-of-force', {
+  at: { x: 6.5, y: 1 },
+  toward: { x: 6.5, y: 5 },
+});
+await magic.cast(ctx, 'isha', 'dimension-door', {
+  at: { x: 16, y: 1 },
+  along: ['lysandre'],
+});
+```
+
+Le [caveau scellé](/fdw-dnd5/fr/tutorials/sealed-vault/) les joue.
 
 ## Votre propre sort
 
@@ -241,10 +267,12 @@ const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 - `then` vient ensuite, sur ceux qu'il a affectés ou sur qui est autour (`around`) de la cible.
 - `more` s'ajoute pour chaque niveau de l'emplacement au-dessus de celui du sort, ou à chaque palier d'un sort mineur. `targets.more` fait de même pour le nombre de cibles.
 - `duration` est un temps, `'dispelled'` (jusqu'à sa dissipation), ou le début ou la fin du prochain tour du lanceur, ou de la cible avec `of: 'target'`.
+- `slays` tue qui n'a plus de points de vie, et `withers` baisse le maximum de points de vie d'autant que les dégâts, jusqu'à la fin d'un repos long ; `bolsters` le monte.
+- `onCaster` est ce que le lanceur a en attendant ; `resisted`, ce qui touche qui réussit sa sauvegarde ; `undispellable`, pour ce que rien ne dissipe.
 - `prone` fait tomber qui est affecté, `push` le repousse, `disarms` et `distracts` lui font perdre ses armes ou sa concentration.
-- `cures`, `lifts`, `stabilizes` et `revives` défont les conditions, les malédictions et la mort.
+- `cures`, `lifts`, `stabilizes` et `revives` défont les conditions, les malédictions et la mort ; `ends` et `refreshes`, d'autres effets par leur nom et l'épuisement.
 - `targets.object` est pour un sort lancé sur une chose ou un lieu : aucune cible n'est demandée.
-- `lasting` garde la zone (`area`) sur la carte : `on`, quand le sort agit (`appear`, `enter`, `step`, `start`, `end`), combien de fois avec `limit`, le terrain (`terrain`), la lumière (`light`) ou l'obscurité (`dark`) qu'elle fait, ce qu'une créature a dedans (`inside`), et ce qu'il faut pour la déplacer (`moves`).
+- `lasting` garde la zone (`area`) sur la carte : `on`, quand le sort agit (`appear`, `enter`, `step`, `start`, `end`), combien de fois avec `limit`, le terrain (`terrain`), la lumière (`light`) ou l'obscurité (`dark`) qu'elle fait, ce qu'une créature a dedans (`inside`), et ce qu'il faut pour la déplacer (`moves`). `worth` la fait disparaître après autant de dégâts, et `typed` demande les `types`.
 - `save.repeat` laisse la cible réessayer à chacun de ses tours.
 - `trigger`, avec `time: 'reaction'`, dit quand le sort est proposé : `{ on: 'hit' }` (touché), `'hurt'` (blessé), `'casting'` (quelqu'un lance un sort), `'fall'` (quelqu'un tombe), ou `'strike'` pour une action bonus après un coup porté. Sans lui, votre jeu le lance au bon moment.
 - `counters` fait échouer l'incantation à laquelle il réagit ; `dispels` met fin aux sorts sur sa cible.
@@ -254,7 +282,7 @@ Un middleware posé sur `magic.pipeline` agit sur chaque incantation, qui est da
 
 ## Les sorts
 
-`SPELLS` a tous les sorts mineurs et tous les sorts des niveaux 1 à 3 du SRD, et le Mur de feu, avec `SPELL_NAMES` en anglais et en français. Un sort fait tout seul ce que les règles savent compter : les jets, les dégâts, les conditions, les zones, la lumière, les vitesses.
+`SPELLS` a tous les sorts mineurs et tous les sorts des niveaux 1 à 6 du SRD, avec `SPELL_NAMES` en anglais et en français. Un sort fait tout seul ce que les règles savent compter : les jets, les dégâts, les conditions, les zones, la lumière, les vitesses.
 
 Pour le reste, `SPELL_TEXTS` a le texte du SRD, en anglais :
 
@@ -268,6 +296,6 @@ SPELL_TEXTS['silent-image']; // 'You create the image of an object, …'
 - **D'autres en laissent une partie** : où va une créature qui fuit, ce que dit une Suggestion, quand se déclenche un Glyphe de protection. `magic.affect` joue alors le glyphe.
 - Un sort sans texte est entièrement fait par les règles.
 
-Ceux qui font apparaître une créature, comme Appel de familier ou Animation des morts, attendent les blocs de statistiques des monstres : d'ici là, votre jeu ajoute la créature.
+Ceux qui font apparaître une créature, comme Appel de familier, Animation des morts ou Convocation de dragon, attendent les blocs de statistiques des monstres : d'ici là, votre jeu ajoute la créature. Métamorphose laisse aussi à votre jeu sa forme, et les points de vie temporaires qui vont avec.
 
-Pas encore là : les autres sorts des niveaux 4 à 9 ; un mur en anneau ; le nombre de sorts que prépare chaque classe.
+Pas encore là : les sorts des niveaux 7 à 9 ; le nombre de sorts que prépare chaque classe.

@@ -17,6 +17,7 @@ import {
   type CastRequest,
   type MapCastRequest,
   type Spell,
+  type SpellDeeds,
 } from '@fdw-dnd5/magic';
 import {
   Space,
@@ -30,7 +31,7 @@ import {
   type Terrain,
 } from '@fdw-dnd5/space';
 import { defineOrders, replay } from '@fdw-kit/pipeline';
-import { randomRoller } from '@fdw-tgk/dice';
+import { randomRoller, type Roller } from '@fdw-tgk/dice';
 import * as fc from 'fast-check';
 import { SPELLS, type SpellId } from './spells.js';
 import { WEAPONS } from './weapons.js';
@@ -39,11 +40,13 @@ import { SPILLS, lightOil, spill, type SpillId } from './spills.js';
 /** The spells of the catalog on a map, one by one, then in fights at random. */
 
 const IDS = Object.keys(SPELLS) as SpellId[];
-const LASTING = IDS.filter((id) =>
-  [SPELLS[id], ...Object.values(SPELLS[id].options ?? {})].some(
-    ({ lasting }) => lasting,
-  ),
-);
+/** What a spell does with each of its options. */
+const shapesOf = (id: SpellId): SpellDeeds[] =>
+  Object.values(SPELLS[id].options ?? { only: {} }).map((option) => ({
+    ...SPELLS[id],
+    ...option,
+  }));
+const LASTING = IDS.filter((id) => shapesOf(id).some(({ lasting }) => lasting));
 const MOVED = LASTING.filter((id) => SPELLS[id].lasting?.moves);
 const SIDE = 12;
 type Ctx = Context<SpaceState>;
@@ -54,14 +57,27 @@ function aimed(
   id: SpellId,
   at: Point,
   target: string,
-  again?: Spell['again'],
+  { again, option }: { again?: Spell['again']; option?: string } = {},
 ): MapCastRequest {
-  const spell = { ...SPELLS[id], ...again };
-  const { range, area, weapon, trigger, targets, teleports } = spell;
+  const { options = {}, from = {} } = SPELLS[id];
+  const chosen = option ?? Object.keys(options)[0];
+  const spell: Partial<Spell> & SpellDeeds = {
+    ...SPELLS[id],
+    ...options[chosen],
+    ...from[SPELLS[id].level],
+    ...again,
+    ...again?.options?.[chosen],
+  };
+  const { range, area, weapon, trigger, targets, teleports, lasting } = spell;
   const strikes = trigger?.on === 'strike';
   const isSelf = range === 'self' && !weapon && !strikes;
   // Never right at itself.
-  if (area) return { at: range === 'self' ? { x: at.x + 0.3, y: at.y } : at };
+  if (area) {
+    return {
+      at: range === 'self' ? { x: at.x + 0.3, y: at.y } : at,
+      ...(lasting?.typed && !again && { types: ['humanoid', 'fiend'] }),
+    };
+  }
   if (teleports) return { at };
   return isSelf || targets?.object || again?.same ? {} : { targets: [target] };
 }
@@ -93,13 +109,18 @@ const caster = (id: string, more: Partial<Creature> = {}): Creature => ({
   ...more,
 });
 
-function setUp(seed: number, { reacts = false } = {}) {
+function setUp(
+  seed: number,
+  { reacts = false, dice }: { reacts?: boolean; dice?: Roller } = {},
+) {
   // A small generator of its own, to play the same fight again.
   let last = seed;
-  const roller = randomRoller(() => {
-    last = (last * 48271) % (2 ** 31 - 1);
-    return last / (2 ** 31 - 1);
-  });
+  const roller =
+    dice ??
+    randomRoller(() => {
+      last = (last * 48271) % (2 ** 31 - 1);
+      return last / (2 ** 31 - 1);
+    });
   // Half of the time, when it may.
   const decide: Decide = (kind) =>
     (kind === 'reaction' && reacts && roller(2) === 1 ? true : null) as never;
@@ -109,14 +130,20 @@ function setUp(seed: number, { reacts = false } = {}) {
   return { combat, space, magic: new MapMagic(space, SPELLS) };
 }
 
-async function open(tokens: Record<string, { x: number; y: number }>) {
-  const world = setUp(7);
+async function open(
+  tokens: Record<string, { x: number; y: number }>,
+  {
+    dice,
+    is = {},
+  }: { dice?: Roller; is?: Record<string, Partial<Creature>> } = {},
+) {
+  const world = setUp(7, { dice });
   let { state } = await world.space.begin(
     Object.keys(tokens).map((id) =>
       createCombatant({
-        creature: caster(id),
+        creature: caster(id, is[id]),
         hitPoints: 200,
-        resources: spellSlots([{ progression: 'full', level: 9 }]),
+        resources: spellSlots([{ progression: 'full', level: 11 }]),
       }),
     ),
     createBattlefield({
@@ -488,6 +515,388 @@ describe('a spell on the map, turn after turn', () => {
   });
 });
 
+describe('the walls and the wards of levels 4 to 6', () => {
+  /** Ana, bo and cy in that order; a 10, or the highest of a die. */
+  async function table(
+    places: Record<string, Point>,
+    is: Record<string, Partial<Creature>> = {},
+  ) {
+    const rolls: number[] = [];
+    const world = await open(places, {
+      dice: (faces) => rolls.shift() ?? Math.min(10, faces),
+      is,
+    });
+    const { state, turn, magic, space } = world;
+    return {
+      ...world,
+      rolls,
+      at: (id: string) => state().space.tokens[id],
+      hp: (id: string) => state().combatants[id].hitPoints.current,
+      has: (id: string, spell: string) =>
+        state().combatants[id].effects.some((one) => one.id === spell),
+      areas: () => Object.keys(state().space.areas),
+      /** The turn of the next one, who casts, or walks. */
+      cast: (spell: SpellId, request: MapCastRequest = {}) =>
+        turn(async (ctx, id) => {
+          const run = await magic.cast(ctx, id, spell, {
+            materials: true,
+            ...request,
+          });
+          if (run.status === 'failure') throw new Error(run.reason.code);
+        }),
+      walk: (...path: Point[]) =>
+        turn(async (ctx, id) => {
+          const run = await space.move(ctx, id, path);
+          if (run.refusal) throw new Error(run.refusal.code);
+        }),
+    };
+  }
+  const row = (y: number, ...xs: number[]) => xs.map((x) => ({ x, y }));
+
+  it('a wall of force lets see, and stops everything', async () => {
+    const { cast, turn, space, state, magic, areas } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 8, y: 4 },
+    });
+    const across = { at: { x: 5.5, y: 0 }, toward: { x: 5.5, y: 9 } };
+    await cast('wall-of-force', across);
+    expect(viewOf(state(), 'ana', 'bo')).toBe('clear');
+    expect(findRoute(state(), 'bo', { x: 2, y: 4 })).toBeNull();
+    await turn(async (ctx, id) => {
+      const run = await magic.cast(ctx, id, 'hold-monster', {
+        targets: ['ana'],
+        materials: true,
+      });
+      expect(run).toMatchObject({ reason: { code: 'combat.covered' } });
+      const step = await space.move(ctx, id, row(4, 7, 6, 5));
+      expect(step.refusal).not.toBeNull();
+    });
+    const [key] = areas();
+    await turn();
+    await cast('dispel-magic', { aimedAt: key });
+    expect(areas()).toEqual([key]);
+    await turn();
+    await cast('disintegrate', { aimedAt: key });
+    expect(areas()).toEqual([]);
+  });
+
+  it('a wall of ice pushes aside who it hurts', async () => {
+    const { cast, at, hp } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 5, y: 4 },
+    });
+    const across = { at: { x: 5.5, y: 0 }, toward: { x: 5.5, y: 9 } };
+    // Seen from its origin, going down the map, the east is on the left.
+    await cast('wall-of-ice', { ...across, side: 'left' });
+    expect(hp('bo')).toBe(140);
+    expect(at('bo').x).toBe(6);
+  });
+
+  it('a dome closes on who is inside', async () => {
+    const { cast, state } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 10, y: 4 },
+    });
+    await cast('wall-of-force', { at: 'bo', option: 'dome', side: 'inside' });
+    expect(findRoute(state(), 'bo', { x: 14, y: 4 })).toBeNull();
+    expect(findRoute(state(), 'ana', { x: 6, y: 4 })).not.toBeNull();
+  });
+
+  it('thorns tear who goes through, very slowly', async () => {
+    const { cast, turn, space, hp, state } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 8, y: 4 },
+    });
+    const across = { at: { x: 6.5, y: 0 }, toward: { x: 6.5, y: 9 } };
+    await cast('wall-of-thorns', across);
+    expect(viewOf(state(), 'ana', 'bo')).toBeNull();
+    await turn(async (ctx, id) => {
+      // 5 feet, 20 in the wall, then 5.
+      const { refusal } = await space.move(ctx, id, row(4, 7, 6, 5));
+      expect(refusal).toBeNull();
+      expect((await space.move(ctx, id, row(4, 4))).refusal).not.toBeNull();
+    });
+    expect(hp('bo')).toBe(144);
+  });
+
+  it('a barrier of blades covers, and cuts', async () => {
+    const { cast, turn, magic, walk, hp } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 8, y: 4 },
+    });
+    const across = { at: { x: 5.5, y: 0 }, toward: { x: 5.5, y: 9 } };
+    await cast('blade-barrier', across);
+    await turn(async (ctx, id) => {
+      const run = await magic.cast(ctx, id, 'sacred-flame', {
+        targets: ['ana'],
+      });
+      if (run.status === 'failure') throw new Error(run.reason.code);
+      expect(run.value.targets[0].cover).toBe('three-quarters');
+    });
+    await turn();
+    await walk(...row(4, 7, 6, 5));
+    expect(hp('bo')).toBe(140);
+  });
+
+  it('a poisonous fog drifts away from its caster', async () => {
+    const { cast, turn, state, hp } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 13, y: 4 },
+    });
+    await cast('cloudkill', { at: { x: 7, y: 4.5 } });
+    expect(hp('bo')).toBe(200);
+    await turn();
+    await turn();
+    const [{ zone }] = Object.values(state().space.areas);
+    expect(zone).toMatchObject({ origin: { x: 9 } });
+    // It came over bo, who breathes it again at the end of its turn.
+    expect(hp('bo')).toBe(200);
+    await turn();
+    await turn();
+    expect(hp('bo')).toBe(160);
+    await turn();
+    expect(hp('bo')).toBe(120);
+  });
+
+  it('an elemental holds one creature at a time', async () => {
+    const { cast, turn, walk, has, hp, rolls } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 10, y: 4 },
+      cy: { x: 10, y: 6 },
+    });
+    await cast('conjure-elemental', { at: { x: 8, y: 5 }, option: 'water' });
+    await walk(...row(4, 9, 8));
+    expect([hp('bo'), has('bo', 'conjure-elemental')]).toEqual([136, true]);
+    // Next to it, but its arms are full.
+    await turn();
+    expect(hp('cy')).toBe(200);
+    await turn();
+    await turn();
+    expect(hp('bo')).toBe(104);
+    await turn();
+    await turn();
+    // Restrained, it rolls twice.
+    rolls.push(20, 20);
+    await turn();
+    expect([hp('bo'), has('bo', 'conjure-elemental')]).toEqual([104, false]);
+    await walk(...row(6, 9));
+    // It was too far when its turn started.
+    expect(has('cy', 'conjure-elemental')).toBe(false);
+  });
+
+  it('an elemental hurts once who it has just caught', async () => {
+    const { cast, turn, hp, has } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 9, y: 4 },
+    });
+    await cast('conjure-elemental', { at: { x: 8, y: 4 }, option: 'fire' });
+    expect(hp('bo')).toBe(200);
+    await turn();
+    expect([hp('bo'), has('bo', 'conjure-elemental')]).toEqual([136, true]);
+  });
+
+  it('elementals strengthen the hits of their caster around it', async () => {
+    const { cast, turn, space, combat, hp } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 3, y: 4 },
+    });
+    await cast('conjure-minor-elementals', { slot: 'spell-slot:5' });
+    const hit = async (ctx: Ctx, attacker: string, target: string) => {
+      const run = await space.attack(ctx, {
+        ...{ attacker, target, weapon: 'unarmed-strike', cost: null },
+        situation: { automatic: 'success' },
+      });
+      expect(run.status).toBe('success');
+    };
+    await turn(async (ctx) => {
+      await hit(ctx, 'ana', 'bo');
+      await hit(ctx, 'bo', 'ana');
+    });
+    expect([hp('ana'), hp('bo')]).toEqual([199, 175]);
+    // Not what hurts without a hit.
+    await turn(async (ctx) => {
+      const parts = [{ dice: '5', type: 'cold' as const }];
+      await combat.damage(ctx, { target: 'bo', attacker: 'ana', parts });
+    });
+    expect(hp('bo')).toBe(170);
+  });
+
+  it('an aura of life raises who has fallen', async () => {
+    const { cast, turn, combat, hp, has } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 5, y: 4 },
+      cy: { x: 20, y: 4 },
+    });
+    await cast('aura-of-life', { spared: ['cy'] });
+    expect([has('ana', 'aura-of-life'), has('bo', 'aura-of-life')]).toEqual([
+      true,
+      true,
+    ]);
+    await turn(async (ctx) => {
+      combat.change(ctx, 'bo', (value) => ({
+        ...value,
+        hitPoints: { ...value.hitPoints, current: 0 },
+      }));
+    });
+    await turn();
+    await turn();
+    await turn();
+    expect(hp('bo')).toBe(1);
+  });
+
+  it('a guardian vanishes once it has dealt 60', async () => {
+    const { cast, walk, hp, areas, turn } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 12, y: 4 },
+    });
+    await cast('guardian-of-faith', { at: { x: 9, y: 5 } });
+    await walk(...row(4, 11));
+    expect(hp('bo')).toBe(180);
+    await turn();
+    await turn();
+    expect([hp('bo'), areas().length]).toEqual([160, 1]);
+    await turn();
+    await turn();
+    expect([hp('bo'), areas().length]).toEqual([140, 0]);
+  });
+
+  it('an antilife shell keeps the living out, not its caster in', async () => {
+    const { cast, turn, space, areas, walk, magic } = await table(
+      { ana: { x: 2, y: 4 }, bo: { x: 8, y: 4 }, cy: { x: 8, y: 6 } },
+      { cy: { type: 'undead' } },
+    );
+    await cast('antilife-shell');
+    await turn(async (ctx, id) => {
+      const run = await space.move(ctx, id, row(4, 7, 6, 5, 4));
+      expect(run.refusal).toMatchObject({ code: 'combat.prevented' });
+    });
+    await walk(...row(6, 7, 6, 5, 4));
+    await walk(...row(4, 3));
+    expect(areas()).toHaveLength(1);
+    await turn();
+    await turn();
+    await turn(async (ctx) => {
+      expect(magic.spells).toBe(SPELLS);
+      await space.move(ctx, 'ana', row(4, 4, 5, 6));
+    });
+    // It went over bo.
+    expect(areas()).toEqual([]);
+  });
+
+  it('a globe stops the lesser spells from outside', async () => {
+    const { cast, hp } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 12, y: 4 },
+    });
+    await cast('globe-of-invulnerability');
+    await cast('fireball', { at: { x: 2.5, y: 4.5 } });
+    expect(hp('ana')).toBe(200);
+    // From inside, nothing is stopped.
+    await cast('fireball', { at: 'bo' });
+    expect(hp('bo')).toBe(152);
+    await cast('freezing-sphere', { at: { x: 2.5, y: 4.5 } });
+    expect(hp('ana')).toBe(140);
+  });
+
+  it('a forbidden place hurts some types, and nobody appears in it', async () => {
+    const { turn, magic, space, combat, hp, state } = await table(
+      { ana: { x: 2, y: 4 }, bo: { x: 29, y: 4 }, cy: { x: 31, y: 7 } },
+      { bo: { type: 'fiend' } },
+    );
+    let area: string | null = null;
+    // Cast long ago.
+    await turn(async (ctx) => {
+      const { lasting } = SPELLS.forbiddance;
+      const shape = magic.magic.plan(ctx, 'ana', 'forbiddance', {
+        materials: true,
+        slot: 'spell-slot:6',
+      });
+      area = space.areas.add(ctx, {
+        id: 'forbiddance',
+        source: 'ana',
+        level: 6,
+        zone: { shape: 'square', size: 100, origin: { x: 14, y: 4.5 } },
+        types: ['fiend'],
+        anchors: lasting?.anchors,
+        data: { ...shape },
+      });
+      for (const [id, x] of [
+        ['bo', 10],
+        ['cy', 11],
+      ] as const) {
+        const run = await space.teleport(ctx, id, { x, y: 7 });
+        expect(run.status).toBe('failure');
+      }
+      expect(combat).toBe(magic.combat);
+    });
+    expect(state().space.areas).toHaveProperty([area ?? '']);
+    await turn(async (ctx, id) => {
+      await space.move(ctx, id, row(4, 28, 27, 26, 25, 24, 23));
+    });
+    expect(hp('bo')).toBe(150);
+  });
+
+  it('hail leaves the ground difficult until the next turn', async () => {
+    const { cast, state, turn, hp, areas } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 12, y: 4 },
+    });
+    await cast('ice-storm', { at: 'bo' });
+    expect(hp('bo')).toBe(156);
+    const [{ terrain }] = Object.values(state().space.areas);
+    expect(terrain).toEqual({ difficult: true });
+    await turn();
+    expect(areas()).toHaveLength(1);
+    await turn();
+    expect(areas()).toEqual([]);
+  });
+
+  it('a door opens anywhere, for two', async () => {
+    const { cast, at, hp, turn } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 3, y: 4 },
+      cy: { x: 30, y: 4 },
+    });
+    await cast('dimension-door', { at: { x: 25.5, y: 4.5 }, along: ['bo'] });
+    expect(at('ana')).toMatchObject({ x: 25, y: 4 });
+    expect(Math.abs(at('bo').x - 25)).toBeLessThanOrEqual(1);
+    await turn();
+    await turn();
+    // Right on cy.
+    await cast('dimension-door', { at: 'cy' });
+    expect(at('ana')).toMatchObject({ x: 25, y: 4 });
+    expect(hp('ana')).toBe(176);
+  });
+
+  it('who panics calms down far from the eyes of its caster', async () => {
+    const { cast, turn, has, magic } = await table({
+      ana: { x: 2, y: 4 },
+      bo: { x: 12, y: 4 },
+    });
+    await cast('eyebite', { targets: ['bo'], option: 'panicked' });
+    await turn();
+    expect(has('bo', 'eyebite')).toBe(true);
+    await turn(async (ctx) => {
+      ctx.update(({ space }) => {
+        space.tokens['bo'].x = 20;
+        space.grid.tiles['15,4'] = { solid: true };
+      });
+      expect(magic.spells).toBe(SPELLS);
+    });
+    await turn();
+    expect(has('bo', 'eyebite')).toBe(true);
+    await turn(async (ctx) => {
+      ctx.update(({ space }) => {
+        for (let y = 0; y < 9; y += 1) {
+          space.grid.tiles[`15,${y}`] = { solid: true };
+        }
+      });
+    });
+    await turn();
+    expect(has('bo', 'eyebite')).toBe(false);
+  });
+});
+
 const cell = fc.record({
   x: fc.nat({ max: SIDE - 1 }),
   y: fc.nat({ max: SIDE - 1 }),
@@ -498,7 +907,7 @@ const terrain = fc.constantFrom<Terrain>(
   { cover: 'half' },
 );
 const who = fc.nat({ max: 3 });
-const slot = fc.option(fc.integer({ min: 1, max: 5 }));
+const slot = fc.option(fc.integer({ min: 1, max: 6 }));
 const action = fc.oneof(
   {
     weight: 4,
@@ -564,8 +973,10 @@ interface Action {
 }
 
 /** Those whose effect is only for who is inside. */
-const INSIDE: string[] = LASTING.filter(
-  (id) => SPELLS[id].lasting?.inside || SPELLS[id].lasting?.binds,
+const INSIDE: string[] = LASTING.filter((id) =>
+  shapesOf(id).some(
+    ({ lasting }) => lasting?.inside || lasting?.binds || lasting?.typed,
+  ),
 );
 
 /** What the rules promise of the areas, after any action. */
@@ -575,9 +986,12 @@ function check(state: SpaceState) {
     space.areas,
   )) {
     expect(area.entered).toEqual([]);
-    expect(squares).toEqual(
-      squaresIn(state, zone).map(({ x, y }) => `${x},${y}`),
-    );
+    // A wall does not stop itself.
+    if (!area.terrain.solid) {
+      expect(squares).toEqual(
+        squaresIn(state, zone).map(({ x, y }) => `${x},${y}`),
+      );
+    }
     const inside = Object.keys(space.tokens).filter(
       (one) => !area.spared.includes(one) && isInZone(state, zone, one),
     );
@@ -627,7 +1041,7 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
             gear: createGear({ weapons: [WEAPONS.club] }),
             wielded: ['club'],
             deathSaves: index % 2 === 0,
-            resources: spellSlots([{ progression: 'full', level: 9 }]),
+            resources: spellSlots([{ progression: 'full', level: 11 }]),
           }),
         );
         const combatants = Object.fromEntries(
@@ -661,10 +1075,11 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
           switch (what) {
             case 'cast': {
               const names = Object.keys(SPELLS[spell].options ?? {});
+              const option = names[(to.x * SIDE + to.y) % names.length];
               const request: MapCastRequest & Pick<CastRequest, 'slot'> = {
-                ...aimed(spell, point, other),
+                ...aimed(spell, point, other, { option }),
                 ...(SPELLS[spell].weapons && { weapon: 'club' }),
-                ...(names.length > 0 && { option: names[to.x % names.length] }),
+                ...(option !== undefined && { option }),
                 ...(rest.slot && { slot: `spell-slot:${rest.slot}` }),
                 materials: true,
                 // Never on itself.
@@ -728,7 +1143,7 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
                 ctx,
                 id,
                 used,
-                aimed(used, point, other, again),
+                aimed(used, point, other, { again }),
               );
             }
             case 'undo': {
@@ -788,7 +1203,7 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
         }
       },
     ),
-    { numRuns: 200 },
+    { numRuns: 300 },
   );
   expect(LASTING.filter((spell) => !done.has(spell)).length).toBeLessThan(3);
   for (const one of ['ready', 'released', 'dispel']) {

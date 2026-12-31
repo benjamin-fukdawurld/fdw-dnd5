@@ -39,35 +39,36 @@ Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a auss
 
 ## Ce qu'il change chez le porteur
 
-| `modifiers`                            | Ce qui change                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `armorClass`, `speed`                  | S'ajoutent à la classe d'armure et à la vitesse                                                                           |
-| `armored`                              | S'ajoute à la classe d'armure, en armure seulement                                                                        |
-| `size`                                 | La taille                                                                                                                 |
-| `senses`, `speeds`                     | Les sens et les autres vitesses ; le plus haut compte. `{ fly: 'walk' }` : aussi vite qu'à pied                           |
-| `pierces`                              | Les types de dégâts dont il ignore la résistance                                                                          |
-| `dragsFreely`                          | Traîne sans surcoût qui n'est pas plus grand que lui                                                                      |
-| `nimble`, `hidesBehind`                | Sur une [carte](/fdw-dnd5/fr/guides/space/) : traverse l'espace d'une créature plus grande, se cache derrière             |
-| `halvesSpeed`, `stops`                 | La moitié de la vitesse une fois le reste compté, ou plus aucune                                                          |
-| `exhaustion`                           | Les niveaux d'épuisement que rien ne retire tant qu'il dure                                                               |
-| `wounds`                               | Les points de vie perdus qu'aucun soin ne rend tant qu'il dure                                                            |
-| `sleepless`, `restless`                | Des [repos](/fdw-dnd5/fr/guides/rests/#ce-qui-change-un-repos) plus courts, ou gâchés                                     |
-| `suppresses`                           | Les noms des effets qui ne font rien tant qu'il dure                                                                      |
-| `mute`                                 | Ne peut pas parler, ni lancer un sort qui a des paroles                                                                   |
-| `armorBase`, `armorMinimum`            | Une classe d'armure sans armure, avant la dextérité, et la plus basse possible                                            |
-| `grows`                                | De combien de tailles il grandit, ou rapetisse en dessous de 0                                                            |
-| `onlySpeeds`, `hovers`, `doublesSpeed` | Ses seules façons de se déplacer ; il ne tombe jamais ; deux fois plus vite                                               |
-| `leaps`, `floats`                      | Une fois par tour, un long saut pour quelques pieds ; la prochaine chute ne blesse pas                                    |
-| `maximum`, `unhealing`                 | S'ajoute aux points de vie maximum ; rien ne le soigne                                                                    |
-| `resists`, `resistsAll`, `immune`      | Les types de dégâts auxquels il résiste, tous, ou ceux qui ne lui font rien                                               |
-| `wards`, `wardsFrom`, `voids`          | Les conditions qu'il ne peut pas subir, de quiconque ou de certaines créatures ; celles qui ne font rien pendant ce temps |
-| `denies`                               | Ce qu'il ne peut pas faire : `action`, `bonusAction`, `reaction`, `opportunity`, `attack`, `cast`                         |
-| `oneAction`, `oneAttack`               | Une action ou une action bonus, pas les deux ; une seule attaque                                                          |
-| `pinned`                               | Il ne se relève pas                                                                                                       |
-| `fumbles`                              | Les chances sur 100 qu'un sort avec des gestes échoue                                                                     |
-| `seesInvisible`, `sheds`               | Il voit l'invisible ; il éclaire autour de lui                                                                            |
-| `away`                                 | Sur un autre plan, hors d'atteinte                                                                                        |
-| `recallsSlots`                         | Le plus haut emplacement qu'une incantation peut épargner                                                                 |
+| `modifiers`                                     | Ce qui change                                                                                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `armorClass`, `speed`                           | S'ajoutent à la classe d'armure et à la vitesse                                                                           |
+| `armored`                                       | S'ajoute à la classe d'armure, en armure seulement                                                                        |
+| `size`                                          | La taille                                                                                                                 |
+| `senses`, `speeds`                              | Les sens et les autres vitesses ; le plus haut compte. `{ fly: 'walk' }` : aussi vite qu'à pied                           |
+| `pierces`                                       | Les types de dégâts dont il ignore la résistance                                                                          |
+| `dragsFreely`                                   | Traîne sans surcoût qui n'est pas plus grand que lui                                                                      |
+| `nimble`, `hidesBehind`                         | Sur une [carte](/fdw-dnd5/fr/guides/space/) : traverse l'espace d'une créature plus grande, se cache derrière             |
+| `halvesSpeed`, `stops`                          | La moitié de la vitesse une fois le reste compté, ou plus aucune                                                          |
+| `exhaustion`                                    | Les niveaux d'épuisement que rien ne retire tant qu'il dure                                                               |
+| `wounds`                                        | Les points de vie perdus qu'aucun soin ne rend tant qu'il dure                                                            |
+| `sleepless`, `restless`                         | Des [repos](/fdw-dnd5/fr/guides/rests/#ce-qui-change-un-repos) plus courts, ou gâchés                                     |
+| `suppresses`                                    | Les noms des effets qui ne font rien tant qu'il dure                                                                      |
+| `mute`                                          | Ne peut pas parler, ni lancer un sort qui a des paroles                                                                   |
+| `armorBase`, `armorMinimum`                     | Une classe d'armure sans armure, avant la dextérité, et la plus basse possible                                            |
+| `grows`                                         | De combien de tailles il grandit, ou rapetisse en dessous de 0                                                            |
+| `onlySpeeds`, `hovers`, `doublesSpeed`          | Ses seules façons de se déplacer ; il ne tombe jamais ; deux fois plus vite                                               |
+| `leaps`, `floats`                               | Une fois par tour, un long saut pour quelques pieds ; la prochaine chute ne blesse pas                                    |
+| `maximum`, `unhealing`                          | S'ajoute aux points de vie maximum ; rien ne le soigne                                                                    |
+| `resists`, `resistsAll`, `immune`, `vulnerable` | Les types de dégâts auxquels il résiste, tous, ceux qui ne lui font rien, ou ceux qui le blessent deux fois plus          |
+| `wards`, `wardsFrom`, `voids`                   | Les conditions qu'il ne peut pas subir, de quiconque ou de certaines créatures ; celles qui ne font rien pendant ce temps |
+| `denies`                                        | Ce qu'il ne peut pas faire : `action`, `bonusAction`, `reaction`, `opportunity`, `attack`, `cast`                         |
+| `oneAction`, `oneAttack`                        | Une action ou une action bonus, pas les deux ; une seule attaque                                                          |
+| `pinned`                                        | Il ne se relève pas                                                                                                       |
+| `fumbles`                                       | Les chances sur 100 qu'un sort avec des gestes échoue                                                                     |
+| `seesInvisible`, `sheds`                        | Il voit l'invisible ; il éclaire autour de lui                                                                            |
+| `unhindered`                                    | Aucun terrain difficile ne le ralentit, et la magie ne peut ni le ralentir, ni le paralyser, ni l'entraver                |
+| `away`                                          | Sur un autre plan, hors d'atteinte ; `'alone'`, même de ceux qui sont ailleurs aussi                                      |
+| `recallsSlots`                                  | Le plus haut emplacement qu'une incantation peut épargner                                                                 |
 
 ## Deux effets du même nom
 

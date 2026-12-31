@@ -107,6 +107,11 @@ export interface Modifiers {
   halvesSpeed?: boolean;
   /** Its speed is 0, whatever else is there. */
   stops?: boolean;
+  /**
+   * No difficult terrain slows it down, and magic neither slows it down nor
+   * paralyzes or restrains it.
+   */
+  unhindered?: boolean;
   /** The levels of exhaustion that nothing removes as long as it lasts. */
   exhaustion?: number;
   /** The lost hit points that nothing gives back as long as it lasts. */
@@ -127,6 +132,7 @@ export interface Modifiers {
   resists?: DamageType[];
   /** Resistant to any damage. */
   resistsAll?: boolean;
+  vulnerable?: DamageType[];
   /** The damage that does nothing to it. */
   immune?: DamageType[];
   /** The conditions it cannot get; those it has do nothing meanwhile. */
@@ -152,8 +158,11 @@ export interface Modifiers {
   seesInvisible?: boolean;
   /** The light it gives around, in feet; the dim one goes farther. */
   sheds?: { bright: number; dim: number };
-  /** On another plane: nothing goes from there to the others, nor back. */
-  away?: boolean;
+  /**
+   * On another plane: nothing goes from there to the others, nor back. `alone`
+   * out of reach of everyone, even of those who are away too.
+   */
+  away?: boolean | 'alone';
   /**
    * The highest slot that casting a spell may spare, when a d4 gives its
    * level.

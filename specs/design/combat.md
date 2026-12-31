@@ -1,6 +1,6 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos. Le lot 9 y ajoute l'action Magie et la concentration (étape 1), puis le jet d'attaque auquel la cible réagit (étape 3). Le lot 10, étape 1, y ajoute ce que changent les sorts des niveaux 0 à 3.
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos. Le lot 9 y ajoute l'action Magie et la concentration (étape 1), puis le jet d'attaque auquel la cible réagit (étape 3). Le lot 10, étape 1, y ajoute ce que changent les sorts des niveaux 0 à 3, et l'étape 2 (le 31 décembre 2026) ceux des niveaux 4 à 6.
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -210,3 +210,6 @@ passTime(combat, ctx, id, duration): void;
 - **Une cible sur un autre plan est un refus** (`combat.away`), dans les deux sens. Une zone la laisse de côté.
 - **Un effet dépensé avec un jet s'écrit dans `spent`**, comme une ressource (`{ effect }`) : le combat le marque quand le jet est appliqué, jamais avant.
 - **Les points de vie maximum suivent les effets dans `change`** : ce qui monte en donne autant, ce qui redescend n'en retire qu'au-dessus du maximum.
+- **Un maximum de points de vie réduit est un effet** (`withered`), qui finit avec un repos long. `change` reste seul à écrire le maximum : tout ce qui le monte ou le baisse se compte au même endroit.
+- **Un terrain difficile peut être un nombre** : autant de pieds en plus pour chaque pied, pour des épines qui coûtent quatre fois le déplacement.
+- **`survives: 'always'`** garde à 1 point de vie même qui mourrait sur le coup, pour Protection contre la mort.

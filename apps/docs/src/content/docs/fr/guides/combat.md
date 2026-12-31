@@ -205,7 +205,7 @@ await combat.move(ctx, 'eagle', 50, { movement: 'fly' });
 
 Chaque pied en coûte un de plus :
 
-- en terrain difficile (`difficult`) ;
+- en terrain difficile (`difficult`), ou autant de pieds en plus par pied avec un nombre : `difficult: 3`, à travers des épines ;
 - à terre, où une créature ne peut que ramper ;
 - pour grimper ou nager sans la vitesse qui le permet ;
 - en traînant (`dragging`) une créature empoignée, sauf si elle est de taille TP ou deux tailles en dessous.

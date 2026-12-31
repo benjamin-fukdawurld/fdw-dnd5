@@ -27,10 +27,17 @@ import {
 import { hasCondition } from '@fdw-dnd5/effects';
 import { UNARMED_STRIKE, type Weapon } from '@fdw-dnd5/equipment';
 import { after } from '@fdw-kit/pipeline';
-import { sameCell, type Cell, type Point } from '@fdw-tgk/grid';
+import {
+  areaCells,
+  cellKey,
+  sameCell,
+  type Cell,
+  type Point,
+} from '@fdw-tgk/grid';
 import { Areas, SPACE_RULES } from './areas.js';
 import {
   SQUARE,
+  areaOf,
   checkElevation,
   closestPlace,
   distanceBetween,
@@ -39,6 +46,8 @@ import {
   isAlly,
   isFree,
   isTogether,
+  isWalled,
+  keysIn,
   occupantsAt,
   squaresOf,
   othersOn,
@@ -211,8 +220,8 @@ export class Space<C extends SpaceState = SpaceState> {
     if (shifted) return { ...moved, attacks, refusal: shifted };
     const run = await this.combat.jump(ctx, id, {
       ...jump,
-      difficult: tilesUnder(ctx.value, id, to).some(
-        ({ difficult }) => difficult,
+      difficult: tilesUnder(ctx.value, id, to).some(({ difficult }) =>
+        Boolean(difficult),
       ),
     });
     if (run.status === 'failure') {
@@ -256,6 +265,7 @@ export class Space<C extends SpaceState = SpaceState> {
       if (feet > within) {
         child.refuse({ code: 'combat.too-far', detail: { feet, max: within } });
       }
+      this.checkAnchors(child, from, to);
       const area = { x: to.x, y: to.y, size: 1 };
       if (sight && !viewOfArea(child.value, id, area, feet)) {
         return this.block(child, to);
@@ -267,7 +277,7 @@ export class Space<C extends SpaceState = SpaceState> {
         child.value,
         id,
         to,
-        (at) => far(at) <= within,
+        (at) => far(at) <= within && anchorOf(child.value, from, at) === null,
       );
       if (!place) return this.block(child, to);
       this.put(child, id, place);
@@ -275,6 +285,28 @@ export class Space<C extends SpaceState = SpaceState> {
       await this.areas.settle(child);
       return place;
     });
+  }
+
+  /**
+   * Takes those who stand in the walls that have just appeared out of them, to
+   * the closest free place that `accept` allows, or any other. Gives who moved.
+   */
+  clear(ctx: Context<C>, accept?: (place: Place) => boolean): string[] {
+    const { space, combatants } = ctx.value;
+    const caught = othersOn(ctx.value).filter(
+      (id) =>
+        !combatants[id].riding &&
+        areaCells(areaOf(ctx.value, id)).some((cell) => isWalled(space, cell)),
+    );
+    for (const id of caught) {
+      const at = tokenOf(ctx.value, id);
+      const place =
+        closestPlace(ctx.value, id, at, accept) ??
+        closestPlace(ctx.value, id, at);
+      if (place) this.put(ctx, id, place);
+      this.loosen(ctx, id);
+    }
+    return caught;
   }
 
   /**
@@ -476,19 +508,17 @@ export class Space<C extends SpaceState = SpaceState> {
     options: RouteOptions,
   ): Promise<CombatRefusal | null> {
     const state = ctx.value;
-    const { refusal, difficult } = this.checkSteps(state, id, path, options);
+    const { refusal, terrains } = this.checkSteps(state, id, path, options);
     if (refusal || path.length === 0) return refusal;
     const refused = await this.rehearse(ctx, (child) =>
       this.combat.move(child, id, SQUARE, options),
     );
     if (refused) return refused;
-    const cost = (squares: number, isDifficult: boolean) =>
-      movementCost(state, id, squares * SQUARE, {
-        ...options,
-        difficult: isDifficult,
-      });
-    const { needed: plain, speed } = cost(path.length - difficult, false);
-    const needed = plain + cost(difficult, true).needed;
+    const costs = terrains.map((difficult) =>
+      movementCost(state, id, SQUARE, { ...options, difficult }),
+    );
+    const { speed } = costs[0];
+    const needed = costs.reduce((sum, cost) => sum + cost.needed, 0);
     const left = movementLeft(findCombatant(state, id), speed);
     return needed > left
       ? { code: 'combat.no-movement', detail: { needed, left } }
@@ -530,20 +560,20 @@ export class Space<C extends SpaceState = SpaceState> {
     id: string,
     path: readonly Place[],
     options: RouteOptions = {},
-  ): { refusal: CombatRefusal | null; difficult: number } {
+  ): { refusal: CombatRefusal | null; terrains: (boolean | number)[] } {
     let from: Place = tokenOf(state, id);
-    let difficult = 0;
+    const terrains: (boolean | number)[] = [];
     for (const place of path) {
       const step = stepTo(state, id, from, place, options);
-      if (step.refusal) return { refusal: step.refusal, difficult };
-      if (step.difficult) difficult += 1;
+      if (step.refusal) return { refusal: step.refusal, terrains };
+      terrains.push(step.difficult);
       from = place;
     }
     const [by] = path.length > 0 ? occupantsAt(state, id, from) : [];
     return {
       refusal:
         by === undefined ? null : { code: 'combat.occupied', detail: { by } },
-      difficult,
+      terrains,
     };
   }
 
@@ -713,6 +743,13 @@ export class Space<C extends SpaceState = SpaceState> {
     return harassersOf(state, attacker, target).length > 0;
   }
 
+  private checkAnchors(ctx: Context<C>, from: Place, to: Place): void {
+    const by = anchorOf(ctx.value, from, to);
+    if (by !== null) {
+      ctx.refuse({ code: 'combat.prevented', detail: { by } });
+    }
+  }
+
   private checkClose(ctx: Context<C>, a: string, b: string): void {
     const distance = distanceBetween(ctx.value, a, b);
     if (distance <= SQUARE) return;
@@ -734,6 +771,22 @@ export class Space<C extends SpaceState = SpaceState> {
     for (const id of ids) done.push(await fn(id));
     return done;
   }
+}
+
+/** The area that keeps from teleporting between two places, if any. */
+function anchorOf(
+  { space: { areas } }: OnMap,
+  from: Cell,
+  to: Cell,
+): string | null {
+  const found = Object.values(areas).find(({ anchors, squares }) => {
+    if (anchors === null) return false;
+    const [isFrom, isTo] = [from, to].map((cell) =>
+      keysIn(squares).has(cellKey(cell)),
+    );
+    return isFrom !== isTo && (isTo || anchors === 'both');
+  });
+  return found?.id ?? null;
 }
 
 const isProne = (state: OnMap, id: string) =>

@@ -9,7 +9,9 @@ import {
 } from '@fdw-dnd5/combat';
 import { isIncapacitated, modifiersOf } from '@fdw-dnd5/effects';
 import {
+  areaCells,
   cellDistance,
+  cellKey,
   findPath,
   reachableCells,
   type Cell,
@@ -17,9 +19,12 @@ import {
 } from '@fdw-tgk/grid';
 import {
   SQUARE,
+  areaOf,
   checkElevation,
   fitAt,
   isAlly,
+  isBarred,
+  keysIn,
   occupantsAt,
   tilesUnder,
   tokenOf,
@@ -31,7 +36,7 @@ export type RouteOptions = Pick<MoveOptions, 'movement' | 'dragging'>;
 
 /** What a step to the next square meets: a refusal, or its terrain. */
 export type Step =
-  { refusal: CombatRefusal } | { refusal: null; difficult: boolean };
+  { refusal: CombatRefusal } | { refusal: null; difficult: boolean | number };
 
 /** Whether a creature may go through the space of another one. */
 export function canPass(state: OnMap, id: string, other: string): boolean {
@@ -100,16 +105,32 @@ export function stepTo(
   if (by !== undefined) {
     return { refusal: { code: 'combat.occupied', detail: { by } } };
   }
+  const barrier = Object.values(state.space.areas).find((area) => {
+    if (!isBarred(state, area, id)) return false;
+    const [isFrom, isTo] = [from, to].map((at) =>
+      areaCells(areaOf(state, id, at)).some((cell) =>
+        keysIn(area.squares).has(cellKey(cell)),
+      ),
+    );
+    return isTo && !isFrom;
+  });
+  if (barrier) {
+    const detail = { by: barrier.id };
+    return { refusal: { code: 'combat.prevented', detail } };
+  }
   const slows = (other: string) =>
     !isAlly(state, id, other) &&
     sizeOf(formOf(findCombatant(state, other))) !== 'tiny';
+  const under = tilesUnder(state, id, to).map(({ difficult }) => difficult);
+  // Thorns slow down whoever goes through them.
+  const thick = Math.max(0, ...under.map((one) => (one ? Number(one) : 0)));
+  if (thick > 1) return { refusal: null, difficult: thick };
   return {
     refusal: null,
     difficult:
       met.some(slows) ||
       fitAt(state.space, size, to)?.narrow === true ||
-      (movement !== 'fly' &&
-        tilesUnder(state, id, to).some(({ difficult }) => difficult)),
+      (movement !== 'fly' && under.some(Boolean)),
   };
 }
 
@@ -120,9 +141,8 @@ function pathOptions(
   options: RouteOptions,
 ): PathOptions {
   const { elevation } = tokenOf(state, id);
-  const cost = (difficult: boolean) =>
+  const cost = (difficult: boolean | number) =>
     movementCost(state, id, SQUARE, { ...options, difficult }).needed;
-  const [plain, difficult] = [cost(false), cost(true)];
   return {
     grid: state.space.grid,
     cost: (from, to) => {
@@ -134,7 +154,7 @@ function pathOptions(
         options,
       );
       if (step.refusal) return null;
-      return step.difficult ? difficult : plain;
+      return cost(step.difficult);
     },
   };
 }

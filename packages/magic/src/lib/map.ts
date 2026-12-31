@@ -14,11 +14,14 @@ import {
   areaIn,
   centerOf,
   creaturesIn,
+  concerns,
+  distanceBetween,
   distanceToPoint,
   harassersOf,
+  heightsOf,
+  isFree,
   lineOfAttack,
   originFor,
-  squaresIn,
   tokenOf,
   type Aim,
   type Origin,
@@ -26,6 +29,7 @@ import {
   type SpaceState,
   type Zone,
 } from '@fdw-dnd5/space';
+import type { CreatureType } from '@fdw-dnd5/character';
 import { readiedOf } from './casting.js';
 import { Magic, untilOf } from './magic.js';
 import type {
@@ -37,9 +41,13 @@ import type {
   ReleaseRequest,
   Spell,
   Spells,
+  Teleport,
 } from './types.js';
 
 type Point = Origin['origin'];
+
+/** Of a wall: beside a straight one, or in and out of a round one. */
+export type Side = 'left' | 'right' | 'inside' | 'outside';
 
 /** A point of the grid, and how high above the floor. */
 export type Spot = Point & { elevation?: number };
@@ -63,8 +71,15 @@ export interface MapCastRequest extends Omit<
   toward?: string | Point;
   /** Of a wall, in feet: as long as it may be by default. */
   length?: number;
-  /** The side that a wall burns, seen from its origin; the right by default. */
-  side?: 'left' | 'right';
+  /**
+   * The side that a wall burns, or that it leaves to those it would cut: seen
+   * from its origin, the right by default, or the `inside` of a round one.
+   */
+  side?: Side;
+  /** The types of creature that it acts on, for the spells that ask. */
+  types?: readonly CreatureType[];
+  /** Those within 5 feet whom the caster takes along when it teleports. */
+  along?: readonly string[];
   /** Who carries the object that the area starts from. */
   on?: string;
   /** Those that the caster keeps out of it, for the spells that allow it. */
@@ -123,6 +138,15 @@ export class MapMagic<C extends SpaceState = SpaceState> {
       },
       areasOf: (state, id, spell) =>
         isOnMap(state) ? this.areasOf(state, id, spell) : [],
+      shields: (state, from, to, level) =>
+        isOnMap(state) &&
+        Object.values(state.space.areas).some(
+          ({ shields, inside }) =>
+            shields !== null &&
+            level <= shields &&
+            inside.includes(to) &&
+            !inside.includes(from),
+        ),
       end: (ctx, key) => space.areas.end(ctx, key),
       near: (state, id, feet) => {
         if (!isOnMap(state)) return null;
@@ -255,26 +279,34 @@ export class MapMagic<C extends SpaceState = SpaceState> {
             }
           : { aimedAt, distance: distanceToArea(ctx.value, id, aimedAt) };
       const casting = valueOf(ctx, await cast(aimed));
-      const { teleports: within } = data;
       if (
         casting &&
         casting.counteredBy === undefined &&
         !casting.fumbled &&
-        within !== undefined
+        data.teleports !== undefined
       ) {
-        const to = spotOf(ctx.value, at);
-        const options = { within, sight: true };
-        valueOf(ctx, await this.space.teleport(ctx, id, to, options));
+        await this.teleport(ctx, casting, data.teleports, request);
       }
       return casting && { ...casting, zone: null, area: null };
     }
 
     const place = at ?? on;
     const zone = zoneOf(ctx.value, plan, data, { ...request, at: place });
-    const isSpared = (one: string) =>
-      spared.includes(one) || (area.others === true && one === id);
+    const { types } = request;
+    if (types && !lasting?.typed) {
+      throw new Error(`"${spell}" does not choose who it affects`);
+    }
+    if (lasting?.typed && !types?.length) {
+      throw new Error(`"${spell}" needs the types of who it affects`);
+    }
+    const chosen = {
+      spared: area.others ? [...spared, id] : [...spared],
+      types: types && lasting?.typed === true ? [...types] : null,
+    };
     const found = appears(lasting)
-      ? creaturesIn(ctx.value, zone).filter((one) => !isSpared(one.id))
+      ? creaturesIn(ctx.value, zone).filter((one) =>
+          concerns(ctx.value, chosen, one.id),
+        )
       : [];
     const casting = valueOf(
       ctx,
@@ -294,7 +326,58 @@ export class MapMagic<C extends SpaceState = SpaceState> {
       !this.isLost(ctx.value, id, data)
         ? this.leave(ctx, plan, zone, request, casting, data)
         : null;
+    if (key !== null && lasting?.terrain?.solid) {
+      const { side } = request;
+      this.space.clear(ctx, (place) => !side || isOnSide(zone, side, place));
+      await this.space.areas.settle(ctx);
+    }
     return { ...casting, zone, area: key };
+  }
+
+  /** Takes the caster elsewhere, and those who come along next to it. */
+  private async teleport(
+    ctx: Context<C>,
+    { caster: id, spell, level }: Casting,
+    teleports: number | Teleport,
+    { at, along = [] }: MapReleaseRequest,
+  ): Promise<void> {
+    const {
+      feet: within,
+      blind = false,
+      along: max = 0,
+      mishap,
+    } = typeof teleports === 'number' ? { feet: teleports } : teleports;
+    if (along.length > max) {
+      ctx.refuse({
+        code: 'combat.too-many-targets',
+        detail: { count: along.length, max },
+      });
+    }
+    for (const other of along) {
+      const distance = distanceBetween(ctx.value, id, other);
+      if (distance > SQUARE) {
+        const detail = { distance, max: SQUARE };
+        ctx.refuse({ code: 'combat.out-of-range', detail });
+      }
+    }
+    const { x, y, elevation } = spotOf(ctx.value, at);
+    const to = { x: Math.floor(x), y: Math.floor(y), elevation };
+    if (mishap && !isFree(ctx.value, id, to)) {
+      for (const target of [id, ...along]) {
+        const mark = { id: spell, level, hit: false };
+        const request = { target, spell: mark, parts: [...mishap] };
+        valueOf(ctx, await this.combat.damage(ctx, request));
+      }
+      return;
+    }
+    const options = { within, sight: !blind };
+    valueOf(ctx, await this.space.teleport(ctx, id, to, options));
+    for (const other of along) {
+      valueOf(
+        ctx,
+        await this.space.teleport(ctx, other, tokenOf(ctx.value, id)),
+      );
+    }
   }
 
   /**
@@ -369,7 +452,7 @@ export class MapMagic<C extends SpaceState = SpaceState> {
 
   /** Makes the area of a spell act at its moments. */
   private register(id: string, lasting: Lasting): void {
-    const { limit, on = [], unavoidable } = lasting;
+    const { limit, on = [], unavoidable, damage, worth, single } = lasting;
     this.space.areas.register({
       id,
       on: on.filter((moment) => moment !== 'appear'),
@@ -380,10 +463,27 @@ export class MapMagic<C extends SpaceState = SpaceState> {
         )?.cover;
         const plan = area.data as unknown as CastingPlan;
         const hit = { id: target, ...(cover && { cover }) };
-        valueOf(
+        if (
+          single &&
+          this.magic.bearersOf(ctx.value, plan.caster, id).length > 0
+        ) {
+          return;
+        }
+        const outcomes = valueOf(
           ctx,
-          await this.magic.affect(ctx, plan, [hit], { unavoidable }),
+          await this.magic.affect(ctx, plan, [hit], { unavoidable, damage }),
         );
+        if (
+          worth === undefined ||
+          !Object.hasOwn(ctx.value.space.areas, area.key)
+        )
+          return;
+        const dealt = outcomes.reduce(
+          (sum, one) => sum + (one.damage?.result?.total ?? 0),
+          Number(area.data['dealt'] ?? 0),
+        );
+        if (dealt >= worth) this.space.areas.end(ctx, area.key);
+        else this.space.areas.note(ctx, area.key, { dealt });
       },
     });
   }
@@ -393,7 +493,7 @@ export class MapMagic<C extends SpaceState = SpaceState> {
     ctx: Context<C>,
     plan: CastingPlan,
     zone: Zone,
-    { side = 'right', spared = [], on }: MapCastRequest,
+    { side, spared = [], on, types }: MapCastRequest,
     { targets }: Casting,
     spell: Spell,
   ): string | null {
@@ -411,11 +511,30 @@ export class MapMagic<C extends SpaceState = SpaceState> {
       binds,
       self,
       follows,
+      shields,
+      anchors,
+      bars,
+      besideOn,
+      drifts,
+      typed,
     } = spell.lasting as Lasting;
+    const isBarring = typed === 'barred' && types !== undefined;
+    const given: Lasting['inside'] = isBarring
+      ? {
+          ...inside,
+          modifiers: {
+            ...inside?.modifiers,
+            wardsFrom: {
+              types: [...types],
+              conditions: ['charmed', 'frightened'],
+            },
+          },
+        }
+      : inside;
     const until = untilOf(ctx.value, source, spell);
     if (self) {
       this.combat.apply(ctx, source, {
-        ...inside,
+        ...given,
         ...{ id, source, until, level },
         ...(spell.concentration && { heldBy: source }),
       });
@@ -438,7 +557,22 @@ export class MapMagic<C extends SpaceState = SpaceState> {
       ...(light && { light }),
       ...(glow && { glow }),
       ...(dispels !== undefined && { dispels }),
-      effect: inside,
+      ...(anchors && { anchors }),
+      ...(bars && { bars }),
+      ...(isBarring && { bars: { types: [...types] } }),
+      ...(besideOn && { besideOn }),
+      ...(drifts && { drifts }),
+      ...(shields !== undefined && {
+        shields: shields + level - spell.level,
+      }),
+      ...(types && !isBarring && { types: [...types] }),
+      effect:
+        given && spell.definition
+          ? {
+              ...given,
+              data: { ...plan, times: level - spell.level, ...given.data },
+            }
+          : given,
       beside: beside ? besideOf(zone, beside, side) : null,
       spared: [...spared],
       data: { ...plan },
@@ -507,12 +641,13 @@ function distanceTo(
 /** To the closest square of an area; 0 for one that is gone. */
 function distanceToArea(state: SpaceState, id: string, key: string): number {
   if (!Object.hasOwn(state.space.areas, key)) return 0;
-  const { zone } = areaIn(state, key);
+  const { zone, squares } = areaIn(state, key);
   const elevation = zone.shape === 'emanation' ? undefined : zone.elevation;
   return Math.min(
-    ...squaresIn(state, zone).map(({ x, y }) =>
-      distanceToPoint(state, id, { x: x + 0.5, y: y + 0.5 }, elevation),
-    ),
+    ...squares.map((square) => {
+      const [x, y] = square.split(',').map(Number);
+      return distanceToPoint(state, id, { x: x + 0.5, y: y + 0.5 }, elevation);
+    }),
   );
 }
 
@@ -531,6 +666,15 @@ function zoneOf(
   } = area as NonNullable<Spell['area']>;
   const size =
     (area as NonNullable<Spell['area']>).size + more * (level - base);
+  if (shape === 'emanation' && area?.fixed) {
+    const { low, high } = heightsOf(state, id);
+    return {
+      shape: 'square',
+      size: 2 * size + high - low,
+      origin: centerOf(state, id),
+      elevation: low,
+    };
+  }
   if (shape === 'emanation') return { shape, from: id, distance: size };
 
   const { elevation = 0, ...spot } = spotOf(state, at);
@@ -548,6 +692,8 @@ function zoneOf(
       return { shape, radius: size, ...origin };
     case 'cylinder':
       return { shape, radius: size, height: height ?? size, ...origin };
+    case 'ring':
+      return { shape, radius: size, width, height: height ?? size, ...origin };
     case 'square':
       return { shape, size, ...origin };
     case 'cube':
@@ -573,14 +719,43 @@ function offsetFrom(state: SpaceState, id: string, zone: Zone) {
   return { id, x: zone.origin.x - x, y: zone.origin.y - y };
 }
 
+/** Whether a square is on one side of a wall. */
+function isOnSide(wall: Zone, side: Side, { x, y }: Point): boolean {
+  if (wall.shape !== 'line' && wall.shape !== 'ring') return true;
+  checkSide(wall, side);
+  const [dx, dy] = [x + 0.5 - wall.origin.x, y + 0.5 - wall.origin.y];
+  if (wall.shape === 'ring') {
+    const isIn = SQUARE * Math.hypot(dx, dy) < wall.radius;
+    return isIn === (side === 'inside');
+  }
+  const { direction } = wall;
+  const aside = dy * direction.x - dx * direction.y;
+  return side === 'right' ? aside > 0 : aside < 0;
+}
+
+function checkSide({ shape }: Zone, side: Side): void {
+  const isRound = side === 'inside' || side === 'outside';
+  if (isRound !== (shape === 'ring')) {
+    throw new Error(`This wall has no "${side}"`);
+  }
+}
+
 /** The band along one side of a wall, or all around a square. */
 function besideOf(
   wall: Zone,
   width: number,
-  side: 'left' | 'right',
+  side: Side = wall.shape === 'ring' ? 'inside' : 'right',
 ): Zone | null {
   if (wall.shape === 'square') return { ...wall, size: wall.size + 2 * width };
+  if (wall.shape === 'ring') {
+    checkSide(wall, side);
+    const { radius } = wall;
+    return side === 'inside'
+      ? { ...wall, radius: radius - wall.width, width }
+      : { ...wall, radius: radius + width, width };
+  }
   if (wall.shape !== 'line') return null;
+  checkSide(wall, side);
   const { origin, direction } = wall;
   const { x, y } = direction;
   const away =

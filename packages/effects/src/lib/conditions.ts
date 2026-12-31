@@ -1,5 +1,5 @@
 import { activeEffects } from './suppression.js';
-import type { ActiveCondition, Bearer } from './types.js';
+import type { ActiveCondition, ActiveEffect, Bearer } from './types.js';
 
 /** The conditions, except exhaustion, which has levels. */
 export const CONDITIONS = [
@@ -29,6 +29,17 @@ const INCAPACITATING: readonly Condition[] = [
   'unconscious',
 ];
 
+/** Those that magic does not give to who is `unhindered`. */
+const HINDERING: readonly Condition[] = ['paralyzed', 'restrained'];
+
+/** Whether an effect comes from a spell. */
+export function isMagical({
+  level,
+  heldBy,
+}: Pick<ActiveEffect, 'level' | 'heldBy'>): boolean {
+  return level !== undefined || heldBy !== undefined;
+}
+
 /**
  * Every condition of a creature, once for each effect that gives it, but those
  * that another effect keeps from doing anything.
@@ -39,11 +50,16 @@ export function conditionsOf({ effects }: Bearer): ActiveCondition[] {
     ...wards,
     ...voids,
   ]);
-  return active.flatMap(({ conditions, source, until }) =>
-    conditions
-      .filter((condition) => !idle.includes(condition))
-      .map((condition) => ({ condition, source, until })),
-  );
+  const isFree = active.some(({ modifiers }) => modifiers.unhindered);
+  return active.flatMap((effect) => {
+    const { conditions, source, until } = effect;
+    const spared = isFree && isMagical(effect) ? HINDERING : [];
+    return conditions
+      .filter(
+        (condition) => !idle.includes(condition) && !spared.includes(condition),
+      )
+      .map((condition) => ({ condition, source, until }));
+  });
 }
 
 export function hasCondition(

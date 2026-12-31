@@ -25,12 +25,11 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 
 ## Lot 10 : la magie, les sorts
 
-Les sorts mineurs et les niveaux 1 à 3 sont là. Restent deux étapes : les niveaux 4 à 6, puis les niveaux 7 à 9.
+Les sorts mineurs et les niveaux 1 à 6 sont là. Reste une étape : les niveaux 7 à 9.
 
 - Un sort courant se décrit en données ; seul un sort à part demande du code.
-- Un sort dont l'effet revient au meneur (Souhait) donne ses cibles, sa durée et son texte (`srd/spell-texts`), et laisse le jeu trancher. Le test du catalogue compte les sorts de chaque niveau, et liste ceux sans automatisme : l'étendre à chaque étape.
-- Les zones que le moteur ne sait pas encore faire : un mur en anneau ou d'une autre forme, une zone qui se déplace seule (Nuage mortel).
-- Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12. Des niveaux 1 à 3 : Appel de familier, Appel de destrier, Monture fantôme, Animation des morts, Serviteur invisible et Disque flottant, qui n'ont que leur texte.
+- Un sort dont l'effet revient au meneur (Souhait) donne ses cibles, sa durée et son texte (`srd/spell-texts`), et laisse le jeu trancher. Le test du catalogue compte les sorts de chaque niveau, et liste ceux sans automatisme : l'étendre aux niveaux 7 à 9.
+- Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12. Des niveaux 1 à 3 : Appel de familier, Appel de destrier, Monture fantôme, Animation des morts, Serviteur invisible et Disque flottant. Des niveaux 4 à 6 : Insecte géant, Animation d'objets, Convocation de dragon, Éveil, Création de mort-vivant et Allié planaire. Ils n'ont que leur texte. Métamorphose n'a pas encore ses formes.
 
 ## Lot 11 : les classes
 
@@ -49,7 +48,7 @@ Les sorts mineurs et les niveaux 1 à 3 sont là. Restent deux étapes : les niv
 - Le bloc de statistiques : le type, la taille, les sens, les défenses, les traits, les actions, le facteur de puissance.
 - Les attaques multiples, les capacités à recharge, les actions et résistances légendaires, les effets de repaire.
 - Les dés de vie d'un bloc (`hitDice` existe déjà).
-- Ce qui baisse le maximum de points de vie ou une caractéristique, jusqu'à la fin d'un repos long.
+- Ce qui baisse une caractéristique jusqu'à la fin d'un repos long. Le maximum de points de vie baisse déjà (`wither`, dans `combat`).
 - L'incantation des monstres, les groupes de monstres et leur initiative.
 - Le budget d'expérience d'une rencontre et sa difficulté.
 - Les invocations, les compagnons, les métamorphoses et la forme sauvage, avec les sorts et la capacité laissés en attente par les lots 10 et 11.
@@ -68,7 +67,7 @@ Les sorts mineurs et les niveaux 1 à 3 sont là. Restent deux étapes : les niv
 
 - Le temps hors combat, le rythme de voyage, l'orientation, la recherche de nourriture, la marche forcée.
 - La discrétion et la perception hors combat, les tests de groupe.
-- Les objets et les structures : la classe d'armure, les points de vie, les portes et les serrures. Y compris couper un filet (CA 10, 5 points de vie) et lancer une fiole sur un objet.
+- Les objets et les structures : la classe d'armure, les points de vie, les portes et les serrures. Y compris couper un filet (CA 10, 5 points de vie) et lancer une fiole sur un objet. Y compris aussi les murs nés d'un sort (Mur de pierre, Mur de glace) : leurs points de vie et leurs brèches.
 - Les pièges, les dangers, les températures extrêmes, l'altitude.
 - L'attitude d'un personnage non joueur et l'influence.
 - Les véhicules, leur déplacement et leur combat.

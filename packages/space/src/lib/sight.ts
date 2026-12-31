@@ -31,6 +31,7 @@ import {
   heightsOf,
   isAlly,
   isTogether,
+  isWalled,
   keysIn,
   othersOn,
   tokenOf,
@@ -48,8 +49,12 @@ const LEVELS: readonly Illumination[] = ['dark', 'dim', 'bright'];
 const COVERS = [null, 'half', 'three-quarters', 'total'] as const;
 
 /** What stops everything: the walls, and the border of the map. */
-export function wallsOf({ grid }: Pick<Battlefield, 'grid'>): Blocks {
-  return (cell) => !isInside(grid, cell) || tileAt(grid, cell)?.solid === true;
+export function wallsOf(space: Pick<Battlefield, 'grid' | 'areas'>): Blocks {
+  const { grid } = space;
+  return (cell) =>
+    !isInside(grid, cell) ||
+    tileAt(grid, cell)?.solid === true ||
+    isWalled(space, cell);
 }
 
 /** What stops the sight, the fog included, and the darkness made by magic. */
@@ -57,11 +62,13 @@ function screensOf(
   space: Pick<Battlefield, 'grid' | 'areas'>,
   { throughDarkness = false }: { throughDarkness?: boolean } = {},
 ): Blocks {
-  const walls = wallsOf(space);
+  const { grid } = space;
   const hides = (terrain: Terrain | undefined) =>
-    terrain?.opaque === true || terrain?.obscured === 'heavily';
+    (terrain?.solid === true && !terrain.clear) ||
+    terrain?.opaque === true ||
+    terrain?.obscured === 'heavily';
   return (cell) =>
-    walls(cell) ||
+    !isInside(grid, cell) ||
     hides(tileAt(space.grid, cell)) ||
     areasAt(space, cell).some(
       ({ terrain, dark }) => hides(terrain) || (dark && !throughDarkness),
@@ -100,7 +107,10 @@ export function coverFrom(
   const tileGives = (cell: Cell, cover: Cover) =>
     isLow &&
     !ends.has(cellKey(cell)) &&
-    tileAt(space.grid, cell)?.cover === cover;
+    [
+      tileAt(space.grid, cell),
+      ...areasAt(space, cell).map(({ terrain }) => terrain),
+    ].some((terrain) => terrain?.cover === cover);
   const obstacles: Record<'half' | 'three-quarters', Blocks> = {
     half: (cell) =>
       tileGives(cell, 'half') ||

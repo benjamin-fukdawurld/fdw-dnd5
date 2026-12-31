@@ -1,6 +1,6 @@
 # `@fdw-dnd5/magic`
 
-Statut : implémenté le 30 décembre 2026 (lot 9), en trois étapes : l'incantation, les emplacements et la concentration ; la magie sur la carte ; les réactions, la dissipation, les incantations longues et les sorts préparés d'avance. Complété le même jour (lot 10, étape 1) par ce que demandent les sorts des niveaux 0 à 3. Le choix des sorts à la création est dans [`character`](character.md).
+Statut : implémenté le 30 décembre 2026 (lot 9), en trois étapes : l'incantation, les emplacements et la concentration ; la magie sur la carte ; les réactions, la dissipation, les incantations longues et les sorts préparés d'avance. Complété le même jour (lot 10, étape 1) par ce que demandent les sorts des niveaux 0 à 3, puis le 31 décembre 2026 (étape 2) par ceux des niveaux 4 à 6. Le choix des sorts à la création est dans [`character`](character.md).
 
 Le package lance des sorts dans un [combat](combat.md), ou en dehors avec `Combat.outside`. Les règles viennent du PDF officiel du SRD 5.2.1.
 
@@ -105,3 +105,15 @@ Le catalogue (lot 10, étape 1) :
 - **Une cible qui n'est pas une créature n'est pas demandée** (`targets.object`) : le moteur ne connaît ni les objets ni les lieux. Le sort coûte ce qu'il doit, et le jeu fait le reste.
 - **`willing` est dit par le jeu**, cible par cible : lui seul sait qui accepte.
 - **Une zone portée (`on`) suit la créature**, pas l'objet : poser l'objet, c'est `space.areas.attach(ctx, key, null)`.
+
+Les niveaux 4 à 6 (lot 10, étape 2) :
+
+- **`onCaster` est à part de `effect`** : ce que le lanceur a pendant le sort n'est pas ce que subissent les autres. `endures` garde la concentration même si personne n'est touché.
+- **Seul le sort visé par son nom peut briser une zone** (`breaks`) : Désintégration détruit un Mur de force, que rien ne dissipe (`undispellable`). C'est la même demande que pour une dissipation, `aimedAt`.
+- **Une sauvegarde peut être réglée d'avance** (`mode` rend `'success'` ou `'failure'`) : une plante face à Flétrissement ne lance rien.
+- **Un sort arrêté par un globe l'est à l'arrivée**, cible par cible, et non à l'incantation : une boule de feu touche encore qui est dehors. Il a coûté son emplacement.
+- **`typed` est une question de la demande** (`types`) : une zone ne la pose pas elle-même, et une demande sans types plante. Elle vaut aussi pour qui est là quand la zone apparaît.
+- **`worth` compte les dégâts dans les `data` de la zone** : le Gardien de la foi disparaît sans horloge ni second état.
+- **`single` lit qui porte déjà l'effet** : un esprit élémentaire qui tient quelqu'un n'attrape personne d'autre.
+- **`since` retient le tour où l'effet est venu.** Un effet posé au début d'un tour n'agit pas une seconde fois dans le même début de tour.
+- **Un accident de téléportation ne déplace personne** (`mishap`) : la place prise se découvre en y allant, et le sort est dépensé.

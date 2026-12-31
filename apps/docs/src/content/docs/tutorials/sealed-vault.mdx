@@ -1,0 +1,19 @@
+---
+title: The sealed vault
+description: A wall that nothing crosses, a door through space, and a cloud that moves alone.
+---
+
+import Example from '../../../components/Example.astro';
+
+In a vault, a necromancer and a ghoul wait for Isha and Lysandre. The spells of levels 4 to 6 change the map itself. The dice are loaded, so that the fight is always the same.
+
+<Example name="vault" />
+
+1. **The wall closes the room.** Isha raises a Wall of Force from `at` toward `toward`. Everyone sees through it, but nothing goes through: `findRoute` finds no way for the ghoul, and the fire bolt of the necromancer is refused. A refusal costs nothing.
+2. **One spell breaks it.** Dispel Magic does nothing to this wall. Disintegrate, aimed at the area by its key with `aimedAt`, destroys it. The ghoul then has a way, and takes it.
+3. **The door takes a friend.** `along` names who comes with Isha, from 5 feet away at most. Dimension Door does not need to see where it leads. If the place were not free, both would be hurt, and stay.
+4. **The cloud hurts when it appears.** Lysandre sends Cloudkill over both foes. The ghoul saves, and takes half of the damage.
+5. **Who stays in it is hurt again.** The necromancer walks out. The ghoul ends its turn inside, and fails its save this time.
+6. **The cloud moves alone.** At the start of the turn of Lysandre, it goes 10 feet away from its caster, without any action.
+
+Next: the other walls and wards, in the [guide to magic](/fdw-dnd5/guides/magic/#walls-wards-and-doors).

@@ -10,8 +10,16 @@ import {
 } from '@fdw-dnd5/combat';
 import { expireEffects, toTurns } from '@fdw-dnd5/effects';
 import { after, before } from '@fdw-kit/pipeline';
-import { cellKey, type Point } from '@fdw-tgk/grid';
-import { keysIn, othersOn, tokenOf } from './battlefield.js';
+import { cellKey, cellsAround, type Point } from '@fdw-tgk/grid';
+import {
+  SQUARE,
+  concerns,
+  isBarred,
+  keysIn,
+  othersOn,
+  tokenOf,
+} from './battlefield.js';
+import { wallsOf } from './sight.js';
 import type {
   AreaInput,
   AreaMoment,
@@ -62,6 +70,7 @@ export class Areas<C extends SpaceState = SpaceState> {
       middleware: async (ctx) => {
         this.renew(ctx);
         this.expire(ctx, 'start');
+        await this.drift(ctx);
         await this.act(ctx, 'start');
         await ctx.next();
       },
@@ -121,7 +130,13 @@ export class Areas<C extends SpaceState = SpaceState> {
       dispels: null,
       effect: null,
       beside: null,
+      besideOn: 'end',
       spared: [],
+      types: null,
+      bars: null,
+      shields: null,
+      anchors: null,
+      drifts: 0,
       data: {},
       met: [],
       ...input,
@@ -134,6 +149,7 @@ export class Areas<C extends SpaceState = SpaceState> {
     this.edit(ctx, (areas) => {
       areas[key] = area;
     });
+    if (area.terrain.solid) this.respread(ctx);
     this.compare(ctx, { arriving: key });
     this.dispel(ctx);
     return key;
@@ -159,10 +175,14 @@ export class Areas<C extends SpaceState = SpaceState> {
         areas[key].beside = beside && shifted(beside, from.origin, at);
       });
       this.compare(ctx);
+      // It may not go through those that it keeps out.
+      if (!Object.hasOwn(ctx.value.space.areas, key)) break;
     }
-    const spread = spreadOf(ctx.value, zone, glow);
-    this.edit(ctx, (areas) => Object.assign(areas[key], spread));
-    this.dispel(ctx);
+    if (Object.hasOwn(ctx.value.space.areas, key)) {
+      const spread = spreadOf(ctx.value, zone, glow);
+      this.edit(ctx, (areas) => Object.assign(areas[key], spread));
+      this.dispel(ctx);
+    }
     await this.settle(ctx);
   }
 
@@ -172,6 +192,55 @@ export class Areas<C extends SpaceState = SpaceState> {
     this.edit(ctx, (areas) => {
       areas[key].follows = follows;
     });
+  }
+
+  /** Writes something in the data of an area, for its definition to read. */
+  note(ctx: Context<C>, key: string, data: LastingArea['data']): void {
+    areaIn(ctx.value, key);
+    this.edit(ctx, (areas) => Object.assign(areas[key].data, data));
+  }
+
+  /** Moves away from a creature, at the start of its turn, what drifts. */
+  private async drift(ctx: Context<C>): Promise<void> {
+    const id = ctx.value.turn.current as string;
+    for (const [key, { source, drifts, zone }] of entriesOf(ctx.value)) {
+      if (
+        source !== id ||
+        drifts === 0 ||
+        zone.shape === 'emanation' ||
+        // Ended by what the one before has done.
+        !Object.hasOwn(ctx.value.space.areas, key)
+      ) {
+        continue;
+      }
+      const from = centerOf(ctx.value, id);
+      const { origin } = zone;
+      const way = { x: origin.x - from.x, y: origin.y - from.y };
+      const longest = Math.max(...absolutes(way));
+      // Right above who made it, it has no way to go.
+      if (longest === 0) continue;
+      const walls = wallsOf(ctx.value.space);
+      let to = origin;
+      for (let step = 1; step <= drifts / SQUARE; step += 1) {
+        const next = {
+          x: origin.x + Math.round((way.x * step) / longest),
+          y: origin.y + Math.round((way.y * step) / longest),
+        };
+        if (cellsAround(next).every(walls)) break;
+        to = next;
+      }
+      if (to !== origin) await this.move(ctx, key, { ...zone, origin: to });
+    }
+  }
+
+  /** A wall has come or gone: the other areas no longer reach as far. */
+  private respread(ctx: Context<C>): void {
+    for (const [key, { zone, glow, terrain }] of entriesOf(ctx.value)) {
+      // A wall does not stop itself.
+      if (terrain.solid) continue;
+      const spread = spreadOf(ctx.value, zone, glow);
+      this.edit(ctx, (areas) => Object.assign(areas[key], spread));
+    }
   }
 
   /** Ends an area, and the concentration that holds it. */
@@ -233,11 +302,11 @@ export class Areas<C extends SpaceState = SpaceState> {
       const area = ctx.value.space.areas[key];
       // Ended by what the one before has done.
       if (!area) continue;
-      const { inside, beside, spared } = area;
+      const { inside, beside, besideOn } = area;
       const isBeside = () =>
-        moment === 'end' &&
+        moment === besideOn &&
         beside !== null &&
-        !spared.includes(id) &&
+        concerns(ctx.value, area, id) &&
         isInZone(ctx.value, beside, id);
       if (inside.includes(id) || isBeside()) {
         await this.strike(ctx, key, id, moment);
@@ -272,16 +341,34 @@ export class Areas<C extends SpaceState = SpaceState> {
     {
       arriving,
       moved = [],
-    }: { arriving?: string; moved?: readonly string[] } = {},
+      still = false,
+    }: {
+      arriving?: string;
+      moved?: readonly string[];
+      /** Nothing has moved: a wall is gone. */
+      still?: boolean;
+    } = {},
   ) {
     const { combatants, space } = ctx.value;
     const ids = Object.keys(space.tokens).filter((id) => combatants[id]);
-    for (const [key, area] of entriesOf(ctx.value)) {
-      const { zone, spared, inside } = area;
+    for (const key of Object.keys(space.areas)) {
+      const area = ctx.value.space.areas[key];
+      // Gone with the one before.
+      if (!area) continue;
+      const { zone, inside } = area;
       const now = ids.filter(
-        (id) => !spared.includes(id) && isInZone(ctx.value, zone, id),
+        (id) => concerns(ctx.value, area, id) && isInZone(ctx.value, zone, id),
       );
       const came = now.filter((id) => !inside.includes(id));
+      // A barrier does not go through those it keeps out.
+      const isNew = !still && key !== arriving;
+      if (
+        isNew &&
+        came.some((id) => !moved.includes(id) && isBarred(ctx.value, area, id))
+      ) {
+        this.end(ctx, key);
+        continue;
+      }
       const left = inside.filter((id) => !now.includes(id));
       const stepped = this.definitions.get(area.id)?.on.includes('step')
         ? now.filter((id) => moved.includes(id) && inside.includes(id))
@@ -295,7 +382,7 @@ export class Areas<C extends SpaceState = SpaceState> {
       this.edit(ctx, (areas) => {
         areas[key].inside = now;
         // It appears around those who are there.
-        if (key !== arriving) areas[key].entered.push(...came);
+        if (isNew) areas[key].entered.push(...came);
       });
       for (const id of left) this.leave(ctx, area, id);
       const { id: name, source, heldBy, effect } = area;
@@ -331,6 +418,10 @@ export class Areas<C extends SpaceState = SpaceState> {
       delete areas[key];
     });
     for (const id of area.inside) this.leave(ctx, area, id);
+    if (area.terrain.solid) {
+      this.respread(ctx);
+      this.compare(ctx, { still: true });
+    }
   }
 
   /**

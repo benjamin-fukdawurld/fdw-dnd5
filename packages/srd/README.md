@@ -13,7 +13,7 @@ for what it leaves on a map, and `/contagions` for the magical contagions.
 - Tutorials, with live examples, in `apps/docs/src/content/docs/tutorials`:
   `bridge-charge.mdx`, `dragon-breath.mdx`, `market-day.mdx`, `sewers.mdx`,
   `night-camp.mdx`, `held-breath.mdx`, `moonlit-corridor.mdx`, `duel-of-wizards.mdx`,
-  `hermit-thicket.mdx`
+  `hermit-thicket.mdx`, `sealed-vault.mdx`
 - Design (French): `specs/design/srd.md`
 
 ```sh

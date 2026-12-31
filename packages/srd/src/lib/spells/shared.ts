@@ -14,7 +14,12 @@ import {
   type EffectHook,
 } from '@fdw-dnd5/combat';
 import type { Ability, DamageType } from '@fdw-dnd5/core';
-import type { ActiveEffect, Duration, Modifiers } from '@fdw-dnd5/effects';
+import type {
+  ActiveEffect,
+  Duration,
+  Modifiers,
+  TurnPoint,
+} from '@fdw-dnd5/effects';
 import type { Spell, SpellDeeds } from '@fdw-dnd5/magic';
 import { before, type IMiddlewareContext } from '@fdw-kit/pipeline';
 import { rollDice, type Dice, type Roller } from '@fdw-tgk/dice';
@@ -65,6 +70,12 @@ export const BREATHS: readonly DamageType[] = [
   'fire',
   'lightning',
   'poison',
+];
+
+export const DAMAGE_TYPES: readonly DamageType[] = [
+  ...RESISTED,
+  'force',
+  'psychic',
 ];
 
 export const OTHERWORLDLY: readonly CreatureType[] = [
@@ -310,4 +321,63 @@ export function isTooFar(
   if (!Object.hasOwn(value.combatants, b)) return true;
   const isApart = [a, b].some((id) => isAway(findCombatant(value, id)));
   return isApart || (combat.distance(value, a, b) ?? 0) > 60;
+}
+
+/** The damage that has just been taken. */
+export const damageTaken = ({ value }: { value: CombatState }) =>
+  value.pending.damage as Damage;
+
+/** Whether an effect that lasts until a turn ends with this one. */
+export function isOver(
+  { turn }: CombatState,
+  { until }: Pick<ActiveEffect, 'until'>,
+): boolean {
+  const { id, round } = until as TurnPoint;
+  return id === turn.current && round === turn.round;
+}
+
+/** Whether an effect was put in this very turn, even as it started. */
+export const isNew = (
+  { turn }: CombatState,
+  { data }: Pick<ActiveEffect, 'data'>,
+): boolean => data['since'] === `${turn.current}:${turn.round}`;
+
+/** Who is dominated tries to resist each time that it is hurt. */
+export const dominates: Spell['definition'] = {
+  onHurt: {
+    apply: async (ctx, effect, combat) => {
+      await resist(ctx, effect, combat, damageTaken(ctx).target, 'wisdom');
+    },
+  },
+};
+
+/**
+ * A saving throw at the end of each turn of the bearer, until three of them end
+ * alike: three successes end the effect, and three failures change it for good.
+ */
+export function untilThree(
+  ability: Ability,
+  settled: Partial<ActiveEffect> = {},
+): EffectHook<CombatState> {
+  return {
+    apply: async (ctx, effect, combat) => {
+      const { data } = effect;
+      if (data['resisted'] === true || data['failures'] === 3) return;
+      const id = ctx.value.turn.current as string;
+      const isSaved = await saves(ctx, effect, combat, id, ability);
+      const key = isSaved ? 'successes' : 'failures';
+      const count = Number(data[key] ?? 0) + 1;
+      if (isSaved && count === 3) {
+        combat.change(ctx, id, (value) =>
+          endEffect(value, effect.id, effect.source),
+        );
+        return;
+      }
+      combat.apply(ctx, id, {
+        ...effect,
+        ...(count === 3 && settled),
+        data: { ...data, [key]: count },
+      });
+    },
+  };
 }

@@ -95,6 +95,14 @@ function isWithin(
   if (zone.shape === 'cylinder') {
     return Math.hypot(x, y) <= zone.radius + EPSILON && inLayer(zone.height);
   }
+  if (zone.shape === 'ring') {
+    const away = Math.hypot(x, y);
+    return (
+      away <= zone.radius + EPSILON &&
+      away > zone.radius - zone.width + EPSILON &&
+      inLayer(zone.height)
+    );
+  }
   if (zone.shape === 'square') {
     return isAcross(x, zone.size) && isAcross(y, zone.size) && off === 0;
   }

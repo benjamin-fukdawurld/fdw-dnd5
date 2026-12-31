@@ -99,5 +99,6 @@ export function spellAttackTest(
       ...(unseen?.length && { unseen }),
     },
     spell,
+    melee: kind === 'melee',
   };
 }

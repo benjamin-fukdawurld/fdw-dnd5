@@ -150,9 +150,9 @@ await magic.cast(ctx, 'mira', 'spiritual-weapon', { targets: ['orc'] });
 await magic.again(ctx, 'mira', 'spiritual-weapon', { targets: ['goblin'] });
 ```
 
-It takes the `targets`, the `distance` and the `option` of a casting. `combat.no-follow-up` when the spell is over, or when it costs nothing and was already used in this turn. `MapMagic` has the same method, with its `at`.
+It takes the `targets`, the `distance` and the `option` of a casting. Some change target (Telekinesis), some end once used so, as `last` says. `combat.no-follow-up` when the spell is over, or when it costs nothing and was already used in this turn. `MapMagic` has the same method, with its `at`.
 
-`magic.undo(ctx, id, spell, { target })` is for who suffers it: it takes the action to tear the vines of Entangle, to shake a sleeper or to see through an illusion, on itself or on someone within 5 feet. It gives back the check, or `null` when none is needed.
+`magic.undo(ctx, id, spell, { target })` is for who suffers it: it takes the action to tear the vines of Entangle, to shake a sleeper or to see through an illusion, on itself or on someone within 5 feet. It gives back the check or the saving throw, or `null` when none is needed.
 
 Haste gives an action of its own. `hasten`, of `@fdw-dnd5/srd/spells`, plays it once a turn:
 
@@ -196,15 +196,18 @@ if (run.status === 'success') run.value.area; // 'fog-cloud:mira', in `space.are
 
 The request is that of `Magic`, without `distance`, and with:
 
-| In the request | What it says                                                                                                                                       |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets`      | Ids, or `{ id, situation }`; not for an area                                                                                                       |
-| `at`           | Where Misty Step leads, where the area starts, or what a cone, a cube or a line from the caster points to: a point of the grid, or a creature's id |
-| `toward`       | Where a wall or a cube goes from there; away from the caster by default                                                                            |
-| `length`       | Of a wall, when it is shorter than it could be                                                                                                     |
-| `side`         | The side that a wall burns, `'left'` or `'right'`, seen from its origin                                                                            |
-| `spared`       | Those that the caster keeps out of it, for a spell that allows it                                                                                  |
-| `on`           | Who carries the object that Light, Darkness or Daylight starts from: the area moves with it                                                        |
+| In the request | What it says                                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets`      | Ids, or `{ id, situation }`; not for an area                                                                                                                         |
+| `at`           | Where Misty Step or Dimension Door leads, where the area starts, or what a cone, a cube or a line from the caster points to: a point of the grid, or a creature's id |
+| `toward`       | Where a wall or a cube goes from there; away from the caster by default                                                                                              |
+| `length`       | Of a wall, when it is shorter than it could be                                                                                                                       |
+| `side`         | Of a wall, the side it burns, or where it leaves those it would cut: `'left'` or `'right'` seen from its origin, `'inside'` or `'outside'` of a round one            |
+| `types`        | The types of creature it acts on, or that it keeps out, for the spells that ask, as Forbiddance                                                                      |
+| `along`        | Who comes along through Dimension Door, from within 5 feet                                                                                                           |
+| `aimedAt`      | The key of the area to dispel, or to break as Disintegrate does to a Wall of Force                                                                                   |
+| `spared`       | Those that the caster keeps out of it, for a spell that allows it                                                                                                    |
+| `on`           | Who carries the object that Light, Darkness or Daylight starts from: the area moves with it                                                                          |
 
 - A wall in the way of a point stops the area on its near side.
 - `magic.move(ctx, id, spell, to)` moves what can be, for the action it takes: `combat.too-far`, or `combat.no-area` when nothing is left.
@@ -215,6 +218,29 @@ The request is that of `Magic`, without `distance`, and with:
 An area ends with its duration or with the concentration. What it does meanwhile is in the [guide to the map](/fdw-dnd5/guides/space/#areas-that-last).
 
 Without a map, `Magic` casts these spells too. Your game then says who is inside with `targets`, and who comes in later with `magic.affect(ctx, plan, targets)`, where `plan` is what `magic.plan` or the casting gave.
+
+## Walls, wards and doors
+
+The spells of levels 4 to 6 change what the map allows:
+
+- **A solid wall** (Wall of Stone, Wall of Ice, Wall of Force) stops the moves, the lines and the areas. It goes up to the ceiling, and who stands in its way goes to the `side` you say. Its hit points and its breaches are up to your game, which then calls `space.areas.end(ctx, key)`.
+- **Globe of Invulnerability** stops the spells from outside up to its level. The area of a spell still goes there, and does nothing to who is inside.
+- **Magic Circle, Hallow and Forbiddance** act on the `types` you say.
+- **Cloudkill** goes away from its caster by itself, at the start of each of its turns.
+- **Dimension Door** needs no sight. Where there is no room, it hurts instead.
+
+```ts
+await magic.cast(ctx, 'isha', 'wall-of-force', {
+  at: { x: 6.5, y: 1 },
+  toward: { x: 6.5, y: 5 },
+});
+await magic.cast(ctx, 'isha', 'dimension-door', {
+  at: { x: 16, y: 1 },
+  along: ['lysandre'],
+});
+```
+
+The [sealed vault](/fdw-dnd5/tutorials/sealed-vault/) plays them.
 
 ## A spell of your own
 
@@ -241,10 +267,12 @@ const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 - `then` is done next, to those it affected or to whoever is `around` the target.
 - `more` is added for each level of the slot above that of the spell, or each time a cantrip grows. `targets.more` does the same for the number of targets.
 - `duration` is a time, `'dispelled'`, or the start or the end of the next turn of the caster, or of the target with `of: 'target'`.
+- `slays` kills who has no hit points left, and `withers` lowers the maximum of hit points by the damage, until the end of a long rest; `bolsters` raises it.
+- `onCaster` is what the caster has meanwhile; `resisted`, what comes over who saves; `undispellable`, for what nothing dispels.
 - `prone` makes who it affects fall, `push` pushes it away, `disarms` and `distracts` make it lose its weapons or its concentration.
-- `cures`, `lifts`, `stabilizes` and `revives` undo conditions, curses and death.
+- `cures`, `lifts`, `stabilizes` and `revives` undo conditions, curses and death; `ends` and `refreshes`, other effects by name and exhaustion.
 - `targets.object` is for a spell cast at a thing or a place: nobody is asked for.
-- `lasting` keeps the `area` on the map: `on`, when the spell acts (`appear`, `enter`, `step`, `start`, `end`), how often with `limit`, the `terrain`, the `light` or the `dark` it makes, what a creature has `inside`, and what it takes to move it (`moves`).
+- `lasting` keeps the `area` on the map: `on`, when the spell acts (`appear`, `enter`, `step`, `start`, `end`), how often with `limit`, the `terrain`, the `light` or the `dark` it makes, what a creature has `inside`, and what it takes to move it (`moves`). `worth` makes it vanish after so much damage, and `typed` asks for the `types`.
 - `save.repeat` lets the target try again at each of its turns.
 - `trigger`, with `time: 'reaction'`, says when the spell is offered: `{ on: 'hit' }`, `'hurt'`, `'casting'`, `'fall'`, or `'strike'` for a bonus action after a hit. Without it, your game casts it at the right moment.
 - `counters` makes the casting that it reacts to fail; `dispels` ends the spells on its target.
@@ -254,7 +282,7 @@ A middleware on `magic.pipeline` acts on every casting, which is in `pending.cas
 
 ## The spells
 
-`SPELLS` has every cantrip and every spell of levels 1 to 3 of the SRD, and Wall of Fire, with `SPELL_NAMES` in English and French. A spell does by itself what the rules can count: rolls, damage, conditions, areas, light, speeds.
+`SPELLS` has every cantrip and every spell of levels 1 to 6 of the SRD, with `SPELL_NAMES` in English and French. A spell does by itself what the rules can count: rolls, damage, conditions, areas, light, speeds.
 
 For the rest, `SPELL_TEXTS` has the words of the SRD, in English:
 
@@ -268,6 +296,6 @@ SPELL_TEXTS['silent-image']; // 'You create the image of an object, …'
 - **Some leave a part of it**: where a creature that flees goes, what a Suggestion says, when a Glyph of Warding goes off. `magic.affect` then plays the glyph.
 - A spell without a text is wholly done by the rules.
 
-Those that make a creature appear, as Find Familiar or Animate Dead, wait for the stat blocks of the monsters: until then, your game adds the creature.
+Those that make a creature appear, as Find Familiar, Animate Dead or Summon Dragon, wait for the stat blocks of the monsters: until then, your game adds the creature. Polymorph also leaves its form, and the temporary hit points that come with it, to your game.
 
-Not there yet: the other spells of levels 4 to 9; a wall in a ring; how many spells each class prepares.
+Not there yet: the spells of levels 7 to 9; how many spells each class prepares.

@@ -186,6 +186,8 @@ export interface CombatTest extends SheetTest, Spendable {
   purpose: 'initiative' | 'death-save' | 'concentration' | null;
   /** The spell that asks for it. */
   spell?: SpellMark;
+  /** For the attack of a spell: with the hand, and not from afar. */
+  melee?: boolean;
   /** The conditions that a success avoids or ends. */
   against: Condition[];
   /** Those who may change how it ends: see `onWitnessed`. */
@@ -273,8 +275,11 @@ export interface Damage extends Spendable {
   hitPoints: HitPoints;
   /** The target is in dim light or darkness. */
   shaded: boolean;
-  /** Leaves the target at 1 hit point, unless it dies at once. */
-  survives: boolean;
+  /**
+   * Leaves the target at 1 hit point, unless it dies at once; `always` even
+   * then.
+   */
+  survives: boolean | 'always';
   /** `null` until it is resolved. */
   result: DamageResult | null;
 }

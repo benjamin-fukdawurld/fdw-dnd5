@@ -2,6 +2,16 @@
 
 Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.md](roadmap.md).
 
+## 31 décembre 2026
+
+- **Lot 10, étape 2 : les sorts des niveaux 4 à 6**, selon les designs de [`srd`](design/srd.md), de [`magic`](design/magic.md) et de [`space`](design/space.md). Restent les niveaux 7 à 9.
+  - `srd` passe de 184 à 286 sorts, comparés un par un au PDF officiel (niveau, école, classes, portée, composantes, durée). `spell-texts` a 73 textes de plus ; 82 sorts au total ne font rien tout seuls, et un test les liste.
+  - `space` gagne les murs nés d'un sort, pleins ou transparents, droits ou en anneau, les zones qui dérivent, qui ne visent ou ne tiennent dehors que certains types, qui arrêtent les sorts ou les téléportations, et un terrain qui coûte plus que le double.
+  - `magic` gagne le côté d'un mur, les types choisis, la téléportation à plusieurs et ses accidents, briser une zone, ce que le lanceur a pendant son sort, une sauvegarde réglée d'avance ou d'une autre difficulté, un sort que rien ne dissipe.
+  - `combat` gagne la baisse du maximum de points de vie jusqu'à un repos long, et la mort à 0 point de vie. `effects` gagne `unhindered`, `vulnerable` et `away: 'alone'`.
+  - Un tutoriel, « Le caveau scellé », avec un exemple vivant, testé. Les combats tirés au hasard utilisent les nouveaux sorts, au niveau 11.
+  - Les tests ont révélé des défauts : un mur né après une brume ne changeait pas ses cases, un esprit élémentaire faisait refaire la sauvegarde au même début de tour, et une zone réservée à certains types touchait tout le monde en apparaissant.
+
 ## 30 décembre 2026
 
 - **Lot 10, étape 1 : les sorts mineurs et les niveaux 1 à 3**, selon les designs de [`srd`](design/srd.md) et de [`magic`](design/magic.md). Restent les niveaux 4 à 6, puis 7 à 9.

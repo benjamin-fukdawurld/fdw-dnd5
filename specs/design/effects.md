@@ -1,6 +1,6 @@
 # `@fdw-dnd5/effects`
 
-Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 y ajoute `heldBy`, `mute` et trois événements (étape 1), puis `level` (étape 3) ; le lot 10, étape 1, les modificateurs et le `leaves` que demandent les sorts.
+Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 y ajoute `heldBy`, `mute` et trois événements (étape 1), puis `level` (étape 3) ; le lot 10, étape 1, les modificateurs et le `leaves` que demandent les sorts, et l'étape 2 (le 31 décembre 2026) ceux des niveaux 4 à 6.
 
 Le socle de tout ce qui dure : les effets actifs, les conditions, les durées, les ressources, et les décisions que les règles demandent au jeu. [`combat`](combat.md) les fait agir.
 
@@ -85,3 +85,5 @@ function effectMiddleware(
 - **`denies` nomme ce qui est refusé**, dans une seule liste : le refus, `combat.prevented`, dit toujours quel effet en est la cause.
 - **`wards` et `voids` diffèrent** : le premier empêche une condition, le second la laisse venir mais la rend inopérante tant qu'il dure.
 - **`data.used` revient à `false` à chaque tour**, pour ce qui sert une fois par tour : aucune horloge à tenir dans une définition.
+- **`unhindered` lit d'où vient une condition** : Liberté de mouvement n'arrête que ce que la magie fait. Un effet qui a un `level` est un sort ; une empoignade n'en a pas.
+- **`away: 'alone'`** sépare qui est dans un labyrinthe de qui est dans le plan éthéré : le premier ne rencontre personne.

@@ -61,7 +61,10 @@ export function createDamage(
   dealer: Combatant | null = null,
 ): Damage {
   const { effects, defenses } = target;
-  const { vulnerabilities } = defenses;
+  const vulnerabilities = [
+    ...defenses.vulnerabilities,
+    ...modifiersOf(effects, 'vulnerable').flat(),
+  ];
   const resistances = [
     ...defenses.resistances,
     ...modifiersOf(effects, 'resists').flat(),

@@ -122,9 +122,17 @@ const bo = { id: 'bo', distance: 30 };
 function requestFor(
   id: SpellId,
   targets: { id: string; distance: number }[],
-  again?: Spell['again'],
+  { again, option }: { again?: Spell['again']; option?: string } = {},
 ): CastRequest {
-  const spell = { ...SPELLS[id], ...again };
+  const { options = {}, from = {} } = SPELLS[id];
+  const chosen = option ?? Object.keys(options)[0];
+  const spell = {
+    ...SPELLS[id],
+    ...options[chosen],
+    ...from[SPELLS[id].level],
+    ...again,
+    ...again?.options?.[chosen],
+  };
   const { range, area, weapon, weapons, trigger, targets: aimed } = spell;
   const strikes = trigger?.on === 'strike';
   const isSelf = range === 'self' && !area && !weapon && !strikes;
@@ -148,7 +156,7 @@ const ACTS = [
   ...(['attack', 'save', 'damage', 'healing', 'temporary'] as const),
   ...(['lasting', 'definition', 'weapons', 'options'] as const),
   ...(['stabilizes', 'revives', 'cures', 'lifts', 'dispels'] as const),
-  ...(['counters', 'teleports', 'hurries', 'trigger'] as const),
+  ...(['counters', 'teleports', 'hurries', 'trigger', 'again'] as const),
 ];
 
 describe('the catalog of spells', () => {
@@ -160,10 +168,12 @@ describe('the catalog of spells', () => {
     }
   });
 
-  it('has every cantrip and every spell of levels 1 to 3', () => {
+  it('has every cantrip and every spell of levels 1 to 6', () => {
     const count = (level: number) =>
       IDS.filter((id) => SPELLS[id].level === level).length;
-    expect([0, 1, 2, 3].map(count)).toEqual([27, 57, 57, 42]);
+    expect([0, 1, 2, 3, 4, 5, 6].map(count)).toEqual([
+      27, 57, 57, 42, 34, 38, 31,
+    ]);
   });
 
   it('gives the text of those that do nothing by themselves', () => {
@@ -188,6 +198,19 @@ describe('the catalog of spells', () => {
       ...['major-image', 'meld-into-stone', 'nondetection', 'phantom-steed'],
       ...['sending', 'speak-with-dead', 'speak-with-plants', 'tiny-hut'],
       ...['tongues', 'water-breathing', 'water-walk'],
+
+      ...['arcane-eye', 'divination', 'fabricate', 'giant-insect'],
+      ...['hallucinatory-terrain', 'locate-creature', 'private-sanctum'],
+      ...['secret-chest', 'stone-shape'],
+
+      ...['animate-objects', 'awaken', 'commune', 'commune-with-nature'],
+      ...['dream', 'legend-lore', 'passwall', 'scrying', 'summon-dragon'],
+      ...['telepathic-bond', 'teleportation-circle', 'tree-stride'],
+
+      ...['contingency', 'create-undead', 'find-the-path'],
+      ...['guards-and-wards', 'instant-summons', 'magic-jar', 'move-earth'],
+      ...['planar-ally', 'programmed-illusion', 'transport-via-plants'],
+      'word-of-recall',
     ]);
     expect(left.filter((id) => !SPELL_TEXTS[id])).toEqual([]);
     for (const text of Object.values(SPELL_TEXTS)) {
@@ -202,6 +225,10 @@ describe('the catalog of spells', () => {
     for (const name of spell.classes) expect(CLASSES).toHaveProperty(name);
     for (const { dice } of spell.damage ?? []) parseDice(dice);
     if (spell.concentration) expect(spell.duration).toBeDefined();
+    // What the game finishes.
+    if (spell.targets?.object && !spell.teleports) {
+      expect(SPELL_TEXTS).toHaveProperty([id]);
+    }
     for (const { effect, lasting } of [
       spell,
       ...Object.values(spell.options ?? {}),
@@ -426,7 +453,7 @@ const action = fc.record({
   // Those that may be used again, more often.
   spell: fc.constantFrom(...IDS, ...REUSED, ...REUSED, 'strike' as const),
   others: fc.array(fc.nat({ max: 2 }), { minLength: 1, maxLength: 3 }),
-  slot: fc.option(fc.integer({ min: 1, max: 4 })),
+  slot: fc.option(fc.integer({ min: 1, max: 6 })),
   distance: fc.constantFrom(5, 30, 90),
 });
 
@@ -451,6 +478,8 @@ function check({ combatants, pending }: CombatState) {
     if (SPELLS[on as SpellId].lasting || on === 'heat-metal') continue;
     // Under way, or held for later: nothing yet.
     if (concentrationOf(one)?.data['onCreatures'] !== true) {
+      // Goes on with its effect, or without it.
+      if (SPELLS[on as SpellId].endures) continue;
       expect(one.effects.filter(({ heldBy }) => heldBy === id)).toEqual([]);
       continue;
     }
@@ -517,7 +546,9 @@ it('a fight between casters, at random, follows the rules', async () => {
                       ctx,
                       id,
                       used,
-                      requestFor(used, targets.slice(0, 1), SPELLS[used].again),
+                      requestFor(used, targets.slice(0, 1), {
+                        again: SPELLS[used].again,
+                      }),
                     )
                   : how === 'undo'
                     ? await magic.undo(
@@ -556,7 +587,9 @@ it('a fight between casters, at random, follows the rules', async () => {
                                 distance: 5,
                               })
                             : await magic.cast(ctx, id, spell, {
-                                ...requestFor(spell, targets),
+                                ...requestFor(spell, targets, {
+                                  option: names[option % names.length],
+                                }),
                                 ...(slot && { slot: `spell-slot:${slot}` }),
                                 ...(names.length > 0 && {
                                   option: names[option % names.length],
@@ -578,7 +611,11 @@ it('a fight between casters, at random, follows the rules', async () => {
         });
         let { state } = await combat.begin(
           ['ana', 'bo', 'cy'].map((id) =>
-            person(id, { hitPoints: 25, wielded: ['club'] }),
+            person(id, {
+              hitPoints: 25,
+              wielded: ['club'],
+              resources: spellSlots([{ progression: 'full', level: 11 }]),
+            }),
           ),
         );
         for (left of turns) {
@@ -592,7 +629,7 @@ it('a fight between casters, at random, follows the rules', async () => {
         }
       },
     ),
-    { numRuns: 300 },
+    { numRuns: 500 },
   );
   // Nearly all of them each time; the others are cast above.
   expect(cast.size).toBeGreaterThan(IDS.length * 0.7);

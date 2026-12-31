@@ -1,0 +1,19 @@
+---
+title: Le caveau scellé
+description: Un mur que rien ne traverse, une porte à travers l'espace, et une brume qui avance tout seul.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Dans un caveau, un nécromancien et une goule attendent Isha et Lysandre. Les sorts des niveaux 4 à 6 changent la carte elle-même. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="vault" />
+
+1. **Le mur ferme la salle.** Isha dresse un Mur de force, de `at` vers `toward`. Tout le monde voit à travers, mais rien ne passe : `findRoute` ne trouve aucun chemin pour la goule, et le trait de feu du nécromancien est refusé. Un refus ne coûte rien.
+2. **Un seul sort le brise.** Dissipation de la magie ne fait rien à ce mur. Désintégration, qui vise la zone par sa clé avec `aimedAt`, le détruit. La goule a alors un chemin, et le prend.
+3. **La porte emmène un allié.** `along` nomme qui vient avec Isha, à 5 pieds d'elle au plus. Porte dimensionnelle n'a pas besoin de voir où elle mène. Si la place n'était pas libre, les deux seraient blessés, et resteraient là.
+4. **La brume blesse en apparaissant.** Lysandre envoie une Brume mortelle sur les deux ennemis. La goule réussit sa sauvegarde, et ne subit que la moitié des dégâts.
+5. **Qui y reste est blessé encore.** Le nécromancien en sort à pied. La goule y finit son tour, et rate cette fois sa sauvegarde.
+6. **La brume avance toute seule.** Au début du tour de Lysandre, elle s'éloigne de 10 pieds de qui l'a lancée, sans aucune action.
+
+Ensuite : les autres murs et protections, dans le [guide de la magie](/fdw-dnd5/fr/guides/magic/#murs-protections-et-portes).

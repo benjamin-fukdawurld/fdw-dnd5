@@ -3,6 +3,7 @@ import {
   Combat,
   concentrationOf,
   createCombatant,
+  exhaust,
   type AttackRequest,
   type CombatRefusal,
   type CombatState,
@@ -270,6 +271,79 @@ const SPELLS: Spells = Object.fromEntries(
       effect: { modifiers: { floats: true } },
     },
     gesture: { ...base, components: { somatic: true }, healing: { dice: '1' } },
+    // Those that end, weaken or kill for good.
+    refresh: { ...base, ends: ['curse'], refreshes: 1 },
+    dust: {
+      ...base,
+      save: { ability: 'dexterity' },
+      ...{ damage: cold('40'), slays: true },
+    },
+    wilt: {
+      ...base,
+      save: { ability: 'constitution', half: true },
+      ...{ damage: cold('10'), withers: true },
+    },
+    gust: { ...base, push: { feet: 5, ability: 5 } },
+    feast: { ...base, duration: MINUTE, effect: {}, bolsters: { dice: '7' } },
+    fury: {
+      ...lasting,
+      endures: true,
+      damage: cold('1'),
+      onCaster: { modifiers: { armorClass: 2 } },
+    },
+    stun: {
+      ...base,
+      save: { ability: 'constitution', difficulty: 5 },
+      effect: { conditions: ['stunned'], lasts: { turn: 'end' } },
+      resisted: {
+        modifiers: { armorClass: -1 },
+        lasts: { amount: 1, unit: 'hour' },
+      },
+    },
+    verdict: {
+      ...base,
+      save: {
+        ability: 'wisdom',
+        mode: ({ creature }) =>
+          creature.type === 'undead' ? 'failure' : 'success',
+      },
+      damage: cold('5'),
+    },
+    leap: { ...base, targets: { count: 3, within: 30 }, damage: cold('2') },
+    grip: {
+      ...lasting,
+      save: { ability: 'strength' },
+      effect: { conditions: ['restrained'] },
+      again: { cost: 'action', switches: true },
+    },
+    fuse: {
+      ...lasting,
+      range: 'self',
+      effect: {},
+      again: {
+        ...{ cost: 'action', last: true, range: 60, effect: undefined },
+        damage: cold('6'),
+      },
+    },
+    gaze: {
+      ...lasting,
+      range: 'self',
+      effect: {},
+      again: {
+        ...{ cost: 'action', range: 60 },
+        duration: { turn: 'end', of: 'target' },
+        effect: { conditions: ['frightened'] },
+      },
+    },
+    maze: {
+      ...lasting,
+      effect: { conditions: ['restrained'] },
+      options: { thick: {}, thin: {} },
+      undone: { save: 'strength', by: 'anyone', option: 'thin' },
+    },
+    seal: { ...base, duration: MINUTE, effect: {}, undispellable: true },
+    ward: { ...base, duration: MINUTE, effect: {} },
+    unravel: { ...base, level: 3, dispels: true },
   }).map(([id, spell]) => [id, { id, ...spell }]),
 );
 const IDS = Object.keys(SPELLS);
@@ -982,6 +1056,152 @@ describe('a spell that follows a hit', () => {
         value: { damage: { result: { total: 10 } } },
       });
     });
+  });
+});
+
+describe('what the higher levels do', () => {
+  it('ends the effects it names, and some exhaustion', async () => {
+    const { cast, run, of, has, to, magic } = await world();
+    await cast('curse', bo);
+    await run((ctx) => {
+      magic.combat.change(ctx, 'bo', (value) => exhaust(value, 2));
+      return magic.combat.heal(ctx, { target: 'bo', dice: '1' });
+    });
+    expect([has('bo', 'curse'), of('bo').exhaustion]).toEqual([true, 2]);
+    await to('ana');
+    await cast('refresh', bo);
+    expect([has('bo', 'curse'), of('bo').exhaustion]).toEqual([false, 1]);
+  });
+
+  it('kills who has no hit points left', async () => {
+    const { cast, of, to } = await world({ cy: { hitPoints: 41 } });
+    await cast('dust', bo);
+    expect(of('bo').dead).toBe(true);
+    await to('ana');
+    await cast('dust', { targets: ['cy'] });
+    expect([of('cy').dead, of('cy').hitPoints.current]).toEqual([false, 1]);
+  });
+
+  it('lowers the maximum of hit points, unless it is resisted', async () => {
+    const { cast, of, hp } = await world();
+    const maximum = (id: string) => of(id).hitPoints.max;
+    await cast('wilt', bo);
+    expect([hp('bo'), maximum('bo')]).toEqual([30, 30]);
+    const other = await world();
+    await other.cast('wilt', bo, 20);
+    expect(other.hp('bo')).toBe(35);
+    expect(other.of('bo').hitPoints.max).toBe(40);
+  });
+
+  it('pushes further with the ability of its caster', async () => {
+    const { magic, run } = await world();
+    const push = vi.spyOn(magic.combat, 'push');
+    await run((ctx) => magic.cast(ctx, 'ana', 'gust', bo));
+    expect(push).toHaveBeenCalledWith(expect.anything(), 'bo', 'ana', 20);
+  });
+
+  it('raises the maximum of hit points', async () => {
+    const { cast, of } = await world();
+    await cast('feast', bo);
+    expect(of('bo').hitPoints.max).toBe(47);
+  });
+
+  it('gives something to its caster, even with nobody to hold', async () => {
+    const { cast, has, of } = await world();
+    await cast('fury', bo);
+    expect([has('ana', 'fury'), has('bo', 'fury')]).toEqual([true, false]);
+    expect(concentrationOf(of('ana'))?.data['on']).toBe('fury');
+  });
+
+  it('has its own difficulty, and its own time when resisted', async () => {
+    const { cast, has, to } = await world();
+    const { outcomes } = await cast('stun', bo, 6);
+    expect(outcomes[0].test?.difficulty).toBe(5);
+    await to('bo');
+    await to('ana');
+    expect(has('bo', 'stun')).toBe(true);
+  });
+
+  it('settles the save by what the target is', async () => {
+    const { cast, hp, to } = await world({ cy: { is: { type: 'undead' } } });
+    await cast('verdict', bo);
+    await to('ana');
+    await cast('verdict', { targets: ['cy'] });
+    expect([hp('bo'), hp('cy')]).toEqual([40, 35]);
+  });
+
+  it('leaps to those who are close to the first one', async () => {
+    const { cast, magic, hp, to } = await world();
+    const targets = [
+      { id: 'bo', distance: 60 },
+      { id: 'cy', distance: 90 },
+    ];
+    await cast('leap', { targets });
+    expect([hp('bo'), hp('cy')]).toEqual([38, 38]);
+    await to('ana');
+    vi.spyOn(magic.combat, 'distance').mockReturnValue(35);
+    await expect(cast('leap', { targets })).rejects.toThrow('out-of-range');
+  });
+
+  it('lets go of the one it held when it is used at another', async () => {
+    const { cast, again, has, to } = await world();
+    await cast('grip', bo);
+    await to('ana');
+    await again('grip', { targets: ['cy'] });
+    expect([has('bo', 'grip'), has('cy', 'grip')]).toEqual([false, true]);
+    await to('ana');
+    await again('grip', { targets: ['cy'] });
+    expect(has('cy', 'grip')).toBe(true);
+  });
+
+  it('is over once it is used', async () => {
+    const { cast, again, hp, has, to } = await world();
+    await cast('fuse');
+    await to('ana');
+    await again('fuse', bo);
+    expect([hp('bo'), has('ana', 'fuse')]).toEqual([34, false]);
+  });
+
+  it('may last less each time it is used', async () => {
+    const { cast, again, of, has, to } = await world();
+    await cast('gaze');
+    await to('ana');
+    await again('gaze', bo);
+    expect(hasCondition(of('bo'), 'frightened')).toBe(true);
+    await to('cy');
+    expect([has('bo', 'gaze'), has('ana', 'gaze')]).toEqual([false, true]);
+  });
+
+  it('is undone with a save, for one of its options', async () => {
+    const { cast, undo, has, to } = await world();
+    await cast('maze', { ...bo, option: 'thick' });
+    await to('bo');
+    await expect(undo('maze')).rejects.toThrow('no-effect');
+    await to('ana');
+    await cast('maze', { ...bo, option: 'thin' });
+    await to('bo');
+    expect((await undo('maze', undefined, 5))?.result?.success).toBe(false);
+    await to('cy');
+    await undo('maze', 'bo', 15);
+    expect(has('bo', 'maze')).toBe(false);
+  });
+
+  it('may not be dispelled', async () => {
+    const { cast, has, to } = await world();
+    await cast('seal', bo);
+    await to('ana');
+    await cast('ward', bo);
+    await to('ana');
+    const { outcomes } = await cast('unravel', bo);
+    expect(outcomes[0].dispelled).toHaveLength(1);
+    expect([has('bo', 'seal'), has('bo', 'ward')]).toEqual([true, false]);
+  });
+
+  it('breaks no more than what it names', async () => {
+    const { cast } = await world();
+    await expect(cast('arrow', { aimedAt: 'wall' })).rejects.toThrow(
+      'ends no spell',
+    );
   });
 });
 

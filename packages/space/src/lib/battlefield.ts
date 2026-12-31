@@ -151,7 +151,7 @@ export interface Fit {
 
 /** Whether a creature of a size fits in a place; `null` if it does not. */
 export function fitAt(
-  { grid }: Pick<Battlefield, 'grid'>,
+  { grid, areas }: Pick<Battlefield, 'grid' | 'areas'>,
   size: Size,
   { x, y }: Cell,
 ): Fit | null {
@@ -162,7 +162,7 @@ export function fitAt(
       0,
       ...areaCells(area).map((cell) => {
         const tile = tileAt(grid, cell);
-        if (tile?.solid) return Infinity;
+        if (tile?.solid || isWalled({ areas }, cell)) return Infinity;
         return tile?.opening ? as - SIZES.indexOf(tile.opening) : 0;
       }),
     );
@@ -239,13 +239,50 @@ export function groupOf(state: OnMap, id: string): string[] {
   return [id, ...ridersOf(state, id)];
 }
 
-/** What the squares under a creature are, the lasting areas included. */
+/** Whether an area makes a wall of a square. */
+export function isWalled(space: Pick<Battlefield, 'areas'>, cell: Cell) {
+  return areasAt(space, cell).some(({ terrain }) => terrain.solid);
+}
+
+/** Whether an area does something to a creature, once it is there. */
+export function concerns(
+  { combatants }: Pick<OnMap, 'combatants'>,
+  { spared, types }: Pick<LastingArea, 'spared' | 'types'>,
+  id: string,
+): boolean {
+  const { type = 'humanoid' } = findCombatant({ combatants }, id).creature;
+  return !spared.includes(id) && (types === null || types.includes(type));
+}
+
+/** Whether a creature is one of those that an area keeps out. */
+export function isBarred(
+  { combatants }: Pick<OnMap, 'combatants'>,
+  { bars, spared }: Pick<LastingArea, 'bars' | 'spared'>,
+  id: string,
+): boolean {
+  if (!bars || spared.includes(id)) return false;
+  const { type = 'humanoid' } = findCombatant({ combatants }, id).creature;
+  return (
+    (!bars.types || bars.types.includes(type)) && !bars.but?.includes(type)
+  );
+}
+
+/**
+ * What the squares under a creature are, the lasting areas included, but those
+ * that do nothing to it.
+ */
 export function tilesUnder(state: OnMap, id: string, at?: Cell): Terrain[] {
   const { space } = state;
   return areaCells(areaOf(state, id, at))
     .flatMap((cell) => [
       tileAt(space.grid, cell),
-      ...areasAt(space, cell).map(({ terrain }) => terrain),
+      ...areasAt(space, cell)
+        .filter(
+          (area) =>
+            concerns(state, area, id) &&
+            !(area.zone.shape === 'emanation' && area.zone.from === id),
+        )
+        .map(({ terrain }) => terrain),
     ])
     .filter((terrain) => terrain !== undefined);
 }
