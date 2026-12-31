@@ -41,11 +41,19 @@ export function spellAttackBonuses(
  */
 export function cantripGrowth(
   creature: Creature,
+  source?: Pick<Spellcasting, 'level'>,
+): number {
+  const reached = casterLevel(creature, source);
+  return [5, 11, 17].filter((from) => reached >= from).length;
+}
+
+/** The level that the cantrips of a creature count. */
+export function casterLevel(
+  creature: Creature,
   { level = 1 }: Pick<Spellcasting, 'level'> = {},
 ): number {
   const { classes } = creature as Creature & { classes?: ClassLevel[] };
-  const reached = classes ? characterLevel({ classes }) : level;
-  return [5, 11, 17].filter((from) => reached >= from).length;
+  return classes ? characterLevel({ classes }) : level;
 }
 
 /** The attack roll of a spell, against the armor class of its target. */

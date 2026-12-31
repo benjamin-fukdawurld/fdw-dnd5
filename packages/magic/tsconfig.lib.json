@@ -11,19 +11,22 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../character/tsconfig.lib.json"
+      "path": "../equipment/tsconfig.lib.json"
     },
     {
-      "path": "../combat/tsconfig.lib.json"
-    },
-    {
-      "path": "../core/tsconfig.lib.json"
+      "path": "../space/tsconfig.lib.json"
     },
     {
       "path": "../effects/tsconfig.lib.json"
     },
     {
-      "path": "../space/tsconfig.lib.json"
+      "path": "../core/tsconfig.lib.json"
+    },
+    {
+      "path": "../combat/tsconfig.lib.json"
+    },
+    {
+      "path": "../character/tsconfig.lib.json"
     }
   ],
   "exclude": [

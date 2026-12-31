@@ -624,3 +624,195 @@ describe('the shape of a wall, and where it starts', () => {
     expect(harassersOf(state(), 'A', 'b')).toEqual(['c']);
   });
 });
+
+describe('an area that goes with a creature', () => {
+  it('stays as far from it, then is left there', async () => {
+    const { space, watch, turn, log, state } = await scene('A....b');
+    watch({ id: 'torch', on: ['enter'] });
+    await turn(async (ctx) => {
+      const key = space.areas.add(ctx, { id: 'torch', zone: ball(0.5, 5) });
+      space.areas.attach(ctx, key, { id: 'A', x: 1, y: 0 });
+      await space.move(ctx, 'A', [at(1), at(2)]);
+      expect(areaIn(ctx.value, key).zone).toMatchObject({
+        origin: { x: 3.5, y: 0.5 },
+        elevation: 0,
+      });
+      await space.move(ctx, 'A', [at(3)]);
+      expect(log).toEqual(['torch b']);
+      space.areas.attach(ctx, key, null);
+      await space.move(ctx, 'A', [at(2)]);
+    });
+    expect(areaIn(state(), 'torch')).toMatchObject({
+      zone: { origin: { x: 4.5, y: 0.5 } },
+      follows: null,
+    });
+  });
+
+  it('takes along what is beside it', async () => {
+    const { space, turn } = await scene('A....b');
+    await turn(async (ctx) => {
+      const key = space.areas.add(ctx, {
+        id: 'sphere',
+        zone: ball(1.5, 2),
+        beside: ball(1.5, 7),
+      });
+      await space.areas.move(ctx, key, ball(3.5, 2));
+      expect(areaIn(ctx.value, key).beside).toEqual(ball(3.5, 7));
+      const wall = space.areas.add(ctx, {
+        id: 'sphere',
+        zone: ball(1.5, 2),
+        beside: { shape: 'emanation', from: 'A', distance: 5 },
+      });
+      await space.areas.move(ctx, wall, ball(3.5, 2));
+      expect(areaIn(ctx.value, wall).beside).toMatchObject({ from: 'A' });
+    });
+  });
+});
+
+describe('each step in an area', () => {
+  it('counts for who moves, not for who comes in', async () => {
+    const { space, watch, turn, log } = await scene('A....b');
+    watch({ id: 'thorns', on: ['enter', 'step'] });
+    await turn(async (ctx) => {
+      space.areas.add(ctx, { id: 'thorns', zone: ball(2.5, 7) });
+      await space.move(ctx, 'A', [at(1), at(2), at(3), at(4)]);
+    });
+    expect(log).toEqual(['thorns A', 'thorns A', 'thorns A']);
+  });
+});
+
+describe('what its definition puts on a creature', () => {
+  it('ends outside, when the area binds it', async () => {
+    const { space, watch, turn } = await scene('A...b');
+    watch({
+      id: 'web',
+      on: ['enter'],
+      affect: async (ctx, { source }, id, combat) =>
+        combat.apply(ctx, id, {
+          id: 'web',
+          source,
+          conditions: ['restrained'],
+        }),
+    });
+    await turn(async (ctx) => {
+      const isHeld = () =>
+        hasCondition(ctx.value.combatants['A'], 'restrained');
+      for (const binds of [true, false]) {
+        const key = space.areas.add(ctx, { id: 'web', zone: square(1), binds });
+        await space.move(ctx, 'A', [at(1)]);
+        expect(isHeld()).toBe(true);
+        space.put(ctx, 'A', at(0));
+        expect(isHeld()).toBe(!binds);
+        space.areas.end(ctx, key);
+      }
+    });
+  });
+});
+
+describe('the light of a spell', () => {
+  const lamp = { bright: 5, dim: 5 };
+  const glow: AreaInput = { id: 'lamp', zone: ball(1.5, 1), sheds: lamp };
+
+  it('is given by an area', async () => {
+    const { space, turn } = await scene('A......b', {}, 'dark');
+    await turn((ctx) => {
+      expect(lightAt(ctx.value, at(1))).toBe('dark');
+      const key = space.areas.add(ctx, glow);
+      expect([1, 3, 5].map((x) => lightAt(ctx.value, at(x)))).toEqual([
+        'bright',
+        'dim',
+        'dark',
+      ]);
+      space.areas.end(ctx, key);
+      // That of a creature goes with an effect, not with an emanation.
+      const zone: Zone = { shape: 'emanation', from: 'A', distance: 5 };
+      space.areas.add(ctx, { ...glow, zone, level: 1 });
+      expect(lightAt(ctx.value, at(1))).toBe('dark');
+      space.areas.add(ctx, {
+        id: 'night',
+        zone: ball(1, 10),
+        dark: true,
+        level: 2,
+        dispels: 2,
+      });
+      expect(Object.keys(ctx.value.space.areas)).toEqual(['night']);
+    });
+  });
+
+  it('is given by a creature', async () => {
+    const { space, combat, turn } = await scene('A......b', {}, 'dark');
+    await turn((ctx) => {
+      combat.apply(ctx, 'A', { id: 'light', modifiers: { sheds: lamp } });
+      expect(lightAt(ctx.value, at(0))).toBe('bright');
+      // Not by the token of who is no longer in the fight.
+      const alone = { ...ctx.value, combatants: {} };
+      expect(lightAt(alone, at(0))).toBe('dark');
+      space.put(ctx, 'A', at(4));
+      expect([0, 4].map((x) => lightAt(ctx.value, at(x)))).toEqual([
+        'dark',
+        'bright',
+      ]);
+    });
+  });
+
+  it('is ended by a stronger darkness that it reaches', async () => {
+    const { space, turn, state } = await scene('A.........b', {}, 'dark');
+    await turn((ctx) => {
+      const lit = (x: number, level: number, id: string) =>
+        space.areas.add(ctx, { ...glow, id, level, zone: ball(x, 1) });
+      lit(1.5, 2, 'near');
+      lit(1.5, 3, 'strong');
+      lit(9.5, 0, 'far');
+      space.areas.add(ctx, {
+        id: 'night',
+        zone: ball(4.5, 5),
+        dark: true,
+        level: 2,
+        dispels: 2,
+      });
+    });
+    expect(Object.keys(state().space.areas)).toEqual([
+      'strong',
+      'far',
+      'night',
+    ]);
+  });
+
+  it('is put out on a creature that the darkness reaches', async () => {
+    const { space, combat, turn, state } = await scene(
+      'A.b....c...d',
+      {},
+      'dark',
+    );
+    await turn((ctx) => {
+      concentrate(combat, ctx, 'b', { on: 'faerie' });
+      const lit = (id: string, name: string, level?: number, heldBy?: string) =>
+        combat.apply(ctx, id, {
+          id: name,
+          source: 'b',
+          modifiers: { sheds: lamp },
+          ...(level !== undefined && { level }),
+          ...(heldBy && { heldBy }),
+        });
+      lit('A', 'cantrip', 0);
+      lit('A', 'torch');
+      lit('A', 'day', 3);
+      lit('b', 'faerie', 1, 'b');
+      lit('d', 'cantrip', 0);
+      space.areas.add(ctx, {
+        id: 'night',
+        zone: ball(1.5, 8),
+        dark: true,
+        level: 2,
+        dispels: 2,
+      });
+    });
+    const lights = (id: string) =>
+      state().combatants[id].effects.map((effect) => effect.id);
+    expect(['A', 'b', 'd'].map(lights)).toEqual([
+      ['torch', 'day'],
+      [],
+      ['cantrip'],
+    ]);
+  });
+});

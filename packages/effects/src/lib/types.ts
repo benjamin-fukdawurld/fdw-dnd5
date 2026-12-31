@@ -1,4 +1,4 @@
-import type { Senses, Size } from '@fdw-dnd5/character';
+import type { CreatureType, Senses, Size } from '@fdw-dnd5/character';
 import type { Ability, DamageType } from '@fdw-dnd5/core';
 import type { Condition } from './conditions.js';
 
@@ -55,6 +55,21 @@ export interface RepeatedSave {
   phase: 'start' | 'end';
 }
 
+/** What an effect may keep its bearer from doing. */
+export type Denied =
+  /** Also the attacks, for the first one. */
+  | 'action'
+  | 'bonusAction'
+  | 'reaction'
+  /** Only the opportunity attacks. */
+  | 'opportunity'
+  | 'attack'
+  | 'cast';
+
+type SpeedChanges = Partial<
+  Record<'burrow' | 'climb' | 'fly' | 'swim', number | 'walk'>
+>;
+
 /** What an effect changes on its bearer as long as it lasts. */
 export interface Modifiers {
   armorClass?: number;
@@ -62,14 +77,24 @@ export interface Modifiers {
   armored?: number;
   /** In feet. */
   speed?: number;
+  /** The lowest armor class it has, everything counted. */
+  armorMinimum?: number;
+  /** Its armor class without armor, before its dexterity. */
+  armorBase?: number;
   /** The latest one counts. */
   size?: Size;
+  /** By how many sizes it is larger, or smaller below 0. */
+  grows?: number;
   /** The highest one counts, that of the creature included. */
   senses?: Senses;
   /** Special speeds, as `senses`; `walk` for that of its feet. */
-  speeds?: Partial<
-    Record<'burrow' | 'climb' | 'fly' | 'swim', number | 'walk'>
-  >;
+  speeds?: SpeedChanges;
+  /** The only ways it has to move, in place of its own. */
+  onlySpeeds?: SpeedChanges;
+  /** Stays in the air whatever happens. */
+  hovers?: boolean;
+  /** Goes twice as fast, once what adds to its speed is counted. */
+  doublesSpeed?: boolean;
   /** Goes through the space of any larger creature. */
   nimble?: boolean;
   /** A larger creature is enough to hide behind. */
@@ -95,13 +120,58 @@ export interface Modifiers {
   restless?: boolean;
   /** Cannot speak, nor cast a spell with a verbal component. */
   mute?: boolean;
+  /** Added to the maximum of hit points, and to those it has. */
+  maximum?: number;
+  /** Nothing gives it hit points back. */
+  unhealing?: boolean;
+  resists?: DamageType[];
+  /** Resistant to any damage. */
+  resistsAll?: boolean;
+  /** The damage that does nothing to it. */
+  immune?: DamageType[];
+  /** The conditions it cannot get; those it has do nothing meanwhile. */
+  wards?: Condition[];
+  /** The same, only for what comes from some creatures. */
+  wardsFrom?: { types: CreatureType[]; conditions: Condition[] };
+  /** The conditions that do nothing meanwhile, though it may get them. */
+  voids?: Condition[];
+  denies?: Denied[];
+  /** An action or a bonus action in a turn, not both. */
+  oneAction?: boolean;
+  /** A single attack with the Attack action. */
+  oneAttack?: boolean;
+  /** Does not stand up. */
+  pinned?: boolean;
+  /** The chances out of 100 that a spell with gestures fails. */
+  fumbles?: number;
+  /** Once a turn, jumps this far for this much movement, in feet. */
+  leaps?: { feet: number; cost: number };
+  /** The next fall does not hurt it, and ends the effect. */
+  floats?: boolean;
+  /** Sees the invisible. */
+  seesInvisible?: boolean;
+  /** The light it gives around, in feet; the dim one goes farther. */
+  sheds?: { bright: number; dim: number };
+  /** On another plane: nothing goes from there to the others, nor back. */
+  away?: boolean;
+  /**
+   * The highest slot that casting a spell may spare, when a d4 gives its
+   * level.
+   */
+  recallsSlots?: number;
   /** The names of the effects that do nothing as long as it lasts. */
   suppresses?: string[];
 }
 
 /** Those that add up. */
 export type NumericModifier =
-  'armorClass' | 'armored' | 'exhaustion' | 'speed' | 'wounds';
+  | 'armorClass'
+  | 'armored'
+  | 'exhaustion'
+  | 'grows'
+  | 'maximum'
+  | 'speed'
+  | 'wounds';
 
 type Scalar = string | number | boolean | null;
 
@@ -124,7 +194,14 @@ export interface ActiveEffect {
   heldBy?: string;
   /** Of the spell that put it, 0 for a cantrip; none for what is no spell. */
   level?: number;
-  /** For its definition to read: the die of a feature, a chosen type… */
+  /**
+   * What comes over its bearer when it ends, until the end of its next turn.
+   */
+  leaves?: { id: string; conditions?: Condition[]; modifiers?: Modifiers };
+  /**
+   * For its definition to read: the die of a feature, a chosen type… `used`
+   * goes back to `false` at the start of any turn.
+   */
   data: Record<string, Scalar | Scalar[]>;
 }
 

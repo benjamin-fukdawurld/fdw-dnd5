@@ -3,14 +3,15 @@ import {
   endEffect,
   endOrder,
   findCombatant,
+  isAway,
   startOrder,
   type Combat,
   type Context,
 } from '@fdw-dnd5/combat';
 import { expireEffects, toTurns } from '@fdw-dnd5/effects';
 import { after, before } from '@fdw-kit/pipeline';
-import { cellKey } from '@fdw-tgk/grid';
-import { keysIn } from './battlefield.js';
+import { cellKey, type Point } from '@fdw-tgk/grid';
+import { keysIn, othersOn, tokenOf } from './battlefield.js';
 import type {
   AreaInput,
   AreaMoment,
@@ -18,7 +19,7 @@ import type {
   SpaceState,
   Zone,
 } from './types.js';
-import { isInZone, squaresIn } from './zones.js';
+import { centerOf, isInZone, squaresIn } from './zones.js';
 
 /** The source of what this package registers. */
 export const SPACE_RULES = '@fdw-dnd5/space';
@@ -114,6 +115,9 @@ export class Areas<C extends SpaceState = SpaceState> {
       dark: false,
       light: null,
       glow: 0,
+      sheds: null,
+      follows: null,
+      binds: false,
       dispels: null,
       effect: null,
       beside: null,
@@ -140,7 +144,7 @@ export class Areas<C extends SpaceState = SpaceState> {
    * goes through. An emanation moves with its creature instead.
    */
   async move(ctx: Context<C>, key: string, zone: Zone): Promise<void> {
-    const { zone: from, glow } = areaIn(ctx.value, key);
+    const { zone: from, glow, beside } = areaIn(ctx.value, key);
     if (from.shape === 'emanation' || zone.shape === 'emanation') {
       throw new Error(`"${key}" moves with its creature`);
     }
@@ -149,11 +153,10 @@ export class Areas<C extends SpaceState = SpaceState> {
     const steps = Math.max(1, Math.ceil(Math.max(...absolutes(way))));
     for (let step = 1; step <= steps; step += 1) {
       const left = 1 - step / steps;
+      const at = { x: origin.x - left * way.x, y: origin.y - left * way.y };
       this.edit(ctx, (areas) => {
-        areas[key].zone = {
-          ...zone,
-          origin: { x: origin.x - left * way.x, y: origin.y - left * way.y },
-        };
+        areas[key].zone = { ...zone, origin: at };
+        areas[key].beside = beside && shifted(beside, from.origin, at);
       });
       this.compare(ctx);
     }
@@ -161,6 +164,14 @@ export class Areas<C extends SpaceState = SpaceState> {
     this.edit(ctx, (areas) => Object.assign(areas[key], spread));
     this.dispel(ctx);
     await this.settle(ctx);
+  }
+
+  /** Makes an area move with a creature from now on; `null` to leave it there. */
+  attach(ctx: Context<C>, key: string, follows: LastingArea['follows']): void {
+    areaIn(ctx.value, key);
+    this.edit(ctx, (areas) => {
+      areas[key].follows = follows;
+    });
   }
 
   /** Ends an area, and the concentration that holds it. */
@@ -182,12 +193,20 @@ export class Areas<C extends SpaceState = SpaceState> {
   follow(ctx: Context<C>, moved: readonly string[]): void {
     const all = entriesOf(ctx.value);
     if (all.length === 0) return;
-    for (const [key, { zone, glow }] of all) {
-      if (zone.shape !== 'emanation' || !moved.includes(zone.from)) continue;
+    for (const [key, { zone: from, glow, follows }] of all) {
+      const carrier = from.shape === 'emanation' ? from.from : follows?.id;
+      if (carrier === undefined || !moved.includes(carrier)) continue;
+      let zone = from;
+      if (from.shape !== 'emanation' && follows) {
+        const { x, y } = centerOf(ctx.value, carrier);
+        const { elevation } = tokenOf(ctx.value, carrier);
+        const origin = { x: x + follows.x, y: y + follows.y };
+        zone = { ...from, origin, elevation };
+      }
       const spread = spreadOf(ctx.value, zone, glow);
-      this.edit(ctx, (areas) => Object.assign(areas[key], spread));
+      this.edit(ctx, (areas) => Object.assign(areas[key], { zone, ...spread }));
     }
-    this.compare(ctx);
+    this.compare(ctx, { moved });
     this.dispel(ctx);
   }
 
@@ -235,7 +254,8 @@ export class Areas<C extends SpaceState = SpaceState> {
     const area = areaIn(ctx.value, key);
     const definition = this.definitions.get(area.id);
     if (!definition?.on.includes(moment)) return;
-    if (findCombatant(ctx.value, id).dead) return;
+    const target = findCombatant(ctx.value, id);
+    if (target.dead || isAway(target)) return;
     const { limit } = definition;
     if (limit === 'turn' || (limit === 'entry' && moment === 'enter')) {
       if (area.met.includes(id)) return;
@@ -247,7 +267,13 @@ export class Areas<C extends SpaceState = SpaceState> {
   }
 
   /** Counts who has come in and gone out, with what they have inside. */
-  private compare(ctx: Context<C>, { arriving }: { arriving?: string } = {}) {
+  private compare(
+    ctx: Context<C>,
+    {
+      arriving,
+      moved = [],
+    }: { arriving?: string; moved?: readonly string[] } = {},
+  ) {
     const { combatants, space } = ctx.value;
     const ids = Object.keys(space.tokens).filter((id) => combatants[id]);
     for (const [key, area] of entriesOf(ctx.value)) {
@@ -257,6 +283,14 @@ export class Areas<C extends SpaceState = SpaceState> {
       );
       const came = now.filter((id) => !inside.includes(id));
       const left = inside.filter((id) => !now.includes(id));
+      const stepped = this.definitions.get(area.id)?.on.includes('step')
+        ? now.filter((id) => moved.includes(id) && inside.includes(id))
+        : [];
+      if (stepped.length > 0) {
+        this.edit(ctx, (areas) => {
+          areas[key].entered.push(...stepped);
+        });
+      }
       if (came.length === 0 && left.length === 0) continue;
       this.edit(ctx, (areas) => {
         areas[key].inside = now;
@@ -279,8 +313,8 @@ export class Areas<C extends SpaceState = SpaceState> {
 
   /** Ends what a creature had inside, unless another such area gives it. */
   private leave(ctx: Context<C>, area: LastingArea, id: string): void {
-    const { id: name, source, effect } = area;
-    if (!effect) return;
+    const { id: name, source, effect, binds } = area;
+    if (!effect && !binds) return;
     const isStillIn = entriesOf(ctx.value).some(
       ([, other]) =>
         other.id === name &&
@@ -299,8 +333,12 @@ export class Areas<C extends SpaceState = SpaceState> {
     for (const id of area.inside) this.leave(ctx, area, id);
   }
 
-  /** Light and darkness made by magic: the stronger one ends the other. */
-  private dispel(ctx: Context<C>): void {
+  /**
+   * Light and darkness made by magic: the stronger one ends the other. To be
+   * called when a creature starts to shed the light of a spell; the rest is
+   * done by itself.
+   */
+  dispel(ctx: Context<C>): void {
     const all = entriesOf(ctx.value);
     for (const [key, area] of all) {
       const { dispels, dark, squares } = area;
@@ -310,15 +348,43 @@ export class Areas<C extends SpaceState = SpaceState> {
           other !== key &&
           target.level !== null &&
           target.level <= dispels &&
-          (dark ? target.light !== null : target.dark) &&
-          [...target.squares, ...target.glowing].some((square) =>
-            keysIn(squares).has(square),
-          ),
+          (dark ? target.light !== null || target.sheds : target.dark) &&
+          [
+            ...target.squares,
+            ...target.glowing,
+            ...(target.sheds ? litBy(ctx.value, target) : []),
+          ].some((square) => keysIn(squares).has(square)),
       );
+      if (dark) this.putOut(ctx, keysIn(squares), dispels);
       if (!ended) continue;
       this.end(ctx, ended[0]);
       this.dispel(ctx);
       return;
+    }
+  }
+
+  /** Ends the spells that make creatures shed light on some squares. */
+  private putOut(
+    ctx: Context<C>,
+    squares: ReadonlySet<string>,
+    dispels: number,
+  ): void {
+    for (const id of othersOn(ctx.value)) {
+      for (const effect of findCombatant(ctx.value, id).effects) {
+        const { id: name, source, level, heldBy, modifiers } = effect;
+        const { sheds } = modifiers;
+        if (!sheds || level === undefined || level > dispels) continue;
+        const zone: Zone = {
+          shape: 'sphere',
+          radius: sheds.bright + sheds.dim,
+          origin: centerOf(ctx.value, id),
+          elevation: tokenOf(ctx.value, id).elevation,
+        };
+        const lit = squaresIn(ctx.value, zone).map(cellKey);
+        if (!lit.some((square) => squares.has(square))) continue;
+        if (heldBy !== undefined) endConcentration(this.combat, ctx, heldBy);
+        this.combat.change(ctx, id, (value) => endEffect(value, name, source));
+      }
     }
   }
 
@@ -363,6 +429,23 @@ export function areaIn(
 ): LastingArea {
   if (!Object.hasOwn(areas, key)) throw new Error(`No area "${key}"`);
   return areas[key];
+}
+
+/** The same area, moved as something else is. */
+function shifted(zone: Zone, from: Point, to: Point): Zone {
+  if (zone.shape === 'emanation') return zone;
+  const { x, y } = zone.origin;
+  const origin = { x: x + to.x - from.x, y: y + to.y - from.y };
+  return { ...zone, origin };
+}
+
+/** The squares that the light of an area reaches. */
+function litBy(state: SpaceState, { zone, sheds }: LastingArea): string[] {
+  if (zone.shape === 'emanation' || !sheds) return [];
+  const { origin, elevation } = zone;
+  const radius = sheds.bright + sheds.dim;
+  const light: Zone = { shape: 'sphere', radius, origin, elevation };
+  return squaresIn(state, light).map(cellKey);
 }
 
 /** The squares of an area, and those it lights around. */

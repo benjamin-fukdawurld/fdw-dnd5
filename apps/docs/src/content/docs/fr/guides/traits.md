@@ -137,6 +137,6 @@ const traits: Traits = {
 
 Les moments sont ceux des [effets](/fdw-dnd5/fr/guides/combat/#les-effets).
 
-## Pas encore là
+## Les sorts
 
-La Faveur de rappel de sort. Les sorts d'un lignage et d'Initié à la magie sont dans le [`spellcasting`](/fdw-dnd5/fr/guides/creation/#les-sorts) de la fiche.
+La Faveur de rappel de sort agit pendant [l'incantation](/fdw-dnd5/fr/guides/magic/#lancer-un-sort) : avec un emplacement de niveau 1 à 4, un d4 qui donne ce niveau épargne l'emplacement. Les sorts d'un lignage et d'Initié à la magie sont dans le [`spellcasting`](/fdw-dnd5/fr/guides/creation/#les-sorts) de la fiche.

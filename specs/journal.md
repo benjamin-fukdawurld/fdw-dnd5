@@ -4,6 +4,13 @@ Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.m
 
 ## 30 décembre 2026
 
+- **Lot 10, étape 1 : les sorts mineurs et les niveaux 1 à 3**, selon les designs de [`srd`](design/srd.md) et de [`magic`](design/magic.md). Restent les niveaux 4 à 6, puis 7 à 9.
+  - `srd` passe de 25 à 184 sorts : tous ceux des niveaux 0 à 3, et le Mur de feu. Aucun sort de lignage ne manque plus. `spell-texts` a le texte des 83 que le jeu joue ou termine ; les 50 qui ne font rien tout seuls sont listés par un test.
+  - `magic` gagne le choix d'une option, les sorts lancés avec une arme, `again` pour réutiliser un sort, `undo` pour s'en défaire, les châtiments proposés après un coup, Chute de plume avant une chute.
+  - `combat` gagne les pipelines `aim` et `fall`, et ce qui sert une fois par tour. `effects` gagne 25 modificateurs, et ce qu'un effet laisse en finissant.
+  - `space` gagne la lumière d'un sort, les zones qui suivent une créature et celles qui comptent chaque pas.
+  - La Faveur de rappel de sort épargne un emplacement.
+  - Un tutoriel, « Le hallier de l'ermite », avec un exemple vivant, testé. Les combats tirés au hasard entre lanceurs utilisent tous les sorts, leurs options, leurs armes et leurs réutilisations.
 - **Lot 9, étape 3 : les réactions et le choix des sorts**, selon les designs de [`magic`](design/magic.md) et de [`character`](design/character.md). Le lot 9 est terminé.
   - `magic` propose les sorts lancés en réaction quand leur moment vient : un coup reçu, une blessure, l'incantation d'un autre. Un sort contré perd l'action, pas l'emplacement. La dissipation met fin aux sorts d'une créature ou à une zone de la carte.
   - En combat, une incantation d'une minute ou plus, ou un rituel, prend une action Magie par tour (le refus `combat.too-long` disparaît). `ready` retient un sort, `release` le lance en réaction.

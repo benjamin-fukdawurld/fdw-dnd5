@@ -36,7 +36,13 @@ import {
   tokenOf,
   type OnMap,
 } from './battlefield.js';
-import type { Battlefield, Illumination, Place, Terrain } from './types.js';
+import type {
+  Battlefield,
+  Illumination,
+  Light,
+  Place,
+  Terrain,
+} from './types.js';
 
 const LEVELS: readonly Illumination[] = ['dark', 'dim', 'bright'];
 const COVERS = [null, 'half', 'three-quarters', 'total'] as const;
@@ -163,7 +169,7 @@ export function lightAt(state: OnMap, cell: Cell): Illumination {
     glows ? 1 : 0,
     ...covering.map(({ light }) => (light ? LEVELS.indexOf(light) : 0)),
   );
-  for (const light of Object.values(space.lights)) {
+  for (const light of lightsOf(state)) {
     const { at, bright, dim, direction } = light;
     const carried = typeof at === 'string';
     const area: Area = carried ? areaOf(state, at) : { ...at, size: 1 };
@@ -181,6 +187,27 @@ export function lightAt(state: OnMap, cell: Cell): Illumination {
     }
   }
   return LEVELS[best];
+}
+
+/** The lights of the map, with those of the spells that go on. */
+function lightsOf({ combatants, space }: OnMap): Light[] {
+  return [
+    ...Object.values(space.lights),
+    ...Object.values(space.areas).flatMap(({ zone, sheds }) => {
+      if (!sheds || zone.shape === 'emanation') return [];
+      const { origin, elevation = 0 } = zone;
+      const [x, y] = [Math.floor(origin.x), Math.floor(origin.y)];
+      return [{ ...sheds, at: { x, y, elevation } }];
+    }),
+    ...Object.keys(space.tokens).flatMap((at) =>
+      Object.hasOwn(combatants, at)
+        ? modifiersOf(combatants[at].effects, 'sheds').map((sheds) => ({
+            ...sheds,
+            at,
+          }))
+        : [],
+    ),
+  ];
 }
 
 /** How far along a cone a point is, from its tip; never reached beside it. */

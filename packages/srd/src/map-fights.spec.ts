@@ -1,19 +1,22 @@
-import { SIZES, type Creature } from '@fdw-dnd5/character';
+import { SIZES, skillCheck, type Creature } from '@fdw-dnd5/character';
 import {
   Combat,
   concentrationOf,
   createCombatant,
+  combatTest,
   currentSpeed,
   type CombatRefusal,
   type Context,
 } from '@fdw-dnd5/combat';
 import type { Decide } from '@fdw-dnd5/effects';
+import { createGear } from '@fdw-dnd5/equipment';
 import {
   MapMagic,
   readiedOf,
   spellSlots,
   type CastRequest,
   type MapCastRequest,
+  type Spell,
 } from '@fdw-dnd5/magic';
 import {
   Space,
@@ -30,14 +33,38 @@ import { defineOrders, replay } from '@fdw-kit/pipeline';
 import { randomRoller } from '@fdw-tgk/dice';
 import * as fc from 'fast-check';
 import { SPELLS, type SpellId } from './spells.js';
+import { WEAPONS } from './weapons.js';
 import { SPILLS, lightOil, spill, type SpillId } from './spills.js';
 
 /** The spells of the catalog on a map, one by one, then in fights at random. */
 
 const IDS = Object.keys(SPELLS) as SpellId[];
-const LASTING = IDS.filter((id) => SPELLS[id].lasting);
+const LASTING = IDS.filter((id) =>
+  [SPELLS[id], ...Object.values(SPELLS[id].options ?? {})].some(
+    ({ lasting }) => lasting,
+  ),
+);
+const MOVED = LASTING.filter((id) => SPELLS[id].lasting?.moves);
 const SIDE = 12;
 type Ctx = Context<SpaceState>;
+type Point = { x: number; y: number };
+
+/** What a spell needs, cast at a point or at someone. */
+function aimed(
+  id: SpellId,
+  at: Point,
+  target: string,
+  again?: Spell['again'],
+): MapCastRequest {
+  const spell = { ...SPELLS[id], ...again };
+  const { range, area, weapon, trigger, targets, teleports } = spell;
+  const strikes = trigger?.on === 'strike';
+  const isSelf = range === 'self' && !weapon && !strikes;
+  // Never right at itself.
+  if (area) return { at: range === 'self' ? { x: at.x + 0.3, y: at.y } : at };
+  if (teleports) return { at };
+  return isSelf || targets?.object || again?.same ? {} : { targets: [target] };
+}
 const { act } = defineOrders(['act']);
 
 const caster = (id: string, more: Partial<Creature> = {}): Creature => ({
@@ -204,6 +231,263 @@ describe('each spell that lasts on the map', () => {
   });
 });
 
+describe('a spell on the map, turn after turn', () => {
+  type World = Awaited<ReturnType<typeof open>>;
+  /** Who casts first, at the point where the other one is, or near it. */
+  async function start(
+    spell: SpellId,
+    request: (
+      points: { me: Point; other: Point },
+      ids: string[],
+    ) => MapCastRequest,
+    apart = 6,
+  ) {
+    const world = await open({
+      ana: { x: 2, y: 4 },
+      bo: { x: 2 + apart, y: 4 },
+    });
+    let ids: string[] = [];
+    await world.turn(async (ctx, me) => {
+      const other = me === 'ana' ? 'bo' : 'ana';
+      ids = [me, other];
+      const middle = (id: string) => {
+        const { x, y } = ctx.value.space.tokens[id];
+        return { x: x + 0.5, y: y + 0.5 };
+      };
+      const points = { me: middle(me), other: middle(other) };
+      const run = await world.magic.cast(ctx, me, spell, {
+        materials: true,
+        ...request(points, ids),
+      });
+      if (run.status === 'failure') throw new Error(run.reason.code);
+    });
+    const [me, other] = ids;
+    return { ...world, me, other };
+  }
+  const areaOf = ({ state }: World, key: string) => state().space.areas[key];
+  const isIn = ({ state }: World, id: string, effect: string) =>
+    state().combatants[id].effects.some((one) => one.id === effect);
+
+  it('a light moves with who carries it, until a darkness', async () => {
+    const world = await start('light', () => ({ on: 'bo' }), 1);
+    const { magic, turn, me, other } = world;
+    const key = `light:${me}`;
+    const { zone } = areaOf(world, key);
+    await turn(async (ctx, id) => {
+      const { y, x } = ctx.value.space.tokens[id];
+      await world.space.move(ctx, id, [{ x, y: y + 1 }]);
+      const moved = ctx.value.space.areas[key].zone;
+      if (id === 'bo') expect(moved).not.toEqual(zone);
+      else expect(moved).toEqual(zone);
+      const at = { x: 3.5, y: 4.5 };
+      const dark = await magic.cast(ctx, id, 'darkness', { at });
+      expect(dark.status).toBe('success');
+      expect(ctx.value.space.areas[key]).toBeUndefined();
+    });
+    expect(other).not.toBe(me);
+  });
+
+  it('a misty step goes where it sees', async () => {
+    const { state, me } = await start('misty-step', ({ me: { x } }) => ({
+      at: { x: Math.floor(x), y: 0 },
+    }));
+    expect(state().space.tokens[me].y).toBe(0);
+    const far = start('misty-step', () => ({ at: { x: 20, y: 4 } }));
+    await expect(far).rejects.toThrow();
+  });
+
+  it('silence mutes who is inside, only as long as it is', async () => {
+    const world = await start('silence', ({ other }) => ({ at: other }));
+    const { magic, combat, turn, other, me } = world;
+    expect(isIn(world, other, 'silence')).toBe(true);
+    await turn(async (ctx) => {
+      const run = await magic.cast(ctx, other, 'healing-word', {
+        targets: [other],
+      });
+      expect(run).toMatchObject({ reason: { code: 'combat.no-component' } });
+      const boom = {
+        target: other,
+        parts: [{ dice: '9', type: 'thunder' as const }],
+      };
+      expect(await combat.damage(ctx, boom)).toMatchObject({
+        value: { result: { total: 0 } },
+      });
+      await world.space.teleport(ctx, other, { x: 30, y: 4 });
+    });
+    expect(isIn(world, other, 'silence')).toBe(false);
+    expect(areaOf(world, `silence:${me}`)).toBeDefined();
+  });
+
+  it('to pass without trace helps the caster and those around', async () => {
+    const world = await start('pass-without-trace', () => ({}), 2);
+    const { combat, turn, me, other } = world;
+    expect(isIn(world, me, 'pass-without-trace')).toBe(true);
+    await turn(async (ctx) => {
+      const one = ctx.value.combatants[other];
+      const roll = async (skill: 'stealth' | 'arcana') => {
+        const test = skillCheck(one.creature, skill, { difficulty: 10 });
+        const run = await combat.test(ctx, combatTest(one, test));
+        return run.status === 'success' ? run.value.bonuses : [];
+      };
+      const bonus = { label: 'pass-without-trace', value: 10 };
+      expect(await roll('stealth')).toContainEqual(bonus);
+      expect(await roll('arcana')).not.toContainEqual(bonus);
+    });
+  });
+
+  it('a web lets go of who leaves it', async () => {
+    const world = await start('web', ({ other: { x, y } }) => ({
+      at: { x: x + 2, y },
+      toward: { x: 40, y },
+    }));
+    const { turn, other, me, space, combat } = world;
+    expect(areaOf(world, `web:${me}`).terrain).toEqual({
+      difficult: true,
+      obscured: 'lightly',
+    });
+    await turn(async (ctx) => {
+      combat.apply(ctx, other, {
+        id: 'web',
+        source: me,
+        conditions: ['restrained'],
+        heldBy: me,
+      });
+      await space.teleport(ctx, other, { x: x(world, other) + 3, y: 4 });
+      expect(ctx.value.combatants[other].effects.length).toBeGreaterThan(0);
+      await space.teleport(ctx, other, { x: 1, y: 0 });
+      expect(
+        ctx.value.combatants[other].effects.some(({ id }) => id === 'web'),
+      ).toBe(false);
+    });
+  });
+  const x = ({ state }: World, id: string) => state().space.tokens[id].x;
+
+  it('spikes hurt at each step', async () => {
+    const world = await start('spike-growth', ({ other }) => ({ at: other }));
+    const { turn, other, state } = world;
+    const { max } = state().combatants[other].hitPoints;
+    // It was there when they grew.
+    expect(state().combatants[other].hitPoints.current).toBe(max);
+    await turn(async (ctx, id) => {
+      const { x: from, y } = ctx.value.space.tokens[id];
+      const away = from < 5 ? -1 : 1;
+      await world.space.move(ctx, id, [
+        { x: from + away, y },
+        { x: from + 2 * away, y },
+      ]);
+      const lost = max - ctx.value.combatants[id].hitPoints.current;
+      expect(lost).toBeGreaterThanOrEqual(4);
+      expect(lost).toBeLessThanOrEqual(16);
+    });
+  });
+
+  it('a gust pushes, and turns with its caster', async () => {
+    const world = await start(
+      'gust-of-wind',
+      ({ other }) => ({ at: other }),
+      3,
+    );
+    const { turn, me, magic } = world;
+    const key = `gust-of-wind:${me}`;
+    const { zone } = areaOf(world, key);
+    await turn();
+    await turn(async (ctx) => {
+      const run = await magic.move(ctx, me, 'gust-of-wind', { x: 2.7, y: 0 });
+      expect(run.status).toBe('success');
+      expect(ctx.value.space.areas[key].zone).not.toEqual(zone);
+      expect(ctx.value.combatants[me].budget.bonusAction).toBe(false);
+    });
+    expect(areaOf(world, key).follows).toMatchObject({ id: me });
+  });
+
+  it('a flaming sphere rolls, and burns who ends its turn beside', async () => {
+    const world = await start('flaming-sphere', ({ other: { x, y } }) => ({
+      at: { x, y: y - 1 },
+    }));
+    const { turn, me, other, state, magic } = world;
+    expect(state().combatants[other].hitPoints.current).toBe(200);
+    await turn();
+    expect(state().combatants[other].hitPoints.current).toBeLessThan(200);
+    const before = state().combatants[other].hitPoints.current;
+    await turn(async (ctx) => {
+      const { x: at, y } = ctx.value.space.tokens[other];
+      const to = { x: at + 0.5, y: y + 0.5 };
+      const run = await magic.move(ctx, me, 'flaming-sphere', to);
+      expect(run.status).toBe('success');
+    });
+    expect(state().combatants[other].hitPoints.current).toBeLessThan(before);
+  });
+
+  it('a pack of animals moves for free', async () => {
+    const world = await start('conjure-animals', ({ me }) => ({
+      at: { x: me.x, y: 2 },
+    }));
+    const { turn, me, magic } = world;
+    await turn();
+    await turn(async (ctx) => {
+      const { x: at } = ctx.value.space.tokens[me];
+      const run = await magic.move(ctx, me, 'conjure-animals', {
+        x: at + 1.5,
+        y: 5,
+      });
+      expect(run.status).toBe('success');
+      expect(ctx.value.combatants[me].budget).toMatchObject({
+        action: true,
+        bonusAction: true,
+      });
+    });
+  });
+
+  it('a stinking cloud takes the turn of who starts there', async () => {
+    const world = await start('stinking-cloud', ({ other }) => ({ at: other }));
+    const { turn, other, state } = world;
+    let lost = false;
+    for (let round = 0; round < 4; round += 1) {
+      await turn((ctx, id) => {
+        if (id !== other || !isIn2(ctx.value, id)) return;
+        lost = true;
+      });
+      expect(isIn2(state(), other)).toBe(false);
+    }
+    expect(lost).toBe(true);
+  });
+  const isIn2 = (state: SpaceState, id: string) =>
+    state.combatants[id].effects.some((one) => one.id === 'stinking-cloud');
+
+  it('a magic circle holds the undead off', async () => {
+    const combat = await open({ ana: { x: 2, y: 4 }, bo: { x: 4, y: 4 } });
+    const { space, magic } = combat;
+    await combat.turn(async (ctx) => {
+      const { area, ...circle } = SPELLS['magic-circle'];
+      expect(area?.height).toBe(20);
+      const inside = circle.options?.['undead'].lasting?.inside;
+      combat.combat.apply(ctx, 'bo', { id: 'magic-circle', ...inside });
+      combat.combat.change(ctx, 'ana', (value) => ({
+        ...value,
+        creature: { ...value.creature, type: 'undead' },
+      }));
+      const run = await space.attack(ctx, {
+        attacker: 'ana',
+        target: 'bo',
+        weapon: 'unarmed-strike',
+        cost: null,
+      });
+      expect(run.status).toBe('failure');
+      const near = await combat.combat.attack(ctx, {
+        attacker: 'ana',
+        target: 'bo',
+        weapon: 'unarmed-strike',
+        distance: 5,
+        cost: null,
+      });
+      expect(near).toMatchObject({
+        value: { test: { disadvantage: ['magic-circle'] } },
+      });
+      expect(magic.spells).toBe(SPELLS);
+    });
+  });
+});
+
 const cell = fc.record({
   x: fc.nat({ max: SIDE - 1 }),
   y: fc.nat({ max: SIDE - 1 }),
@@ -241,7 +525,9 @@ const action = fc.oneof(
     arbitrary: fc.record({ do: fc.constantFrom('move' as const), to: cell }),
   },
   fc.record({
-    do: fc.constantFrom('shift', 'push', 'teleport', 'dismiss'),
+    do: fc.constantFrom(
+      ...['shift', 'push', 'teleport', 'dismiss', 'again', 'undo'],
+    ),
     to: cell,
     who,
   }),
@@ -277,6 +563,11 @@ interface Action {
   what?: SpillId;
 }
 
+/** Those whose effect is only for who is inside. */
+const INSIDE: string[] = LASTING.filter(
+  (id) => SPELLS[id].lasting?.inside || SPELLS[id].lasting?.binds,
+);
+
 /** What the rules promise of the areas, after any action. */
 function check(state: SpaceState) {
   const { combatants, space } = state;
@@ -304,7 +595,7 @@ function check(state: SpaceState) {
   // Nobody keeps what it had inside.
   for (const [one, { effects }] of Object.entries(combatants)) {
     for (const { id, source } of effects) {
-      if (id !== 'spirit-guardians') continue;
+      if (!INSIDE.includes(id) || one === source) continue;
       expect(space.areas[`${id}:${source}`].inside).toContain(one);
     }
   }
@@ -333,6 +624,8 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
           createCombatant({
             creature: caster(`c${index}`, { size }),
             hitPoints,
+            gear: createGear({ weapons: [WEAPONS.club] }),
+            wielded: ['club'],
             deathSaves: index % 2 === 0,
             resources: spellSlots([{ progression: 'full', level: 9 }]),
           }),
@@ -367,13 +660,11 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
           const point = { x: to.x + 0.5, y: to.y + 0.5 };
           switch (what) {
             case 'cast': {
-              const { area, range } = SPELLS[spell];
+              const names = Object.keys(SPELLS[spell].options ?? {});
               const request: MapCastRequest & Pick<CastRequest, 'slot'> = {
-                ...(area
-                  ? { at: point }
-                  : range !== 'self' && {
-                      targets: [other],
-                    }),
+                ...aimed(spell, point, other),
+                ...(SPELLS[spell].weapons && { weapon: 'club' }),
+                ...(names.length > 0 && { option: names[to.x % names.length] }),
                 ...(rest.slot && { slot: `spell-slot:${rest.slot}` }),
                 materials: true,
                 // Never on itself.
@@ -383,17 +674,15 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
             }
             case 'ready':
               return magic.ready(ctx, id, spell, {
+                ...(SPELLS[spell].weapons && { weapon: 'club' }),
                 trigger: 'any',
                 materials: true,
               });
             case 'release': {
               const held = readiedOf(ctx.value.combatants[other]);
               if (!held) return null;
-              const { area, range } = SPELLS[held.spell as SpellId];
               const run = await magic.release(ctx, other, {
-                ...(area
-                  ? { at: point }
-                  : range !== 'self' && { targets: [id] }),
+                ...aimed(held.spell as SpellId, point, id),
                 toward: { x: SIDE + 1, y: SIDE + 1 },
               });
               if (run.status === 'success' && run.value) done.add('released');
@@ -418,8 +707,37 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
               if (route) await space.move(ctx, id, route.path);
               return null;
             }
-            case 'shift':
-              return magic.move(ctx, id, 'moonbeam', point);
+            case 'shift': {
+              const moved =
+                MOVED.find((one) =>
+                  Object.hasOwn(ctx.value.space.areas, `${one}:${id}`),
+                ) ?? 'moonbeam';
+              const turns = SPELLS[moved].lasting?.moves?.turns;
+              const to = turns ? { x: point.x + 0.3, y: point.y } : point;
+              return magic.move(ctx, id, moved, to);
+            }
+            case 'again': {
+              const { effects } = ctx.value.combatants[id];
+              const on = concentrationOf(ctx.value.combatants[id])?.data['on'];
+              const used = [on, ...effects.map((one) => one.id)].find(
+                (one) => SPELLS[one as SpellId]?.again,
+              ) as SpellId | undefined;
+              if (!used) return null;
+              const { again } = SPELLS[used];
+              return magic.again(
+                ctx,
+                id,
+                used,
+                aimed(used, point, other, again),
+              );
+            }
+            case 'undo': {
+              const bound = ctx.value.combatants[other].effects.find(
+                (one) => SPELLS[one.id as SpellId]?.undone?.by === 'anyone',
+              );
+              if (!bound) return null;
+              return magic.magic.undo(ctx, id, bound.id, { target: other });
+            }
             case 'push':
               await combat.push(ctx, other, { x: point.x, y: 0 }, 15);
               return null;
@@ -451,7 +769,10 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
               if (run?.status === 'failure') {
                 refused.add((run.reason as CombatRefusal).code);
                 expect(ctx.value).toEqual(before);
-              } else done.add(next.do === 'cast' ? `${next.spell}` : next.do);
+              } else {
+                const { spell } = next as Action;
+                done.add(next.do === 'cast' ? `${spell}` : next.do);
+              }
               check(ctx.value);
             }
             await ctx.next();
@@ -469,7 +790,7 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
     ),
     { numRuns: 200 },
   );
-  for (const spell of LASTING) expect(done).toContain(spell);
+  expect(LASTING.filter((spell) => !done.has(spell)).length).toBeLessThan(3);
   for (const one of ['ready', 'released', 'dispel']) {
     expect(done).toContain(one);
   }

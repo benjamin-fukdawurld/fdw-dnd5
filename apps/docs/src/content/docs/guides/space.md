@@ -163,7 +163,7 @@ const key = space.areas.add(ctx, {
 });
 ```
 
-**When it acts.** `enter`: a creature comes in, even pushed, or the area moves into its space. `start` and `end`: those of the turn of who is inside. `limit` counts them: once per `turn` for all of them, or only the first `entry` of a turn; each time by default. Whoever is there when it appears is up to what makes it appear.
+**When it acts.** `enter`: a creature comes in, even pushed, or the area moves into its space. `step`: who is inside moves by one square. `start` and `end`: those of the turn of who is inside. `limit` counts them: once per `turn` for all of them, or only the first `entry` of a turn; each time by default. Whoever is there when it appears is up to what makes it appear.
 
 | Field     | Effect                                                                                                             |
 | --------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -171,7 +171,10 @@ const key = space.areas.add(ctx, {
 | `dark`    | A magical darkness: no light and no darkvision goes through, only truesight, or blindsight                         |
 | `light`   | `'dim'` or `'bright'`; with `glow`, a dim light so many feet around a sphere                                       |
 | `level`   | That of its spell. `dispels` is the highest level it ends where light and darkness overlap                         |
+| `sheds`   | The `bright` and `dim` light around its origin, in feet, as one of the `lights`                                    |
+| `follows` | The creature it moves with, `{ id, x, y }`, and how far its origin is; `space.areas.attach` changes it             |
 | `effect`  | The `conditions` and `modifiers` of who is inside, as long as it stays                                             |
+| `binds`   | What its definition puts on a creature, under the same `id`, ends outside                                          |
 | `beside`  | Another zone where only the end of a turn counts                                                                   |
 | `spared`  | Those it does nothing to                                                                                           |
 | `until`   | When it ends; `heldBy` ties it to the [concentration](/fdw-dnd5/guides/magic/#concentration) of a creature instead |

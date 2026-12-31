@@ -1,8 +1,15 @@
-import type { Creature, Sense, Senses } from '@fdw-dnd5/character';
+import {
+  SIZES,
+  sizeOf,
+  type Creature,
+  type Sense,
+  type Senses,
+} from '@fdw-dnd5/character';
 import { armorBurden, loadedSpeed } from '@fdw-dnd5/equipment';
 import {
   CONDITIONS,
   addEffect,
+  applyingEffects,
   createEffect,
   hasCondition,
   isIncapacitated,
@@ -12,6 +19,7 @@ import {
   type ActiveEffect,
   type Bearer,
   type Condition,
+  type Denied,
   type EffectInput,
 } from '@fdw-dnd5/effects';
 import type { Combatant, Movement } from './types.js';
@@ -33,12 +41,34 @@ export function formOf({
 }: Pick<Combatant, 'creature'> & Bearer): Creature {
   const size = modifiersOf(effects, 'size').at(-1);
   const gained = modifiersOf(effects, 'senses');
-  if (size === undefined && gained.length === 0) return creature;
+  const grows = sumModifiers(effects, 'grows');
+  if (size === undefined && gained.length === 0 && grows === 0) return creature;
   const senses: Senses = { ...creature.senses };
   for (const [sense, feet] of gained.flatMap((more) => Object.entries(more))) {
     senses[sense as Sense] = Math.max(senses[sense as Sense] ?? 0, feet);
   }
-  return { ...creature, ...(size && { size }), senses };
+  if (size === undefined && grows === 0) return { ...creature, senses };
+  const rank = SIZES.indexOf(size ?? sizeOf(creature)) + grows;
+  const last = SIZES.length - 1;
+  return {
+    ...creature,
+    size: SIZES[Math.min(last, Math.max(0, rank))],
+    senses,
+  };
+}
+
+/** The effect that keeps a creature from doing something, if there is one. */
+export function deniedBy({ effects }: Bearer, what: Denied): string | null {
+  return (
+    applyingEffects(effects).find(({ modifiers }) =>
+      modifiers.denies?.includes(what),
+    )?.id ?? null
+  );
+}
+
+/** Whether a creature is on another plane, out of reach of the others. */
+export function isAway({ effects }: Bearer): boolean {
+  return modifiersOf(effects, 'away').some(Boolean);
 }
 
 /** The speed of a movement before what changes it; 0 without one. */
@@ -46,6 +76,11 @@ export function ownSpeed(
   { speed, speeds, effects }: Pick<Combatant, 'speed' | 'speeds'> & Bearer,
   movement: Movement,
 ): number {
+  const only = modifiersOf(effects, 'onlySpeeds').at(-1);
+  if (only) {
+    const feet = movement === 'walk' ? 0 : (only[movement] ?? 0);
+    return feet === 'walk' ? speed : feet;
+  }
   if (movement === 'walk') return speed;
   const gained = modifiersOf(effects, 'speeds').map((more) => {
     const feet = more[movement] ?? 0;
@@ -80,9 +115,10 @@ export function currentSpeed(
     sumModifiers(effects, 'speed') -
     armorBurden(creature, gear) -
     5 * exhaustion;
+  const hasted = modifiersOf(effects, 'doublesSpeed').some(Boolean) ? 2 : 1;
   const slowed = modifiersOf(effects, 'halvesSpeed').some(Boolean) ? 2 : 1;
   return loadedSpeed(
-    Math.floor(Math.max(0, changed) / slowed),
+    Math.floor((Math.max(0, changed) * hasted) / slowed),
     overloaded ? 'overloaded' : 'free',
   );
 }
@@ -93,7 +129,12 @@ export function currentSpeed(
  */
 export function staysAloft(combatant: Combatant): boolean {
   if (combatant.dead) return false;
-  if (combatant.speeds.hover) return true;
+  if (
+    combatant.speeds.hover ||
+    modifiersOf(combatant.effects, 'hovers').some(Boolean)
+  ) {
+    return true;
+  }
   return (
     !isIncapacitated(combatant) &&
     !hasCondition(combatant, 'prone') &&
@@ -111,8 +152,10 @@ export function applyEffect(
   input: EffectInput,
 ): Combatant {
   const effect = createEffect(input);
+  const warded = modifiersOf(combatant.effects, 'wards').flat();
   const conditions = effect.conditions.filter(
     (condition) =>
+      !warded.includes(condition) &&
       !combatant.defenses.conditions.includes(condition) &&
       !(condition === 'poisoned' && hasCondition(combatant, 'petrified')),
   );

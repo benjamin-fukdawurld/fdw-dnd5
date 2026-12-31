@@ -78,6 +78,12 @@ export interface LastingArea {
   light: 'dim' | 'bright' | null;
   /** How much farther than a sphere it sheds a dim light, in feet. */
   glow: number;
+  /** The light it gives around its origin, in feet, as one of the `lights`. */
+  sheds: Pick<Light, 'bright' | 'dim'> | null;
+  /** The creature that it moves with, and how far its origin is from it. */
+  follows: ({ id: string } & Point) | null;
+  /** Its `effect`, or what its definition puts under its `id`, ends outside. */
+  binds: boolean;
   /**
    * The highest level of the spells it ends where it overlaps them: those of
    * light for a darkness, those of darkness for a light.
@@ -85,7 +91,10 @@ export interface LastingArea {
   dispels: number | null;
   /** What a creature has as long as it is inside, under the `id`. */
   effect: Pick<EffectInput, 'conditions' | 'modifiers'> | null;
-  /** Where the end of a turn counts too: a side of a wall of fire. */
+  /**
+   * Where the end of a turn counts too: a side of a wall of fire, or what is
+   * around a ball of fire.
+   */
   beside: Zone | null;
   /** Those it does nothing to. */
   spared: string[];
@@ -114,10 +123,11 @@ export type AreaInput = Pick<LastingArea, 'id' | 'zone'> &
   >;
 
 /**
- * When an area acts: on who comes in, or into whose space it moves; at the
- * start or the end of the turn of who is in it.
+ * When an area acts: on who comes in, or into whose space it moves; on each
+ * `step` of who moves inside; at the start or the end of the turn of who is in
+ * it.
  */
-export type AreaMoment = 'enter' | 'start' | 'end';
+export type AreaMoment = 'enter' | 'step' | 'start' | 'end';
 
 /** The state of a fight on a map. */
 export interface SpaceState extends CombatState {

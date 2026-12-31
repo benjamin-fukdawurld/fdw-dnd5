@@ -117,6 +117,8 @@ function fight(...combatants: Combatant[]): CombatState {
       damage: null,
       healing: null,
       casting: null,
+      aim: null,
+      fall: null,
     },
   };
 }

@@ -279,7 +279,8 @@ describe('a character of the SRD', () => {
     const options = (id: string) =>
       wizard.choices.find((choice) => choice.path === `${spells}/${id}`)
         ?.options;
-    expect(options('cantrips')).toEqual(['fire-bolt']);
+    expect(options('cantrips')).toContain('fire-bolt');
+    expect(options('cantrips')).not.toContain('sacred-flame');
     expect(options('spell')).toContain('shield');
   });
 
@@ -312,7 +313,7 @@ describe('a character of the SRD', () => {
     });
   });
 
-  it('knows the spells of the species, but those of lot 10', () => {
+  it('knows the spells of the species', () => {
     const given = Object.values(SPECIES)
       .flatMap(everything)
       .flatMap(({ spells }) =>
@@ -320,24 +321,8 @@ describe('a character of the SRD', () => {
           ? [...(spells.cantrips ?? []), ...Object.keys(spells.prepared ?? {})]
           : [],
       );
-    const missing = given.filter((id) => !Object.hasOwn(SPELLS, id));
-    expect([...new Set(missing)].sort()).toEqual([
-      'chill-touch',
-      'dancing-lights',
-      'druidcraft',
-      'faerie-fire',
-      'longstrider',
-      'mending',
-      'minor-illusion',
-      'misty-step',
-      'pass-without-trace',
-      'poison-spray',
-      'prestidigitation',
-      'ray-of-enfeeblement',
-      'ray-of-sickness',
-      'speak-with-animals',
-      'thaumaturgy',
-    ]);
+    expect(given.length).toBeGreaterThan(20);
+    expect(given.filter((id) => !Object.hasOwn(SPELLS, id))).toEqual([]);
   });
 });
 

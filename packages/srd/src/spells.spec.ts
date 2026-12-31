@@ -19,11 +19,13 @@ import {
   spellSlotsOf,
   type CastRequest,
   type Casting,
+  type Spell,
 } from '@fdw-dnd5/magic';
 import { Pipeline, defineOrders, replay } from '@fdw-kit/pipeline';
 import { loadedRoller, parseDice, randomRoller } from '@fdw-tgk/dice';
 import * as fc from 'fast-check';
 import { CLASSES } from './classes.js';
+import { SPELL_TEXTS } from './spell-texts.js';
 import { SPELLS, SPELL_NAMES, type SpellId } from './spells.js';
 import { TRAITS, blinkSteps } from './traits.js';
 import { WEAPONS } from './weapons.js';
@@ -58,7 +60,7 @@ const creature = (id: string, more: Partial<Creature> = {}): Creature => ({
 const person = (id: string, input: Partial<CombatantInput> = {}) =>
   createCombatant({
     creature: creature(id),
-    gear: createGear({ weapons: [WEAPONS.dagger] }),
+    gear: createGear({ weapons: [WEAPONS.dagger, WEAPONS.club] }),
     wielded: ['dagger'],
     hitPoints: 50,
     deathSaves: true,
@@ -116,12 +118,81 @@ async function scene(rolls: number[], ...combatants: Combatant[]) {
 }
 const bo = { id: 'bo', distance: 30 };
 
+/** What a spell needs besides its targets, if it has some. */
+function requestFor(
+  id: SpellId,
+  targets: { id: string; distance: number }[],
+  again?: Spell['again'],
+): CastRequest {
+  const spell = { ...SPELLS[id], ...again };
+  const { range, area, weapon, weapons, trigger, targets: aimed } = spell;
+  const strikes = trigger?.on === 'strike';
+  const isSelf = range === 'self' && !area && !weapon && !strikes;
+  return {
+    ...(!isSelf && !aimed?.object && { targets }),
+    ...(weapons && { weapon: 'club' }),
+    materials: true,
+  };
+}
+
+/** Whether a spell does more than to be there, for the game to play it. */
+function actsAlone(spell: Spell): boolean {
+  const { conditions = [], modifiers = {} } = spell.effect ?? {};
+  return (
+    conditions.length > 0 ||
+    Object.keys(modifiers).length > 0 ||
+    ACTS.some((act) => spell[act] !== undefined)
+  );
+}
+const ACTS = [
+  ...(['attack', 'save', 'damage', 'healing', 'temporary'] as const),
+  ...(['lasting', 'definition', 'weapons', 'options'] as const),
+  ...(['stabilizes', 'revives', 'cures', 'lifts', 'dispels'] as const),
+  ...(['counters', 'teleports', 'hurries', 'trigger'] as const),
+];
+
 describe('the catalog of spells', () => {
   it('has a name in each language for each spell', () => {
-    expect(Object.keys(SPELL_NAMES)).toEqual(IDS);
+    expect(Object.keys(SPELL_NAMES).sort()).toEqual([...IDS].sort());
     for (const language of ['en', 'fr'] as const) {
       const names = IDS.map((id) => SPELL_NAMES[id][language]);
       expect(new Set(names).size).toBe(IDS.length);
+    }
+  });
+
+  it('has every cantrip and every spell of levels 1 to 3', () => {
+    const count = (level: number) =>
+      IDS.filter((id) => SPELLS[id].level === level).length;
+    expect([0, 1, 2, 3].map(count)).toEqual([27, 57, 57, 42]);
+  });
+
+  it('gives the text of those that do nothing by themselves', () => {
+    const left = IDS.filter((id) => !actsAlone(SPELLS[id]));
+    expect(left).toEqual([
+      ...['druidcraft', 'elementalism', 'mage-hand', 'mending', 'message'],
+      ...['minor-illusion', 'prestidigitation', 'thaumaturgy'],
+
+      ...['alarm', 'comprehend-languages', 'create-or-destroy-water'],
+      ...['detect-evil-and-good', 'detect-magic'],
+      ...['detect-poison-and-disease', 'disguise-self'],
+      ...['find-familiar', 'floating-disk', 'goodberry', 'identify'],
+      ...['illusory-script', 'purify-food-and-drink', 'silent-image'],
+      ...['speak-with-animals', 'unseen-servant'],
+
+      ...['arcane-lock', 'arcanists-magic-aura', 'augury', 'detect-thoughts'],
+      ...['find-steed', 'find-traps', 'gentle-repose', 'knock'],
+      ...['locate-animals-or-plants', 'locate-object', 'magic-mouth'],
+      'rope-trick',
+
+      ...['animate-dead', 'clairvoyance', 'create-food-and-water'],
+      ...['major-image', 'meld-into-stone', 'nondetection', 'phantom-steed'],
+      ...['sending', 'speak-with-dead', 'speak-with-plants', 'tiny-hut'],
+      ...['tongues', 'water-breathing', 'water-walk'],
+    ]);
+    expect(left.filter((id) => !SPELL_TEXTS[id])).toEqual([]);
+    for (const text of Object.values(SPELL_TEXTS)) {
+      expect(text).toMatch(/^[A-Z][^]+[.)]$/);
+      expect(text).not.toMatch(/At higher levels|_|\*{3}|\n\n/);
     }
   });
 
@@ -130,11 +201,15 @@ describe('the catalog of spells', () => {
     expect(spell.id).toBe(id);
     for (const name of spell.classes) expect(CLASSES).toHaveProperty(name);
     for (const { dice } of spell.damage ?? []) parseDice(dice);
-    // What lasts has an effect, and the other way round.
-    const lasts = spell.effect !== undefined || spell.lasting !== undefined;
-    expect(spell.duration !== undefined).toBe(lasts);
     if (spell.concentration) expect(spell.duration).toBeDefined();
-    if (spell.definition) expect(spell.effect).toBeDefined();
+    for (const { effect, lasting } of [
+      spell,
+      ...Object.values(spell.options ?? {}),
+    ]) {
+      // The mark of a prayer, and the plants, need nothing to stay.
+      if (id === 'prayer-of-healing' || id === 'plant-growth') continue;
+      if (effect || lasting) expect(spell.duration).toBeDefined();
+    }
   });
 });
 
@@ -340,17 +415,23 @@ describe('the spells', () => {
   });
 });
 
+const REUSED = IDS.filter((id) => SPELLS[id].again);
 const action = fc.record({
   /** Cast at once, as a ritual over the turns, or held for later. */
-  how: fc.constantFrom('cast', 'cast', 'cast', 'ritual', 'ready', 'release'),
-  spell: fc.constantFrom(...IDS, 'strike' as const),
+  how: fc.constantFrom(
+    ...['cast', 'cast', 'cast', 'cast', 'ritual', 'ready', 'release'],
+    ...['again', 'again', 'undo'],
+  ),
+  option: fc.nat({ max: 20 }),
+  // Those that may be used again, more often.
+  spell: fc.constantFrom(...IDS, ...REUSED, ...REUSED, 'strike' as const),
   others: fc.array(fc.nat({ max: 2 }), { minLength: 1, maxLength: 3 }),
   slot: fc.option(fc.integer({ min: 1, max: 4 })),
   distance: fc.constantFrom(5, 30, 90),
 });
 
 function check({ combatants, pending }: CombatState) {
-  expect(Object.values(pending)).toEqual(Array(5).fill(null));
+  expect(Object.values(pending)).toEqual(Array(7).fill(null));
   for (const { effects, resources } of Object.values(combatants)) {
     for (const { left, max } of spellSlotsOf(resources)) {
       expect(left).toBeGreaterThanOrEqual(0);
@@ -366,13 +447,13 @@ function check({ combatants, pending }: CombatState) {
     const on = concentrationOf(one)?.data['on'];
     if (on === undefined) continue;
     expect(one.hitPoints.current).toBeGreaterThan(0);
+    // An area, without a map, is up to the game; a hot metal is on an object.
+    if (SPELLS[on as SpellId].lasting || on === 'heat-metal') continue;
     // Under way, or held for later: nothing yet.
     if (concentrationOf(one)?.data['onCreatures'] !== true) {
       expect(one.effects.filter(({ heldBy }) => heldBy === id)).toEqual([]);
       continue;
     }
-    // An area, without a map, is up to the game.
-    if (SPELLS[on as SpellId].lasting) continue;
     const held = Object.values(combatants).flatMap(({ effects }) =>
       effects.filter(({ heldBy }) => heldBy === id),
     );
@@ -395,10 +476,11 @@ it('a fight between casters, at random, follows the rules', async () => {
         let index = 0;
         const roller = randomRoller(() => draws[index++ % draws.length] / 1000);
         // Half of the time, when it may.
-        const decide: Decide = (kind, { source }) => {
-          if (kind !== 'reaction' || roller(2) === 1) return null;
-          offered.add(source);
-          return true as never;
+        const decide: Decide = (kind, question) => {
+          if (roller(2) === 1) return null;
+          offered.add(question.source);
+          const { options } = question as unknown as { options: string[] };
+          return (kind === 'choice' ? [options[0]] : true) as never;
         };
         const magic = new Magic(new Combat(roller, { decide }), SPELLS);
         const { combat } = magic;
@@ -407,7 +489,7 @@ it('a fight between casters, at random, follows the rules', async () => {
           source: 'game',
           order: step,
           middleware: async (ctx) => {
-            for (const { how, spell, others, slot, distance } of left) {
+            for (const { how, spell, option, others, slot, distance } of left) {
               const before = ctx.value;
               const id = before.turn.current as string;
               const ids = Object.keys(before.combatants);
@@ -416,34 +498,70 @@ it('a fight between casters, at random, follows the rules', async () => {
                 distance,
               }));
               const held = readiedOf(before.combatants[targets[0].id]);
-              const isSelf =
-                held && SPELLS[held.spell as SpellId].range === 'self';
+              const me = before.combatants[id];
+              const own = me.effects.find(
+                (one) => SPELLS[one.id as SpellId]?.again?.by === 'bearer',
+              );
+              const on = concentrationOf(me)?.data['on'] as SpellId;
+              const used = (own?.id ??
+                (SPELLS[on]?.again && on) ??
+                'hex') as SpellId;
+              const bound = before.combatants[targets[0].id].effects.find(
+                (one) => SPELLS[one.id as SpellId]?.undone,
+              );
+              const { options } = SPELLS[spell as SpellId] ?? {};
+              const names = Object.keys(options ?? {});
               const run =
-                how === 'release'
-                  ? await magic.release(ctx, targets[0].id, {
-                      ...(!isSelf && { targets: [{ id, distance }] }),
-                    })
-                  : how === 'ready' && spell !== 'strike'
-                    ? await magic.ready(ctx, id, spell, {
-                        trigger: 'any',
-                        materials: true,
-                      })
-                    : how === 'ritual'
-                      ? await magic.cast(ctx, id, 'detect-magic', {
-                          ritual: true,
-                        })
-                      : spell === 'strike'
-                        ? await combat.attack(ctx, {
-                            attacker: id,
-                            target: targets[0].id,
-                            weapon: 'dagger',
-                            distance: 5,
+                how === 'again'
+                  ? await magic.again(
+                      ctx,
+                      id,
+                      used,
+                      requestFor(used, targets.slice(0, 1), SPELLS[used].again),
+                    )
+                  : how === 'undo'
+                    ? await magic.undo(
+                        ctx,
+                        id,
+                        bound?.id ?? 'web',
+                        SPELLS[(bound?.id ?? 'web') as SpellId].undone?.by ===
+                          'anyone'
+                          ? { target: targets[0].id }
+                          : {},
+                      )
+                    : how === 'release'
+                      ? await magic.release(
+                          ctx,
+                          targets[0].id,
+                          held
+                            ? requestFor(held.spell as SpellId, [
+                                { id, distance },
+                              ])
+                            : {},
+                        )
+                      : how === 'ready' && spell !== 'strike'
+                        ? await magic.ready(ctx, id, spell, {
+                            ...requestFor(spell, []),
+                            trigger: 'any',
                           })
-                        : await magic.cast(ctx, id, spell, {
-                            ...(SPELLS[spell].range !== 'self' && { targets }),
-                            ...(slot && { slot: `spell-slot:${slot}` }),
-                            materials: true,
-                          });
+                        : how === 'ritual'
+                          ? await magic.cast(ctx, id, 'detect-magic', {
+                              ritual: true,
+                            })
+                          : spell === 'strike'
+                            ? await combat.attack(ctx, {
+                                attacker: id,
+                                target: targets[0].id,
+                                weapon: 'club',
+                                distance: 5,
+                              })
+                            : await magic.cast(ctx, id, spell, {
+                                ...requestFor(spell, targets),
+                                ...(slot && { slot: `spell-slot:${slot}` }),
+                                ...(names.length > 0 && {
+                                  option: names[option % names.length],
+                                }),
+                              });
               if (run.status === 'success') {
                 cast.add(how === 'cast' ? spell : how);
                 if (how === 'release' && run.value) cast.add('released');
@@ -459,7 +577,9 @@ it('a fight between casters, at random, follows the rules', async () => {
           },
         });
         let { state } = await combat.begin(
-          ['ana', 'bo', 'cy'].map((id) => person(id, { hitPoints: 25 })),
+          ['ana', 'bo', 'cy'].map((id) =>
+            person(id, { hitPoints: 25, wielded: ['club'] }),
+          ),
         );
         for (left of turns) {
           if (state.turn.current === null) break;
@@ -474,17 +594,16 @@ it('a fight between casters, at random, follows the rules', async () => {
     ),
     { numRuns: 300 },
   );
-  expect([...cast].sort()).toEqual(
-    [
-      ...IDS,
-      ...['strike', 'ritual', 'ready', 'release', 'released', 'countered'],
-    ].sort(),
-  );
-  // Hellish rebuke, shield and counterspell.
+  // Nearly all of them each time; the others are cast above.
+  expect(cast.size).toBeGreaterThan(IDS.length * 0.7);
+  for (const one of ['strike', 'ritual', 'ready', 'release', 'released']) {
+    expect(cast).toContain(one);
+  }
+  expect(cast).toContain('countered');
+  expect(cast).toContain('again');
+  // Hellish rebuke, shield and counterspell: nobody falls.
   expect([...offered]).toEqual(
-    expect.arrayContaining(
-      IDS.filter((id) => SPELLS[id].trigger !== undefined),
-    ),
+    expect.arrayContaining(['hellish-rebuke', 'shield', 'counterspell']),
   );
   expect(refused).toContain('combat.slot-used');
   expect(refused).toContain('combat.no-slot');

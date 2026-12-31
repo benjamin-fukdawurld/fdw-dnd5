@@ -137,6 +137,6 @@ const traits: Traits = {
 
 The moments are those of the [effects](/fdw-dnd5/guides/combat/#effects).
 
-## Not there yet
+## The spells
 
-The Boon of Spell Recall. The spells of a lineage and of Magic Initiate are in the [`spellcasting`](/fdw-dnd5/guides/creation/#the-spells) of the sheet.
+The Boon of Spell Recall is read by the [casting](/fdw-dnd5/guides/magic/#casting): with a slot of level 1 to 4, a d4 that gives this level spares the slot. The spells of a lineage and of Magic Initiate are in the [`spellcasting`](/fdw-dnd5/guides/creation/#the-spells) of the sheet.

@@ -4,6 +4,7 @@ import {
   valueOf,
   type Combat,
   type Context,
+  type Cost,
   type Result,
   type SpellTarget,
 } from '@fdw-dnd5/combat';
@@ -19,6 +20,7 @@ import {
   originFor,
   squaresIn,
   tokenOf,
+  type Aim,
   type Origin,
   type Space,
   type SpaceState,
@@ -42,13 +44,16 @@ type Point = Origin['origin'];
 /** A point of the grid, and how high above the floor. */
 export type Spot = Point & { elevation?: number };
 
+/** Whom a spell is cast at; the map knows the rest. */
+export type MapTarget = Pick<SpellTarget, 'id' | 'situation' | 'willing'>;
+
 /** How a spell is cast on a map, which knows the distances and the cover. */
 export interface MapCastRequest extends Omit<
   CastRequest,
   'targets' | 'distance'
 > {
   /** Not for an area. */
-  targets?: readonly (string | Pick<SpellTarget, 'id' | 'situation'>)[];
+  targets?: readonly (string | MapTarget)[];
   /**
    * Where an area starts, or what a cone, a cube or a line from the caster
    * points to: a point, or the middle of a creature.
@@ -60,6 +65,8 @@ export interface MapCastRequest extends Omit<
   length?: number;
   /** The side that a wall burns, seen from its origin; the right by default. */
   side?: 'left' | 'right';
+  /** Who carries the object that the area starts from. */
+  on?: string;
   /** Those that the caster keeps out of it, for the spells that allow it. */
   spared?: readonly string[];
 }
@@ -67,7 +74,7 @@ export interface MapCastRequest extends Omit<
 /** What a readied spell is released at, on a map. */
 export type MapReleaseRequest = Omit<
   MapCastRequest,
-  'source' | 'slot' | 'ritual' | 'free' | 'materials'
+  'source' | 'slot' | 'ritual' | 'free' | 'materials' | 'option' | 'weapon'
 >;
 
 /** A casting on a map. */
@@ -100,8 +107,11 @@ export class MapMagic<C extends SpaceState = SpaceState> {
         isOnMap(state) ? lineOfAttack(state, from, to) : null,
       around: (state, id) =>
         isOnMap(state)
-          ? Object.entries(state.space.areas).flatMap(([key, { zone }]) =>
-              zone.shape === 'emanation' && zone.from === id ? [key] : [],
+          ? Object.entries(state.space.areas).flatMap(
+              ([key, { zone, follows }]) =>
+                (zone.shape === 'emanation' ? zone.from : follows?.id) === id
+                  ? [key]
+                  : [],
             )
           : [],
       spellOf: (state, key) => {
@@ -111,10 +121,31 @@ export class MapMagic<C extends SpaceState = SpaceState> {
         const { id, source, level } = areaIn(state, key);
         return level === null ? null : { spell: id, source, level };
       },
+      areasOf: (state, id, spell) =>
+        isOnMap(state) ? this.areasOf(state, id, spell) : [],
       end: (ctx, key) => space.areas.end(ctx, key),
+      near: (state, id, feet) => {
+        if (!isOnMap(state)) return null;
+        const zone = { shape: 'emanation' as const, from: id, distance: feet };
+        // It bursts at the feet of the first one.
+        return [
+          { id },
+          ...creaturesIn(state, zone).map(({ id: target, cover }) => ({
+            id: target,
+            ...(cover && { cover }),
+          })),
+        ];
+      },
+      attack: (ctx, request) =>
+        isOnMap(ctx.value) ? space.attack(ctx, request) : null,
+      dispel: (ctx) => {
+        if (isOnMap(ctx.value)) space.areas.dispel(ctx);
+      },
     };
-    for (const [id, { lasting }] of Object.entries(spells)) {
-      if (lasting) this.register(id, lasting);
+    for (const [id, { lasting, options = {} }] of Object.entries(spells)) {
+      const shapes = [{ lasting }, ...Object.values(options)];
+      const found = shapes.find((one) => one.lasting)?.lasting;
+      if (found) this.register(id, found);
     }
   }
 
@@ -125,8 +156,8 @@ export class MapMagic<C extends SpaceState = SpaceState> {
     spell: string,
     request: MapCastRequest = {},
   ): Promise<Result<MapCasting>> {
-    const { source, slot, ritual, free, materials } = request;
-    const way = { source, slot, ritual, free, materials };
+    const { source, slot, ritual, free, materials, option, weapon } = request;
+    const way = { source, slot, ritual, free, materials, option, weapon };
     return this.combat.action(
       ctx,
       `Cast on the map: ${spell}`,
@@ -169,18 +200,45 @@ export class MapMagic<C extends SpaceState = SpaceState> {
     });
   }
 
+  /** Uses again a spell that goes on: see `Magic.again`. */
+  again(
+    ctx: Context<C>,
+    id: string,
+    spell: string,
+    { option, ...request }: MapReleaseRequest & { option?: string } = {},
+  ): Promise<Result<MapCasting>> {
+    return this.combat.action(
+      ctx,
+      `Again on the map: ${spell}`,
+      async (child) => {
+        const { plan, shape } = this.magic.planAgain(child, id, spell, option);
+        return (await this.place(
+          child,
+          { ...plan, caster: id },
+          request,
+          (aimed) => this.magic.again(child, id, spell, { ...aimed, option }),
+          // What it left is already there.
+          { ...shape, lasting: undefined },
+        )) as MapCasting;
+      },
+    );
+  }
+
   /** Finds what a spell reaches, has it cast, and leaves what lasts. */
   private async place(
     ctx: Context<C>,
     plan: CastingPlan,
     request: MapReleaseRequest,
     cast: (aimed: ReleaseRequest) => Promise<Result<Casting | null>>,
+    data: Spell = this.magic.shape(ctx.value, plan),
   ): Promise<MapCasting | null> {
     const { caster: id, spell } = plan;
-    const { targets, at, aimedAt, spared = [] } = request;
-    const data = this.spells[spell];
+    const { targets, at, aimedAt, spared = [], on } = request;
     const { area, lasting } = data;
-    if (spared.length > 0 && !lasting?.spares) {
+    if (on !== undefined && !lasting?.portable) {
+      throw new Error(`"${spell}" is carried by nobody`);
+    }
+    if (spared.length > 0 && !lasting?.spares && !area?.chosen) {
       throw new Error(`"${spell}" spares nobody`);
     }
     if (!area) {
@@ -190,15 +248,33 @@ export class MapMagic<C extends SpaceState = SpaceState> {
               targets: targets?.map((target) =>
                 this.lineTo(ctx.value, id, data, target),
               ),
+              // An object, where the game says.
+              ...(at !== undefined && {
+                distance: distanceTo(ctx.value, id, at),
+              }),
             }
           : { aimedAt, distance: distanceToArea(ctx.value, id, aimedAt) };
       const casting = valueOf(ctx, await cast(aimed));
+      const { teleports: within } = data;
+      if (
+        casting &&
+        casting.counteredBy === undefined &&
+        !casting.fumbled &&
+        within !== undefined
+      ) {
+        const to = spotOf(ctx.value, at);
+        const options = { within, sight: true };
+        valueOf(ctx, await this.space.teleport(ctx, id, to, options));
+      }
       return casting && { ...casting, zone: null, area: null };
     }
 
-    const zone = zoneOf(ctx.value, plan, data, request);
+    const place = at ?? on;
+    const zone = zoneOf(ctx.value, plan, data, { ...request, at: place });
+    const isSpared = (one: string) =>
+      spared.includes(one) || (area.others === true && one === id);
     const found = appears(lasting)
-      ? creaturesIn(ctx.value, zone).filter((one) => !spared.includes(one.id))
+      ? creaturesIn(ctx.value, zone).filter((one) => !isSpared(one.id))
       : [];
     const casting = valueOf(
       ctx,
@@ -207,15 +283,16 @@ export class MapMagic<C extends SpaceState = SpaceState> {
           id: target,
           ...(cover && { cover }),
         })),
-        distance: data.range === 'self' ? 0 : distanceTo(ctx.value, id, at),
+        distance: data.range === 'self' ? 0 : distanceTo(ctx.value, id, place),
       }),
     );
     if (!casting) return null;
     const key =
       lasting &&
       casting.counteredBy === undefined &&
-      !this.isLost(ctx.value, id, spell)
-        ? this.leave(ctx, plan, zone, request, casting)
+      !casting.fumbled &&
+      !this.isLost(ctx.value, id, data)
+        ? this.leave(ctx, plan, zone, request, casting, data)
         : null;
     return { ...casting, zone, area: key };
   }
@@ -242,6 +319,14 @@ export class MapMagic<C extends SpaceState = SpaceState> {
         Zone,
         { shape: 'emanation' }
       >;
+      if (moves.turns) {
+        await this.payMove(child, id, moves.cost);
+        const { origin, direction } = aim(child.value, id, to);
+        const turned = { ...(zone as Extract<Zone, Aim>), origin, direction };
+        await space.areas.move(child, key, turned);
+        space.areas.attach(child, key, offsetFrom(child.value, id, turned));
+        return;
+      }
       const { x, y, elevation = zone.elevation } = to;
       const feet =
         SQUARE *
@@ -252,12 +337,7 @@ export class MapMagic<C extends SpaceState = SpaceState> {
           detail: { feet, max: moves.feet },
         });
       }
-      valueOf(
-        child,
-        moves.cost === 'action'
-          ? await combat.magic(child, id)
-          : await combat.spend(child, id, moves.cost),
-      );
+      await this.payMove(child, id, moves.cost);
       await space.areas.move(child, key, {
         ...zone,
         origin: { x, y },
@@ -266,13 +346,24 @@ export class MapMagic<C extends SpaceState = SpaceState> {
     });
   }
 
+  private async payMove(
+    ctx: Context<C>,
+    id: string,
+    cost: Cost | null,
+  ): Promise<void> {
+    if (cost === null) return;
+    valueOf(
+      ctx,
+      cost === 'action'
+        ? await this.combat.magic(ctx, id)
+        : await this.combat.spend(ctx, id, cost),
+    );
+  }
+
   /** Ends a spell that lasts, with what it left on the map. */
   dismiss(ctx: Context<C>, id: string, spell: string): Promise<Result<void>> {
     return this.combat.action(ctx, `Dismiss: ${spell}`, async (child) => {
       valueOf(child, await this.magic.dismiss(child, id, spell));
-      for (const key of this.areasOf(child.value, id, spell)) {
-        this.space.areas.end(child, key);
-      }
     });
   }
 
@@ -302,11 +393,11 @@ export class MapMagic<C extends SpaceState = SpaceState> {
     ctx: Context<C>,
     plan: CastingPlan,
     zone: Zone,
-    { side = 'right', spared = [] }: MapCastRequest,
+    { side = 'right', spared = [], on }: MapCastRequest,
     { targets }: Casting,
+    spell: Spell,
   ): string | null {
     const { spell: id, caster: source, level } = plan;
-    const spell = this.spells[id];
     const {
       terrain,
       dark,
@@ -316,13 +407,31 @@ export class MapMagic<C extends SpaceState = SpaceState> {
       inside = null,
       beside,
       limit,
+      sheds,
+      binds,
+      self,
+      follows,
     } = spell.lasting as Lasting;
+    const until = untilOf(ctx.value, source, spell);
+    if (self) {
+      this.combat.apply(ctx, source, {
+        ...inside,
+        ...{ id, source, until, level },
+        ...(spell.concentration && { heldBy: source }),
+      });
+    }
+    const carrier = on ?? (follows ? source : undefined);
     const key = this.space.areas.add(ctx, {
       id,
       zone,
       source,
       level,
-      until: untilOf(ctx.value, source, spell),
+      until,
+      ...(sheds && { sheds }),
+      ...(binds && { binds }),
+      ...(carrier !== undefined && {
+        follows: offsetFrom(ctx.value, carrier, zone),
+      }),
       ...(spell.concentration && { heldBy: source }),
       ...(terrain && { terrain }),
       ...(dark && { dark }),
@@ -330,8 +439,7 @@ export class MapMagic<C extends SpaceState = SpaceState> {
       ...(glow && { glow }),
       ...(dispels !== undefined && { dispels }),
       effect: inside,
-      beside:
-        beside && zone.shape === 'line' ? besideOf(zone, beside, side) : null,
+      beside: beside ? besideOf(zone, beside, side) : null,
       spared: [...spared],
       data: { ...plan },
       met: limit === 'turn' ? targets.map((target) => target.id) : [],
@@ -340,10 +448,10 @@ export class MapMagic<C extends SpaceState = SpaceState> {
   }
 
   /** Whether the caster has already lost its concentration on a spell. */
-  private isLost(state: SpaceState, id: string, spell: string): boolean {
+  private isLost(state: SpaceState, id: string, spell: Spell): boolean {
     return (
-      this.spells[spell].concentration === true &&
-      concentrationOf(findCombatant(state, id))?.data['on'] !== spell
+      spell.concentration === true &&
+      concentrationOf(findCombatant(state, id))?.data['on'] !== spell.id
     );
   }
 
@@ -358,7 +466,7 @@ export class MapMagic<C extends SpaceState = SpaceState> {
     state: SpaceState,
     id: string,
     { attack }: Spell,
-    target: string | Pick<SpellTarget, 'id' | 'situation'>,
+    target: string | MapTarget,
   ): SpellTarget {
     const asked: SpellTarget =
       typeof target === 'string' ? { id: target } : target;
@@ -458,12 +566,21 @@ function zoneOf(
   }
 }
 
-/** The band along one side of a wall. */
+/** How far the origin of a zone is from the middle of who carries it. */
+function offsetFrom(state: SpaceState, id: string, zone: Zone) {
+  if (zone.shape === 'emanation') return null;
+  const { x, y } = centerOf(state, id);
+  return { id, x: zone.origin.x - x, y: zone.origin.y - y };
+}
+
+/** The band along one side of a wall, or all around a square. */
 function besideOf(
-  wall: Extract<Zone, { shape: 'line' }>,
+  wall: Zone,
   width: number,
   side: 'left' | 'right',
-): Zone {
+): Zone | null {
+  if (wall.shape === 'square') return { ...wall, size: wall.size + 2 * width };
+  if (wall.shape !== 'line') return null;
   const { origin, direction } = wall;
   const { x, y } = direction;
   const away =

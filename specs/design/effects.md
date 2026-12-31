@@ -1,6 +1,6 @@
 # `@fdw-dnd5/effects`
 
-Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 y ajoute `heldBy`, `mute` et trois événements (étape 1), puis `level` (étape 3).
+Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 y ajoute `heldBy`, `mute` et trois événements (étape 1), puis `level` (étape 3) ; le lot 10, étape 1, les modificateurs et le `leaves` que demandent les sorts.
 
 Le socle de tout ce qui dure : les effets actifs, les conditions, les durées, les ressources, et les décisions que les règles demandent au jeu. [`combat`](combat.md) les fait agir.
 
@@ -35,7 +35,9 @@ interface ActiveEffect {
     sleepless?; // un repos long plus court, éveillé
     restless?; // des repos gâchés, tant qu'il est épuisé
     suppresses?: string[];
+    // … et ceux des sorts : `denies`, `wards`, `resists`, `leaps`, `away`…
   };
+  leaves?: { id; conditions?; modifiers? }; // ce qui vient quand il finit
   data: Record<string, Scalar | Scalar[]>;
 }
 
@@ -79,3 +81,7 @@ function effectMiddleware(
 - **Un effet suspendu reste dans la liste** (`suppresses`), sa durée continue, et il reprend si l'autre finit avant. C'est l'onguent contre la pourriture oculaire.
 - **Ce que rien ne guérit tant qu'un effet dure est un `modifier`** (`exhaustion`, `wounds`) : la créature garde son compte ordinaire, et l'effet dit seulement jusqu'où il ne peut pas redescendre.
 - **`level` est le niveau du sort qui a posé l'effet**, 0 pour un sort mineur. Sans lui, l'effet n'est pas un sort, et rien ne le dissipe.
+- **Ce qu'un sort courant change est un `modifier`**, et non une définition : une résistance, une vitesse, une action refusée. Le jeu peut le lire avant d'agir, pour griser un bouton, et un sort de plus ne demande pas de code.
+- **`denies` nomme ce qui est refusé**, dans une seule liste : le refus, `combat.prevented`, dit toujours quel effet en est la cause.
+- **`wards` et `voids` diffèrent** : le premier empêche une condition, le second la laisse venir mais la rend inopérante tant qu'il dure.
+- **`data.used` revient à `false` à chaque tour**, pour ce qui sert une fois par tour : aucune horloge à tenir dans une définition.

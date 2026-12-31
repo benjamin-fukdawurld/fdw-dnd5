@@ -15,6 +15,7 @@ import ride from './ride.js';
 import sewers from './sewers.js';
 import skirmish from './skirmish.js';
 import spells from './spells.js';
+import thicket from './thicket.js';
 
 /** What the live examples of the tutorials print. */
 async function output(run: (log: (line: string) => void) => Promise<void>) {
@@ -230,6 +231,22 @@ describe('the live examples', () => {
       'Moonbeam moves: success, ghoul 18, brute 30',
       'The turn of the ghoul ends: ghoul 13, brute 30',
       'Without the concentration: grease:isha',
+    ]);
+  });
+
+  it('thicket: chains an orb, tears vines, smites and asks the dead', async () => {
+    expect(await output(thicket)).toEqual([
+      'entangle, nera: nothing',
+      'entangle, bran: caught',
+      'chromatic-orb, skeleton: 14 damage',
+      'chromatic-orb, hermit: 9 damage',
+      'bran tears the vines: 21',
+      'spiritual-weapon, hermit: 10 damage',
+      'bran may cast divine-smite with spell-slot:1 or spell-slot:2 or spell-slot:3',
+      'bran hits: 21 damage',
+      'spiritual-weapon, hermit: 11 damage',
+      'The hermit is dead: true',
+      'speak-with-dead, up to the game: You grant the semblance of life to a corpse of your choice within range, allowing it to answer questions you pose.',
     ]);
   });
 

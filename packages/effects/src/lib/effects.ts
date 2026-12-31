@@ -17,6 +17,8 @@ const NUMERIC: readonly NumericModifier[] = [
   'armorClass',
   'armored',
   'exhaustion',
+  'grows',
+  'maximum',
   'speed',
   'wounds',
 ];
@@ -38,6 +40,7 @@ export function createEffect({
   modifiers = {},
   heldBy,
   level,
+  leaves,
   data = {},
 }: EffectInput): ActiveEffect {
   const invalid = (what: string, value: unknown) =>
@@ -62,9 +65,11 @@ export function createEffect({
       throw invalid(name, value);
     }
   }
-  const { size, senses, speeds } = modifiers;
+  const { size, senses, speeds, onlySpeeds } = modifiers;
   if (size !== undefined && !SIZES.includes(size)) throw invalid('size', size);
-  for (const [name, feet] of Object.entries({ ...senses, ...speeds })) {
+  for (const [name, feet] of [senses, speeds, onlySpeeds].flatMap((changes) =>
+    Object.entries(changes ?? {}),
+  )) {
     if (feet !== 'walk' && !(Number.isInteger(feet) && feet >= 0)) {
       throw invalid(name, feet);
     }
@@ -80,6 +85,7 @@ export function createEffect({
     modifiers,
     ...(heldBy !== undefined && { heldBy }),
     ...(level !== undefined && { level }),
+    ...(leaves && { leaves }),
     data,
   };
 }

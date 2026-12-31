@@ -1,4 +1,9 @@
-import { coverBonus, type Cover } from '@fdw-dnd5/combat';
+import {
+  coverBonus,
+  findCombatant,
+  isAway,
+  type Cover,
+} from '@fdw-dnd5/combat';
 import type { Situation } from '@fdw-dnd5/character';
 import {
   areaCells,
@@ -169,7 +174,7 @@ export function isInZone(state: OnMap, zone: Zone, id: string): boolean {
 
 /**
  * The living creatures in an area of effect, even by one square, and their
- * cover from its origin.
+ * cover from its origin. Those on another plane are not there.
  */
 export function creaturesIn(
   state: OnMap,
@@ -177,7 +182,9 @@ export function creaturesIn(
 ): { id: string; cover: Exclude<Cover, 'total'> | null }[] {
   const from = zone.shape === 'emanation' ? zone.from : zone.origin;
   return othersOn(state)
-    .filter((id) => isInZone(state, zone, id))
+    .filter(
+      (id) => !isAway(findCombatant(state, id)) && isInZone(state, zone, id),
+    )
     .map((id) => {
       const cover = coverFrom(state, from, id);
       return { id, cover: cover === 'total' ? 'three-quarters' : cover };

@@ -1,0 +1,20 @@
+---
+title: Le hallier de l'ermite
+description: Des sorts avec un choix, des sorts réutilisés, un châtiment sur un coup porté, et un sort que le jeu joue.
+---
+
+import Example from '../../../../components/Example.astro';
+
+Un ermite fou garde son bosquet avec un squelette. Nera, Bran et Sol viennent l'arrêter. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="thicket" />
+
+1. **Les lianes retiennent Bran.** Enchevêtrement demande une sauvegarde à qui est dans son carré. Sans carte, `targets` dit qui s'y trouve.
+2. **Nera choisit le froid.** `option` est l'une des `options` du sort. Deux des trois dés sont égaux : l'orbe continue vers la cible suivante, avec un nouveau jet d'attaque.
+3. **Bran arrache les lianes.** `magic.undo` prend son action, et fait le test que le sort demande.
+4. **Sol appelle une arme.** L'arme spirituelle frappe aussitôt, pour une action bonus et un emplacement.
+5. **Bran châtie.** Son épée touche, et le `decide` du `Combat` choisit un emplacement pour Châtiment divin, ou `null` pour les garder. Le squelette est un mort-vivant : il subit un dé de plus.
+6. **L'arme frappe encore.** `magic.again` prend une action bonus, sans emplacement. Il refuse une fois la concentration finie.
+7. **Les morts peuvent parler.** Les règles ne peuvent pas jouer les réponses. Le sort dépense son emplacement, et `SPELL_TEXTS` a son texte (en anglais), que votre jeu peut montrer.
+
+Ensuite : tout ce que peut faire un sort, dans le [guide de la magie](/fdw-dnd5/fr/guides/magic/#votre-propre-sort).

@@ -36,6 +36,8 @@ export const planOf = ({
   resource,
   ability,
   difficulty,
+  option,
+  weapon,
 }: CastingPlan): CastingPlan => ({
   spell,
   caster,
@@ -45,7 +47,26 @@ export const planOf = ({
   resource,
   ability,
   difficulty,
+  ...(option !== undefined && { option }),
+  ...(weapon !== undefined && { weapon }),
 });
+
+/** A spell as it is cast: with the option chosen, and what its level changes. */
+export function shapeOf(
+  spell: Spell,
+  option: string | undefined,
+  level: number,
+): Spell {
+  const { options = {}, from = {} } = spell;
+  return Object.assign(
+    {},
+    spell,
+    option === undefined ? {} : options[option],
+    ...Object.entries(from).flatMap(([at, deeds]) =>
+      level >= Number(at) ? [deeds] : [],
+    ),
+  );
+}
 
 /** The spell that a creature holds, once readied, with what it waits for. */
 export function readiedOf(

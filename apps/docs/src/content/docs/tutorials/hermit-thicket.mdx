@@ -1,0 +1,20 @@
+---
+title: The hermit's thicket
+description: Spells with a choice, spells used again, a smite on a hit, and a spell that the game plays.
+---
+
+import Example from '../../../components/Example.astro';
+
+A mad hermit guards his grove with a skeleton. Nera, Bran and Sol come to stop him. The dice are loaded, so that the fight is always the same.
+
+<Example name="thicket" />
+
+1. **The vines hold Bran.** Entangle asks a saving throw of whoever is in its square. Without a map, `targets` says who that is.
+2. **Nera chooses the cold.** `option` is one of the `options` of the spell. Two of the three dice are the same: the orb goes on to the next target, with a new attack roll.
+3. **Bran tears the vines.** `magic.undo` takes his action, and makes the check that the spell asks for.
+4. **Sol calls a weapon.** Spiritual Weapon strikes at once, for a bonus action and a slot.
+5. **Bran smites.** His sword hits, and the `decide` of the `Combat` chooses a slot for Divine Smite, or `null` to keep them. The skeleton is undead: it takes one more die.
+6. **The weapon strikes again.** `magic.again` takes a bonus action, and no slot. It refuses once the concentration is over.
+7. **The dead may speak.** The rules cannot play the answers. The spell uses its slot, and `SPELL_TEXTS` has its words for your game to show.
+
+Next: all that a spell may do, in the [guide to magic](/fdw-dnd5/guides/magic/#a-spell-of-your-own).

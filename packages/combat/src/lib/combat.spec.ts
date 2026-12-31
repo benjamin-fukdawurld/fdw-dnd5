@@ -117,6 +117,8 @@ function fight(...combatants: Combatant[]): CombatState {
       damage: null,
       healing: null,
       casting: null,
+      aim: null,
+      fall: null,
     },
   };
 }
@@ -130,7 +132,7 @@ async function play(state: CombatState, fn: (ctx: Context) => Promise<void>) {
   const result = await pipeline.run(state);
   if (result.status === 'failure') throw new Error(result.reason.code);
   expect(replay(state, result.journal)).toEqual(result.value);
-  expect(Object.values(result.value.pending)).toEqual(Array(5).fill(null));
+  expect(Object.values(result.value.pending)).toEqual(Array(7).fill(null));
   return result.value;
 }
 
@@ -904,6 +906,7 @@ describe('a turn', () => {
         lightUsed: true,
         cleave: { weapon: 'greataxe', target: 'orc', used: true },
         followUp: 'attack',
+        leapt: true,
       },
     };
     const { combatants } = await turn(fight(spent));

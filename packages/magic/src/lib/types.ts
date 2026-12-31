@@ -1,15 +1,19 @@
-import type { CreatureType } from '@fdw-dnd5/character';
+import type { CreatureType, Skill } from '@fdw-dnd5/character';
 import type { Ability, DamageType } from '@fdw-dnd5/core';
 import type {
+  Attack,
+  AttackRequest,
   Casting,
   CombatState,
+  Combatant,
   Context,
   Cost,
   Dispelled,
   EffectDefinition,
+  Result,
   SpellTarget,
 } from '@fdw-dnd5/combat';
-import type { Duration, EffectInput } from '@fdw-dnd5/effects';
+import type { Condition, Duration, EffectInput } from '@fdw-dnd5/effects';
 import type { AreaDefinition, AreaInput, AreaMoment } from '@fdw-dnd5/space';
 
 export type School =
@@ -33,39 +37,39 @@ export interface SpellDice {
   more?: string;
 }
 
+/** When something that a spell leaves ends, by the turns. */
+export interface TurnEnd {
+  /** At the `start` or the `end` of the next turn, or at the end of `this` one. */
+  turn: 'start' | 'end' | 'this';
+  /** Whose next turn; that of the caster by default. */
+  of?: 'target';
+}
+
+/** What a spell leaves on a creature, under its own id. */
+export interface SpellEffect extends Pick<
+  EffectInput,
+  'conditions' | 'data' | 'endsOn' | 'leaves' | 'modifiers' | 'potency'
+> {
+  /** When it does not last as long as the spell. */
+  lasts?: TurnEnd;
+}
+
 /**
- * A spell, as data. What it does is what is filled in: an attack roll or a
- * saving throw, then the damage, the healing and the effect on each target it
- * affects.
+ * What a spell does, as data: what is filled in. An attack roll or a saving
+ * throw, then the damage, the healing and the effect on each target it affects.
  */
-export interface Spell {
-  id: string;
-  /** From 0, a cantrip, to 9. */
-  level: number;
-  school: School;
-  /** The ids of the classes that have it on their list. */
-  classes: readonly string[];
-  /** An action by default; a minute or more takes one on each turn. */
-  time?: Cost | Duration;
-  /** When a spell cast with a reaction is offered; else, the game says when. */
-  trigger?: Trigger;
-  ritual?: boolean;
+export interface SpellDeeds {
   /** In feet. */
-  range: number | 'self' | 'touch';
-  components: {
-    verbal?: boolean;
-    somatic?: boolean;
-    /** Nothing replaces what has a `cost`, in copper pieces, or is `consumed`. */
-    material?: { cost?: number; consumed?: boolean };
-  };
+  range?: number | 'self' | 'touch';
   concentration?: boolean;
   /**
-   * How long its effect lasts: a time, or until the start or the end of the
-   * next turn of the caster. None for an instantaneous spell.
+   * How long its effect lasts: a time, a turn, or until something `dispelled`
+   * it. None for an instantaneous spell.
    */
-  duration?: Duration | { turn: 'start' | 'end' };
+  duration?: Duration | TurnEnd | 'dispelled';
   /** One creature by default; not for an area, nor for the caster alone. */
   targets?: {
+    /** `Infinity` for as many as the caster wants. */
     count?: number;
     /** Added as the `more` of the dice. */
     more?: number;
@@ -75,6 +79,8 @@ export interface Spell {
     seen?: boolean;
     /** It does nothing to the others. */
     types?: readonly CreatureType[];
+    /** It is cast at an object or a place, up to the game: no creature. */
+    object?: boolean;
   };
   /** Whom it touches is what is inside; its size is in feet. */
   area?: {
@@ -88,6 +94,10 @@ export interface Spell {
     width?: number;
     /** Of a cylinder or a wall. */
     height?: number;
+    /** The caster chooses who is affected in it, up to so many. */
+    chosen?: number;
+    /** Not the caster. */
+    others?: boolean;
   };
   /**
    * The area stays for the duration, on the map of `MapMagic`; without one, it
@@ -95,6 +105,18 @@ export interface Spell {
    */
   lasting?: Lasting;
   attack?: 'melee' | 'ranged';
+  /** A missed attack still does half of the damage. */
+  splash?: boolean;
+  /**
+   * When two of the dice of the damage are the same, the attack goes on to the
+   * next target, within so many feet: once, and once more for each level.
+   */
+  chain?: number;
+  /** An attack with a weapon, and the ability of the caster. */
+  weapon?: {
+    /** In place of the type of the weapon. */
+    type?: DamageType;
+  };
   save?: {
     ability: Ability;
     /** Whether a success still takes half of the damage. */
@@ -102,41 +124,154 @@ export interface Spell {
     /** Made again at each of its turns, to end the effect. */
     repeat?: 'start' | 'end';
     ignoresCover?: boolean;
+    /** What a target is changes its roll. */
+    mode?(target: Combatant): 'advantage' | 'disadvantage' | null;
   };
-  damage?: readonly (SpellDice & { type: DamageType })[];
+  damage?: readonly SpellDamage[];
   /** With `ability`, that of the caster is added. */
   healing?: SpellDice & { ability?: boolean };
   temporary?: SpellDice;
+  /** The caster regains half of the damage dealt. */
+  drains?: boolean;
+  /** Brings a dead creature back, with so many hit points. */
+  revives?: number;
+  /** Who is at 0 hit points no longer dies. */
+  stabilizes?: boolean;
+  /** The conditions that it ends. */
+  cures?: readonly Condition[];
+  /** Ends the curses: the effects whose `data` says `curse`. */
+  lifts?: boolean;
   /** The casting that it reacts to fails, if it affects the caster. */
   counters?: boolean;
   /** Ends the spells that go on on its targets, by their level. */
   dispels?: boolean;
   /** Who it affects falls prone. */
   prone?: boolean;
-  /** What lasts on who is affected, under the id of the spell. */
-  effect?: Pick<
-    EffectInput,
-    'conditions' | 'data' | 'endsOn' | 'modifiers' | 'potency'
-  >;
+  /** Who it affects is pushed away from the caster, in feet. */
+  push?: number;
+  /** Who it affects drops what it holds. */
+  disarms?: boolean;
+  /** Who it affects loses its concentration. */
+  distracts?: boolean;
+  /** Who it affects has its speed once more, as with the Dash action. */
+  hurries?: boolean;
+  /** The caster appears elsewhere, where it sees, so many feet away at most. */
+  teleports?: number;
+  /** What lasts on who is affected. */
+  effect?: SpellEffect;
+  /**
+   * What lasts on who resists, until the start of the next turn of the caster;
+   * its `data` says `resisted`.
+   */
+  resisted?: SpellEffect;
+  /** What it does next: to those it affected, or to whoever is `around`. */
+  then?: Omit<SpellDeeds, 'then' | 'lasting' | 'concentration'> & {
+    /** In feet around the first target, itself included, hit or not. */
+    around?: number;
+  };
+}
+
+/** Dice of damage, and to whom. */
+export interface SpellDamage extends SpellDice {
+  type: DamageType;
+  /** Only to these; not for an area. */
+  types?: readonly CreatureType[];
+  /**
+   * Each highest roll gives another die, as many as the modifier of the
+   * caster; only for an attack.
+   */
+  bursts?: boolean;
+  /** The modifier of the caster is added. */
+  ability?: boolean;
+}
+
+/** A spell, as data. */
+export interface Spell extends SpellDeeds {
+  id: string;
+  /** From 0, a cantrip, to 9. */
+  level: number;
+  school: School;
+  /** The ids of the classes that have it on their list. */
+  classes: readonly string[];
+  /** An action by default; a minute or more takes one on each turn. */
+  time?: Cost | Duration;
+  /** When a spell cast because of something is offered; else, the game says. */
+  trigger?: Trigger;
+  ritual?: boolean;
+  range: number | 'self' | 'touch';
+  components: {
+    verbal?: boolean;
+    somatic?: boolean;
+    /** Nothing replaces what has a `cost`, in copper pieces, or is `consumed`. */
+    material?: { cost?: number; consumed?: boolean };
+  };
+  /** What the caster chooses among, and what each one changes. */
+  options?: Readonly<Record<string, SpellDeeds>>;
+  /**
+   * What changes from a level: that of the slot, or that of the caster for a
+   * cantrip.
+   */
+  from?: Readonly<Record<number, SpellDeeds>>;
+  /**
+   * It is cast with a weapon, or on one, that the request names: `any`, or one
+   * of these that the caster holds.
+   */
+  weapons?: 'any' | readonly string[];
+  /** Casting it again ends the one before. */
+  once?: boolean;
+  /** What may be done with it on a later turn: see `Magic.again`. */
+  again?: Again;
+  /** How an action ends its effect: see `Magic.undo`. */
+  undone?: {
+    /** With a check, against the difficulty of the spell. */
+    skill?: Skill;
+    /** Who may do it. */
+    by: 'bearer' | 'anyone';
+  };
+  /** It does nothing to these, whatever their type. */
+  immune?(target: Combatant): boolean;
   /** What the effect does, moment by moment. */
   definition?: Omit<EffectDefinition, 'id'>;
 }
 
-/** What lets a creature cast a spell with its reaction. */
+/**
+ * What a spell under way does again. What is filled in replaces what the
+ * casting does; `undefined` takes it out.
+ */
+export interface Again extends SpellDeeds {
+  /** `null` for free, once a turn. */
+  cost: 'action' | 'bonusAction' | null;
+  /** The caster by default; else, who has the effect. */
+  by?: 'bearer';
+  /** On the targets of the casting. */
+  same?: boolean;
+  /** Its effect goes from a target at 0 hit points to another one. */
+  moves?: boolean;
+  /** What the option of the casting changes. */
+  options?: Readonly<Record<string, SpellDeeds>>;
+}
+
+/** What lets a creature cast a spell because of something else. */
 export interface Trigger {
   /**
    * An attack roll `hit` it; it was `hurt` by someone, who the spell is cast
-   * at; someone else is `casting` a spell with components, and is its target.
+   * at; someone else is `casting` a spell with components, and is its target;
+   * someone, itself included, is in a `fall`. All these are reactions.
+   *
+   * It has just hit someone in its own turn, `strike`: a bonus action, whose
+   * damage is added to that of the attack.
    */
-  on: 'hit' | 'hurt' | 'casting';
+  on: 'hit' | 'hurt' | 'casting' | 'fall' | 'strike';
   /** For `hit`: the spells that need no roll to count, by id. */
   spells?: readonly string[];
+  /** For `strike`: only with a melee weapon or an unarmed strike. */
+  melee?: boolean;
 }
 
 /** An area that stays, and what it does meanwhile. */
 export interface Lasting extends Pick<
   AreaInput,
-  'terrain' | 'dark' | 'light' | 'glow' | 'dispels'
+  'terrain' | 'dark' | 'light' | 'glow' | 'sheds' | 'binds' | 'dispels'
 > {
   /**
    * When the spell does what it does to who is inside: as it `appear`s, by
@@ -148,12 +283,24 @@ export interface Lasting extends Pick<
   unavoidable?: boolean;
   /** What a creature has as long as it is inside, in place of `effect`. */
   inside?: AreaInput['effect'];
-  /** How far one side of a wall reaches who ends its turn there, in feet. */
+  /** Whether the caster has it too, in the middle of an emanation. */
+  self?: boolean;
+  /**
+   * How far one side of a wall, or what is around a square, reaches who ends
+   * its turn there, in feet.
+   */
   beside?: number;
   /** The caster chooses who is not affected. */
   spares?: boolean;
-  /** What moving it takes, and how far it goes, in feet. */
-  moves?: { cost: Cost; feet: number };
+  /** Starts from the caster, and moves with it. */
+  follows?: boolean;
+  /** May start from what a creature carries, and move with it. */
+  portable?: boolean;
+  /**
+   * What moving it takes, `null` for nothing, and how far it goes, in feet; one
+   * that starts from the caster `turns` instead.
+   */
+  moves?: { cost: Cost | null; feet: number; turns?: boolean };
 }
 
 /** By id. */
@@ -176,6 +323,12 @@ export interface CastRequest {
   ritual?: boolean;
   /** Without a slot, with a use of what gives the spell. */
   free?: boolean;
+  /** One of the `options` of the spell; the first one by default. */
+  option?: string;
+  /** The id of the weapon of the caster, for a spell that uses one. */
+  weapon?: string;
+  /** Who is around the target, for a spell that bursts there, without a map. */
+  near?: readonly string[];
   /** The caster has the materials of the spell, not only a focus. */
   materials?: boolean;
   /**
@@ -188,7 +341,7 @@ export interface CastRequest {
 /** How a spell is readied: whom it is cast at comes when it is released. */
 export interface ReadyRequest extends Pick<
   CastRequest,
-  'source' | 'slot' | 'free' | 'materials'
+  'source' | 'slot' | 'free' | 'materials' | 'option' | 'weapon'
 > {
   /** What the caster waits for, for the game to read. */
   trigger: string;
@@ -197,8 +350,14 @@ export interface ReadyRequest extends Pick<
 /** What a readied spell is released at. */
 export type ReleaseRequest = Pick<
   CastRequest,
-  'targets' | 'distance' | 'aimedAt'
+  'targets' | 'distance' | 'aimedAt' | 'near'
 >;
+
+/** What a spell that goes on is used again at. */
+export interface AgainRequest extends ReleaseRequest {
+  /** Another option than that of the casting. */
+  option?: string;
+}
 
 /** What is known of a casting before its targets. */
 export type CastingPlan = Pick<
@@ -211,6 +370,8 @@ export type CastingPlan = Pick<
   | 'resource'
   | 'ability'
   | 'difficulty'
+  | 'option'
+  | 'weapon'
 >;
 
 /** What a map tells the spells: see `MapMagic`. */
@@ -223,6 +384,8 @@ export interface MagicMap<C extends CombatState = CombatState> {
   ): Pick<SpellTarget, 'cover' | 'distance' | 'unseen'> | null;
   /** The keys of the areas of spells that move with a creature. */
   around(state: Readonly<C>, id: string): string[];
+  /** The keys of the areas of a spell of a creature. */
+  areasOf(state: Readonly<C>, id: string, spell: string): string[];
   /** The spell that an area comes from; `null` if it is no spell, or gone. */
   spellOf(
     state: Readonly<C>,
@@ -230,6 +393,15 @@ export interface MagicMap<C extends CombatState = CombatState> {
   ): Pick<Dispelled, 'spell' | 'source' | 'level'> | null;
   /** Ends an area. */
   end(ctx: Context<C>, key: string): void;
+  /** Who is within some feet of a creature, itself included. */
+  near(state: Readonly<C>, id: string, feet: number): SpellTarget[] | null;
+  /** An attack with a weapon, on the map; `null` off it. */
+  attack(
+    ctx: Context<C>,
+    request: Omit<AttackRequest, 'distance' | 'cover' | 'unseen'>,
+  ): Promise<Result<Attack>> | null;
+  /** The light and the darkness of the spells may have changed. */
+  dispel(ctx: Context<C>): void;
 }
 
 export type { Casting };

@@ -29,20 +29,28 @@ const INCAPACITATING: readonly Condition[] = [
   'unconscious',
 ];
 
-/** Every condition of a creature, once for each effect that gives it. */
+/**
+ * Every condition of a creature, once for each effect that gives it, but those
+ * that another effect keeps from doing anything.
+ */
 export function conditionsOf({ effects }: Bearer): ActiveCondition[] {
-  return activeEffects(effects).flatMap(({ conditions, source, until }) =>
-    conditions.map((condition) => ({ condition, source, until })),
+  const active = activeEffects(effects);
+  const idle = active.flatMap(({ modifiers: { wards = [], voids = [] } }) => [
+    ...wards,
+    ...voids,
+  ]);
+  return active.flatMap(({ conditions, source, until }) =>
+    conditions
+      .filter((condition) => !idle.includes(condition))
+      .map((condition) => ({ condition, source, until })),
   );
 }
 
 export function hasCondition(
-  { effects }: Bearer,
+  bearer: Bearer,
   ...any: readonly Condition[]
 ): boolean {
-  return activeEffects(effects).some(({ conditions }) =>
-    conditions.some((condition) => any.includes(condition)),
-  );
+  return conditionsOf(bearer).some(({ condition }) => any.includes(condition));
 }
 
 /** Can take no action, bonus action or reaction, whatever the condition. */

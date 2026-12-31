@@ -27,6 +27,7 @@ import {
   expireEffects,
   hasCondition,
   isIncapacitated,
+  modifiersOf,
   recoverResources,
   resourceLeft,
   spendResource,
@@ -78,8 +79,10 @@ import {
   addCondition,
   applyEffect,
   currentSpeed,
+  deniedBy,
   endEffect,
   formOf,
+  isAway,
   removeCondition,
   withEffects,
 } from './conditions.js';
@@ -104,6 +107,7 @@ import {
   stabilize,
   takeDamage,
   wakeUp,
+  withMaximum,
 } from './hit-points.js';
 import {
   betterTest,
@@ -125,6 +129,7 @@ import { canSee } from './senses.js';
 import {
   findCombatant,
   isOutside,
+  nextRoundOf,
   untilNextTurn,
   valueOf,
   type Context,
@@ -142,6 +147,7 @@ import {
 } from './tests.js';
 import type {
   Aid,
+  Aim,
   Attack,
   AttackRequest,
   BlastRequest,
@@ -180,6 +186,12 @@ export const endOrder = defineOrders(['saves', 'expire']);
 
 /** What an attack roll allows its target, before the damage. */
 export const attackedOrder = defineOrders(['react']);
+
+/** What may keep a creature from being a target. */
+export const aimOrder = defineOrders(['ward']);
+
+/** What may soften a fall, before it hurts. */
+export const fallOrder = defineOrders(['react']);
 
 /** What follows from damage already taken. */
 export const hurtOrder = defineOrders(['react']);
@@ -280,6 +292,8 @@ export interface Placement<C extends CombatState> {
   unseated(ctx: Context<C>, fall: { id: string; mount: string }): void;
   /** Between two creatures, in feet. */
   distance?(state: Readonly<C>, a: string, b: string): number;
+  /** Whether a creature sees another one, everything counted. */
+  sees?(state: Readonly<C>, seer: string, id: string): boolean;
   /** Whether a creature is in dim light or darkness. */
   isShaded?(state: Readonly<C>, id: string): boolean;
   /** Makes room for a creature whose size has changed; whether there is. */
@@ -298,6 +312,20 @@ function isInBothHands(
     twoHands ||
     (properties.includes('two-handed') &&
       !(riding && properties.includes('mounted')))
+  );
+}
+
+/** What an effect does once a turn, it may do again. */
+function renewed(combatant: Combatant): Combatant {
+  const { effects } = combatant;
+  if (!effects.some(({ data }) => data['used'] === true)) return combatant;
+  return withEffects(
+    combatant,
+    effects.map((effect) =>
+      effect.data['used'] === true
+        ? { ...effect, data: { ...effect.data, used: false } }
+        : effect,
+    ),
   );
 }
 
@@ -331,6 +359,10 @@ export class Combat<C extends CombatState = CombatState> {
     readonly attacked: Pipeline<C, CombatRefusal>;
     /** On the whole state; the attack is in `pending.attack`. */
     readonly attack: Pipeline<C, CombatRefusal>;
+    /** On the whole state, before a roll: who is aimed at, `pending.aim`. */
+    readonly aim: Pipeline<C, CombatRefusal>;
+    /** On the whole state, before a fall hurts: `pending.fall`. */
+    readonly fall: Pipeline<C, CombatRefusal>;
   };
 
   /** How the players answer; without it, nothing optional is used. */
@@ -340,6 +372,8 @@ export class Combat<C extends CombatState = CombatState> {
   private readonly registered = new Map<string, EffectDefinition<C>>();
   /** The effects that act on the tests of the others. */
   private readonly witnessing = new Set<string>();
+  /** The effects that act on who aims at their bearer. */
+  private readonly warding = new Set<string>();
 
   constructor(
     readonly roller: Roller,
@@ -379,6 +413,8 @@ export class Combat<C extends CombatState = CombatState> {
       hurt: new Pipeline<C, CombatRefusal>(),
       attacked: new Pipeline<C, CombatRefusal>(),
       attack: new Pipeline<C, CombatRefusal>(),
+      aim: new Pipeline<C, CombatRefusal>(),
+      fall: new Pipeline<C, CombatRefusal>(),
     };
     this.registerAttack();
     for (const known of [
@@ -404,6 +440,7 @@ export class Combat<C extends CombatState = CombatState> {
     }
     this.registered.set(definition.id, definition);
     if (definition.onWitnessed) this.witnessing.add(definition.id);
+    if (definition.onAimed) this.warding.add(definition.id);
     registerEffect(this, definition);
     return this;
   }
@@ -412,20 +449,15 @@ export class Combat<C extends CombatState = CombatState> {
   unregister(id: string): void {
     this.registered.delete(id);
     this.witnessing.delete(id);
+    this.warding.delete(id);
     this.removeBySource(effectSource(id));
   }
 
   /** Removes what a source registered, in the pipelines and the turn. */
   removeBySource(source: unknown): number {
-    const { test, damage, healing, hurt, attacked, attack } = this.pipelines;
-    return (
-      test.removeBySource(source) +
-      damage.removeBySource(source) +
-      healing.removeBySource(source) +
-      hurt.removeBySource(source) +
-      attacked.removeBySource(source) +
-      attack.removeBySource(source) +
-      this.turn.removeBySource(source)
+    return [...Object.values(this.pipelines), this.turn].reduce(
+      (removed, one) => removed + one.removeBySource(source),
+      0,
     );
   }
 
@@ -493,6 +525,8 @@ export class Combat<C extends CombatState = CombatState> {
           damage: null,
           healing: null,
           casting: null,
+          aim: null,
+          fall: null,
         },
       },
       initiative: rolled.map(({ test }) => test),
@@ -536,6 +570,8 @@ export class Combat<C extends CombatState = CombatState> {
         damage: null,
         healing: null,
         casting: null,
+        aim: null,
+        fall: null,
       },
     };
     const pipeline = new Pipeline<C, CombatRefusal>();
@@ -579,7 +615,7 @@ export class Combat<C extends CombatState = CombatState> {
     fn: (combatant: Combatant) => Combatant,
   ): void {
     const old = findCombatant(ctx.value, id);
-    const changed = fn(old);
+    const changed = withMaximum(old, fn(old));
     if (changed === old) return;
     ctx.update((draft) => {
       const state = draft as CombatState;
@@ -613,6 +649,19 @@ export class Combat<C extends CombatState = CombatState> {
         this.throwOff(ctx, rider);
       }
     }
+    this.follow(ctx, id, old);
+  }
+
+  /** Puts what the effects that have just ended leave behind them. */
+  private follow(ctx: Context<C>, id: string, old: Combatant): void {
+    for (const { id: name, source, leaves } of old.effects) {
+      const combatant = findCombatant(ctx.value, id);
+      if (!leaves || combatant.dead || hasEffect(combatant, name)) continue;
+      const until: Until = isOutside(ctx.value)
+        ? { seconds: ROUND }
+        : { id, round: nextRoundOf(ctx.value, id), phase: 'end' };
+      this.apply(ctx, id, { ...leaves, source, until });
+    }
   }
 
   /** Runs a d20 test, such as a saving throw made with `combatTest`. */
@@ -637,8 +686,16 @@ export class Combat<C extends CombatState = CombatState> {
    */
   strike(ctx: Context<C>, test: CombatTest): Promise<Result<CombatTest>> {
     return this.action(ctx, 'Strike', async (child) => {
-      const rolled = valueOf(child, await this.test(child, test));
-      if (!rolled.target) throw new Error('An attack needs a target');
+      const { creature, target } = test;
+      if (!target) throw new Error('An attack needs a target');
+      const isLost = await this.isWarded(child, creature, target.id);
+      const rolled = valueOf(
+        child,
+        await this.test(
+          child,
+          isLost ? { ...test, automatic: 'failure' } : test,
+        ),
+      );
       const run = await this.resolve(
         child,
         'test',
@@ -654,6 +711,37 @@ export class Combat<C extends CombatState = CombatState> {
       );
       return valueOf(child, run);
     });
+  }
+
+  /**
+   * Whether something keeps a creature from aiming at another one: what it
+   * does there is then lost. `strike` asks it by itself; for what harms without
+   * an attack roll.
+   */
+  async isWarded(
+    ctx: Context<C>,
+    by: string,
+    target: string,
+  ): Promise<boolean> {
+    const { effects } = findCombatant(ctx.value, target);
+    if (by === target || !effects.some(({ id }) => this.warding.has(id))) {
+      return false;
+    }
+    const aim = { by, target, lost: false };
+    const run = await this.resolve(
+      ctx,
+      'aim',
+      aim,
+      async (child): Promise<Result<Aim>> => {
+        const done = (await child.run(
+          this.pipelines.aim,
+          (value) => value,
+        )) as Result<C>;
+        if (done.status === 'failure') return done;
+        return { ...done, value: done.value.pending.aim as Aim };
+      },
+    );
+    return valueOf(ctx, run).lost;
   }
 
   /** Makes a creature roll a saving throw. */
@@ -815,10 +903,27 @@ export class Combat<C extends CombatState = CombatState> {
    */
   apply(ctx: Context<C>, id: string, input: EffectInput): void {
     const effect = createEffect(input);
-    const { current, round } = ctx.value.turn;
+    const { turn, combatants } = ctx.value;
+    const { current, round } = turn;
     const until =
       effect.until && toTurns(effect.until, { id: current ?? id, round });
-    this.change(ctx, id, (value) => applyEffect(value, { ...effect, until }));
+    const { source } = effect;
+    const from =
+      source !== null && Object.hasOwn(combatants, source)
+        ? statusOf(combatants[source]).type
+        : null;
+    const warded = modifiersOf(
+      findCombatant(ctx.value, id).effects,
+      'wardsFrom',
+    )
+      .filter(({ types }) => from !== null && types.includes(from))
+      .flatMap((ward) => ward.conditions);
+    const conditions = effect.conditions.filter(
+      (condition) => !warded.includes(condition),
+    );
+    this.change(ctx, id, (value) =>
+      applyEffect(value, { ...effect, until, conditions }),
+    );
   }
 
   /**
@@ -840,6 +945,11 @@ export class Combat<C extends CombatState = CombatState> {
   distance(state: Readonly<C>, a: string, b: string): number | null {
     if (a === b) return 0;
     return this.placement?.distance?.(state, a, b) ?? null;
+  }
+
+  /** Whether a creature sees another one; `null` when no map says it. */
+  sees(state: Readonly<C>, seer: string, id: string): boolean | null {
+    return this.placement?.sees?.(state, seer, id) ?? null;
   }
 
   /** Whether a creature is in dim light or darkness, by the map or the game. */
@@ -1053,13 +1163,21 @@ export class Combat<C extends CombatState = CombatState> {
       const jumper = findCombatant(child.value, id);
       this.checkOnFoot(child, jumper);
       this.checkUpright(child, jumper);
-      const max = jumpDistance(jumper.creature, kind, {
-        running: running && jumper.budget.moved >= RUN_UP,
+      const { effects, budget } = jumper;
+      const own = jumpDistance(jumper.creature, kind, {
+        running: running && budget.moved >= RUN_UP,
       });
+      const leap = budget.leapt ? undefined : modifiersOf(effects, 'leaps')[0];
+      const max = Math.max(own, leap?.feet ?? 0);
       if (feet > max) {
         child.refuse({ code: 'combat.too-far', detail: { feet, max } });
       }
-      this.walk(child, id, feet);
+      if (leap && feet <= leap.feet && feet > leap.cost) {
+        this.walk(child, id, leap.cost);
+        this.edit(child, id, (combatant) => {
+          combatant.budget.leapt = true;
+        });
+      } else this.walk(child, id, feet);
       if (kind === 'high' || !difficult) return null;
       const landing = await this.roll(
         child,
@@ -1093,6 +1211,28 @@ export class Combat<C extends CombatState = CombatState> {
       const dice = Math.min(FALL.maxDice, Math.floor(feet / FALL.feet));
       const { creature, dead } = findCombatant(child.value, id);
       if (dice === 0 || dead) return null;
+      valueOf(
+        child,
+        await this.resolve(
+          child,
+          'fall',
+          { id, feet },
+          (inner) =>
+            inner.run(this.pipelines.fall, (value) => value) as Promise<
+              Result<C>
+            >,
+        ),
+      );
+      const { effects } = findCombatant(child.value, id);
+      if (modifiersOf(effects, 'floats').some(Boolean)) {
+        this.change(child, id, (value) =>
+          withEffects(
+            value,
+            effects.filter(({ modifiers }) => !modifiers.floats),
+          ),
+        );
+        return null;
+      }
       const halved: string[] = [];
       if (liquid && (await this.react(child, id, 'dive'))) {
         const [athletics, acrobatics] = (
@@ -1246,6 +1386,8 @@ export class Combat<C extends CombatState = CombatState> {
     return this.act(ctx, 'Stand up', async (child) => {
       const combatant = findCombatant(child.value, id);
       if (!hasCondition(combatant, 'prone')) return;
+      const by = combatant.effects.find(({ modifiers }) => modifiers.pinned);
+      if (by) this.prevent(child, by.id);
       this.walk(child, id, this.halfSpeed(child, combatant));
       this.change(child, id, (value) => removeCondition(value, 'prone'));
     });
@@ -1295,6 +1437,8 @@ export class Combat<C extends CombatState = CombatState> {
       const used = findWeapon(watcher, weapon);
       if (
         !statusOf(watcher).reaction ||
+        deniedBy(watcher, 'opportunity') !== null ||
+        isAway(watcher) !== isAway(mover) ||
         used.ranged ||
         distance > weaponReach(used) ||
         threat.cover === 'total' ||
@@ -1998,12 +2142,23 @@ export class Combat<C extends CombatState = CombatState> {
   }
 
   private checkTarget(ctx: Context<C>, attacker: string, target: string): void {
-    if (findCombatant(ctx.value, target).dead) {
+    const [striker, victim] = [attacker, target].map((id) =>
+      findCombatant(ctx.value, id),
+    );
+    if (victim.dead) {
       ctx.refuse({ code: 'combat.dead', detail: { id: target } });
     }
-    if (isCharmedBy(findCombatant(ctx.value, attacker), target)) {
+    if (isAway(striker) !== isAway(victim)) {
+      ctx.refuse({ code: 'combat.away', detail: { id: target } });
+    }
+    if (isCharmedBy(striker, target)) {
       ctx.refuse({ code: 'combat.charmed', detail: { by: target } });
     }
+  }
+
+  /** Refuses what an effect keeps a creature from doing. */
+  private prevent(ctx: Context<C>, by: string): never {
+    return ctx.refuse({ code: 'combat.prevented', detail: { by } });
   }
 
   /** A controlled mount plays on the turn of its rider, not on its own. */
@@ -2027,7 +2182,10 @@ export class Combat<C extends CombatState = CombatState> {
       attack = false,
     }: { mount?: boolean; attack?: boolean } = {},
   ): void {
-    const { budget } = this.checkAble(ctx, id);
+    const combatant = this.checkAble(ctx, id);
+    const { budget, effects } = combatant;
+    const denied = deniedBy(combatant, cost);
+    if (denied !== null) this.prevent(ctx, denied);
     if (isOutside(ctx.value)) {
       if (!attack) this.endOn(ctx, id, 'acts');
       return;
@@ -2040,6 +2198,14 @@ export class Combat<C extends CombatState = CombatState> {
       }
     }
     if (!budget[cost]) ctx.refuse({ code: 'combat.spent', detail: { cost } });
+    const slowed = effects.find(({ modifiers }) => modifiers.oneAction);
+    if (
+      slowed &&
+      cost !== 'reaction' &&
+      !(budget.action && budget.bonusAction)
+    ) {
+      this.prevent(ctx, slowed.id);
+    }
     this.edit(ctx, id, (combatant) => {
       combatant.budget[cost] = false;
     });
@@ -2053,18 +2219,21 @@ export class Combat<C extends CombatState = CombatState> {
     cost: Cost | null,
     { attack = false }: { attack?: boolean } = {},
   ): void {
-    const { budget, attacksPerAction } = this.checkAble(ctx, id);
+    const combatant = this.checkAble(ctx, id);
+    const denied = deniedBy(combatant, 'attack');
+    if (denied !== null) this.prevent(ctx, denied);
+    const { budget, attacksPerAction, effects } = combatant;
     if (cost === null) return;
     if (cost !== 'action') return this.pay(ctx, id, cost, { attack });
     this.checkTurn(ctx, id);
     const more = budget.attacks > 0;
     if (!more) this.pay(ctx, id, cost, { attack });
-    this.edit(ctx, id, (combatant) => {
-      if (!more)
-        Object.assign(combatant.budget, { fired: [], followUp: 'attack' });
-      combatant.budget.attacks = more
-        ? budget.attacks - 1
-        : attacksPerAction - 1;
+    const attacks = modifiersOf(effects, 'oneAttack').some(Boolean)
+      ? 1
+      : attacksPerAction;
+    this.edit(ctx, id, (draft) => {
+      if (!more) Object.assign(draft.budget, { fired: [], followUp: 'attack' });
+      draft.budget.attacks = more ? budget.attacks - 1 : attacks - 1;
     });
   }
 
@@ -2289,12 +2458,17 @@ export class Combat<C extends CombatState = CombatState> {
               extra: request.extra ?? null,
             },
             parts: [
-              weaponDamage(attacker.creature, weapon, {
-                ability: test.ability,
-                twoHands:
-                  request.twoHands || weapon.properties.includes('two-handed'),
-                extra: request.extra !== undefined,
-              }),
+              {
+                ...weaponDamage(attacker.creature, weapon, {
+                  ability: test.ability,
+                  twoHands:
+                    request.twoHands ||
+                    weapon.properties.includes('two-handed'),
+                  extra: request.extra !== undefined,
+                }),
+                ...(request.damageType && { type: request.damageType }),
+              },
+              ...(request.added ?? []),
             ],
           });
           const value = valueOf(ctx, run);
@@ -2351,6 +2525,7 @@ export class Combat<C extends CombatState = CombatState> {
         }
         for (const other of Object.keys(ctx.value.combatants)) {
           this.recover(ctx, other, 'each-turn');
+          this.change(ctx, other, renewed);
         }
         if (!findCombatant(ctx.value, id).dead) {
           this.recover(ctx, id, 'turn-start');

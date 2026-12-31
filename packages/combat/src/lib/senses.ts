@@ -1,4 +1,4 @@
-import { hasCondition, type Bearer } from '@fdw-dnd5/effects';
+import { hasCondition, modifiersOf, type Bearer } from '@fdw-dnd5/effects';
 import type { Status } from './types.js';
 
 /**
@@ -14,5 +14,9 @@ export function canSee(
   const { blindsight = 0, truesight = 0 } = seer.senses;
   if (blindsight >= distance) return true;
   if (hasCondition(seer, 'blinded')) return false;
-  return truesight >= distance || !hasCondition(seen, 'invisible');
+  return (
+    truesight >= distance ||
+    !hasCondition(seen, 'invisible') ||
+    modifiersOf(seer.effects, 'seesInvisible').some(Boolean)
+  );
 }

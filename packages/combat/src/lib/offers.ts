@@ -113,6 +113,16 @@ export function pay(combatant: Combatant, spending: Spending): Combatant {
     const { budget } = combatant;
     return { ...combatant, budget: { ...budget, [spending.cost]: false } };
   }
+  if ('effect' in spending) {
+    return {
+      ...combatant,
+      effects: combatant.effects.map((effect) =>
+        effect.id === spending.effect
+          ? { ...effect, data: { ...effect.data, used: true } }
+          : effect,
+      ),
+    };
+  }
   const { resource, amount } = spending;
   return {
     ...combatant,

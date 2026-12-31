@@ -1,10 +1,13 @@
 import {
   abilityBonus,
   abilityCheck,
+  skillCheck,
   type Creature,
+  type Situation,
   type Spellcasting,
 } from '@fdw-dnd5/character';
 import {
+  CONCENTRATION,
   attackedOrder,
   canSee,
   combatTest,
@@ -12,19 +15,28 @@ import {
   concentrationOf,
   coverBonus,
   currentArmorClass,
+  damageOrder,
+  deniedBy,
   endConcentration,
   endEffect,
+  fallOrder,
   findCombatant,
   grantTemporary,
   handsLeft,
   holdsNothing,
   hurtOrder,
+  isAway,
   isOutside,
   nextRoundOf,
   passTime,
+  removeCondition,
+  revive,
+  stabilize,
   statusOf,
   untilNextTurn,
   valueOf,
+  withEffects,
+  type Attack,
   type Combat,
   type CombatRefusal,
   type CombatState,
@@ -32,25 +44,30 @@ import {
   type Combatant,
   type Context,
   type Damage,
+  type DamagePart,
   type Dispelled,
   type EffectDefinition,
+  type Fall,
   type Result,
   type SpellMark,
   type SpellOutcome,
   type SpellTarget,
 } from '@fdw-dnd5/combat';
-import { resolveD20 } from '@fdw-dnd5/core';
+import { abilityModifier, resolveD20 } from '@fdw-dnd5/core';
 import {
   ROUND,
   ask,
   conditionsOf,
+  hasCondition,
   isIncapacitated,
   lasting,
   modifiersOf,
+  type ActiveEffect,
   type Until,
+  type Modifiers,
 } from '@fdw-dnd5/effects';
 import { Pipeline, after, defineOrders } from '@fdw-kit/pipeline';
-import { parseDice, rollDice, type Dice } from '@fdw-tgk/dice';
+import { parseDice, rollDice, type Dice, type Roller } from '@fdw-tgk/dice';
 import {
   isLong,
   leftOf,
@@ -58,12 +75,20 @@ import {
   readiedOf,
   resumed,
   roundsOf,
+  shapeOf,
   waysOf,
 } from './casting.js';
 import { findSpell } from './preparation.js';
 import { spellSlotsOf } from './slots.js';
-import { cantripGrowth, spellAttackTest, spellDifficulty } from './tests.js';
+import {
+  cantripGrowth,
+  casterLevel,
+  spellAttackTest,
+  spellDifficulty,
+} from './tests.js';
 import type {
+  Again,
+  AgainRequest,
   CastRequest,
   Casting,
   CastingPlan,
@@ -71,7 +96,10 @@ import type {
   ReadyRequest,
   ReleaseRequest,
   Spell,
+  SpellDamage,
+  SpellDeeds,
   SpellDice,
+  SpellEffect,
   Spells,
   Trigger,
 } from './types.js';
@@ -102,28 +130,48 @@ const DISPEL_DIFFICULTY = 10;
 /** Throws on a spell of the catalog that makes no sense. */
 function checkSpell(
   id: string,
-  { level, targets, damage, healing, temporary, ...spell }: Spell,
+  { level, options = {}, from = {}, again, ...spell }: Spell,
 ) {
   if (!Number.isInteger(level) || level < 0 || level > 9) {
     throw new Error(`Invalid level of "${id}": ${level}`);
   }
+  const { trigger, time } = spell;
+  const cost = trigger?.on === 'strike' ? 'bonusAction' : 'reaction';
+  if (trigger && time !== cost) {
+    throw new Error(`"${id}" is no ${cost}`);
+  }
+  const changes = [...Object.values(options), ...Object.values(from)];
+  if (again) changes.push(again);
+  for (const deeds of [
+    spell,
+    ...changes.map((one) => ({ ...spell, ...one })),
+  ]) {
+    checkDeeds(id, deeds);
+  }
+  for (const deeds of Object.values(again?.options ?? {})) {
+    checkDeeds(id, deeds);
+  }
+}
+
+function checkDeeds(
+  id: string,
+  { targets, damage, healing, temporary, lasting, then, ...spell }: SpellDeeds,
+) {
   const { count = 1 } = targets ?? {};
-  if (!Number.isInteger(count) || count < 1) {
+  if ((!Number.isInteger(count) && count !== Infinity) || count < 1) {
     throw new Error(`Invalid targets of "${id}": ${count}`);
   }
-  if (spell.lasting && !spell.area) {
+  if (lasting && !spell.area) {
     throw new Error(`"${id}" has no area to last`);
   }
-  if (spell.trigger && spell.time !== 'reaction') {
-    throw new Error(`"${id}" is no reaction`);
-  }
   // They would be under the same name.
-  if (spell.lasting?.inside && spell.effect) {
+  if (lasting?.inside && spell.effect) {
     throw new Error(`"${id}" has two effects`);
   }
   for (const dice of [...(damage ?? []), healing, temporary]) {
     if (dice) grown(dice, 1);
   }
+  if (then) checkDeeds(id, then);
 }
 
 /** The dice of a spell once they have grown a number of times. */
@@ -166,6 +214,7 @@ export class Magic<C extends CombatState = CombatState> {
     }
     this.registerSteps();
     this.registerReactions();
+    this.registerStrikes();
   }
 
   /**
@@ -243,7 +292,11 @@ export class Magic<C extends CombatState = CombatState> {
       const run = await combat.resolve(child, 'casting', casting, (inner) =>
         combat.action(inner, `Release: ${plan.spell}`, async (last) => ({
           ...casting,
-          outcomes: await this.resolve(last, casting, this.spells[plan.spell]),
+          outcomes: await this.resolve(
+            last,
+            casting,
+            this.shape(last.value, plan),
+          ),
         })),
       );
       return valueOf(child, run);
@@ -330,12 +383,197 @@ export class Magic<C extends CombatState = CombatState> {
     targets: readonly SpellTarget[],
     { unavoidable = false }: { unavoidable?: boolean } = {},
   ): Promise<Result<SpellOutcome[]>> {
-    const { save, ...rest } = findSpell(this.spells, plan.spell);
+    const { save, ...rest } = this.shape(ctx.value, plan);
     const spell = unavoidable ? rest : { ...rest, save };
     const casting = { ...plan, targets: [...targets], outcomes: [] };
     return this.combat.action(ctx, `Affect: ${plan.spell}`, (child) =>
       this.reach(child, casting, spell),
     );
+  }
+
+  /** A spell as it is cast, with its option and its level. */
+  shape(
+    state: Readonly<C>,
+    plan: Pick<CastingPlan, 'spell' | 'caster' | 'source' | 'level' | 'option'>,
+  ): Spell {
+    const spell = findSpell(this.spells, plan.spell);
+    const { creature } = findCombatant(state, plan.caster);
+    const level =
+      spell.level === 0
+        ? casterLevel(creature, this.sourceOf(state, plan))
+        : plan.level;
+    return shapeOf(spell, plan.option, level);
+  }
+
+  /**
+   * What `again` would do: how the spell was cast, and what it does then.
+   * Refused when the creature has no such spell to use. Changes nothing.
+   */
+  planAgain(
+    ctx: Context<C>,
+    id: string,
+    spell: string,
+    option?: string,
+  ): {
+    plan: CastingPlan;
+    shape: Spell;
+    targets: string[];
+    until: Until | null;
+  } {
+    const { again } = findSpell(this.spells, spell);
+    if (!again) throw new Error(`"${spell}" is not used again`);
+    const combatant = findCombatant(ctx.value, id);
+    const held = concentrationOf(combatant);
+    const ongoing =
+      again.by === 'bearer'
+        ? combatant.effects.find((one) => one.id === spell)
+        : // Not one still being cast, or held for later.
+          held?.data['on'] === spell &&
+            held.data['spell'] === spell &&
+            held.data['readied'] === undefined
+          ? held
+          : undefined;
+    if (!ongoing || ongoing.data['used'] === true) {
+      return ctx.refuse({ code: 'combat.no-follow-up', detail: { id } });
+    }
+    if (!isOutside(ctx.value) && ctx.value.turn.current !== id) {
+      ctx.refuse({ code: 'combat.not-its-turn', detail: { id } });
+    }
+    const { targets = [], ...plan } = ongoing.data as unknown as CastingPlan & {
+      targets?: string[];
+    };
+    const cast = planOf(plan);
+    if (option !== undefined) {
+      cast.option = chosenOption(this.spells[spell], option);
+    }
+    const shape = {
+      ...this.shape(ctx.value, cast),
+      ...again,
+      ...again.options?.[cast.option as string],
+    };
+    return { plan: cast, shape, targets, until: ongoing.until };
+  }
+
+  /**
+   * Uses again a spell that goes on, as its `again` says: hurls the flame, calls
+   * the lightning, moves the curse… For the action that it takes, and no slot.
+   */
+  again(
+    ctx: Context<C>,
+    id: string,
+    spell: string,
+    { option, ...request }: AgainRequest = {},
+  ): Promise<Result<Casting>> {
+    const { combat } = this;
+    return combat.action(ctx, `Again: ${spell}`, async (child) => {
+      const { plan, shape, targets, until } = this.planAgain(
+        child,
+        id,
+        spell,
+        option,
+      );
+      const { cost, same, moves, by } = this.spells[spell].again as Again;
+      const from = moves ? this.bearersOf(child.value, id, spell) : [];
+      if (
+        from.some(
+          (one) => findCombatant(child.value, one).hitPoints.current > 0,
+        )
+      ) {
+        child.refuse({ code: 'combat.no-follow-up', detail: { id } });
+      }
+      const casting = this.target(
+        child,
+        // Its bearer acts, with the difficulty of the caster.
+        { ...plan, caster: id },
+        this.sourceOf(child.value, plan),
+        same ? { targets } : request,
+        shape,
+      );
+      if (cost === 'action') valueOf(child, await combat.magic(child, id));
+      else if (cost !== null) {
+        valueOf(child, await combat.spend(child, id, cost));
+      } else {
+        const effect = by === 'bearer' ? spell : CONCENTRATION;
+        combat.change(child, id, (value) =>
+          withEffects(
+            value,
+            value.effects.map((one) =>
+              one.id === effect
+                ? { ...one, data: { ...one.data, used: true } }
+                : one,
+            ),
+          ),
+        );
+      }
+      const outcomes = await this.reach(child, casting, shape, { until });
+      if (shape.attack) combat.endOn(child, id, 'acts');
+      for (const old of from) {
+        combat.change(child, old, (value) => endEffect(value, spell, id));
+      }
+      return { ...casting, outcomes };
+    });
+  }
+
+  /** Those who have the effect of a spell of a creature. */
+  private bearersOf(state: Readonly<C>, caster: string, spell: string) {
+    return Object.keys(state.combatants).filter((id) =>
+      findCombatant(state, id).effects.some(
+        (one) => one.id === spell && one.source === caster,
+      ),
+    );
+  }
+
+  /**
+   * Takes an action to end the effect of a spell, on oneself or on someone
+   * within 5 feet, as its `undone` says. Gives the check, `null` if it needs
+   * none.
+   */
+  undo(
+    ctx: Context<C>,
+    id: string,
+    spell: string,
+    {
+      target = id,
+      situation,
+    }: { target?: string; situation?: Omit<Situation, 'difficulty'> } = {},
+  ): Promise<Result<CombatTest | null>> {
+    const { combat } = this;
+    return combat.action(ctx, `Undo: ${spell}`, async (child) => {
+      const { undone } = findSpell(this.spells, spell);
+      if (!undone || (undone.by === 'bearer' && target !== id)) {
+        throw new Error(`"${spell}" is not undone that way`);
+      }
+      const { effects } = findCombatant(child.value, target);
+      const effect = effects.find((one) => one.id === spell);
+      if (!effect) {
+        return child.refuse({
+          code: 'combat.no-effect',
+          detail: { id: target },
+        });
+      }
+      checkRange(child, combat.distance(child.value, id, target) ?? 0, TOUCH);
+      valueOf(child, await combat.spend(child, id, 'action'));
+      const { skill } = undone;
+      let test: CombatTest | null = null;
+      if (skill) {
+        const difficulty = effect.data['difficulty'] as number;
+        const actor = findCombatant(child.value, id);
+        const check = skillCheck(actor.creature, skill, {
+          ...situation,
+          difficulty,
+        });
+        test = valueOf(
+          child,
+          await combat.test(child, combatTest(actor, check)),
+        );
+      }
+      if (test === null || test.result?.success) {
+        combat.change(child, target, (value) =>
+          endEffect(value, spell, effect.source),
+        );
+      }
+      return test;
+    });
   }
 
   /** Ends a spell that lasts, as its caster may unless it is incapacitated. */
@@ -349,9 +587,7 @@ export class Magic<C extends CombatState = CombatState> {
       if (concentrationOf(caster)?.data['on'] === spell) {
         endConcentration(combat, child, id);
       }
-      for (const other of Object.keys(child.value.combatants)) {
-        combat.change(child, other, (value) => endEffect(value, spell, id));
-      }
+      this.renounce(child, id, spell);
     });
   }
 
@@ -401,6 +637,18 @@ export class Magic<C extends CombatState = CombatState> {
       ({ level, resource } = slot);
     }
     const { ability } = source;
+    const option = chosenOption(spell, request.option);
+    const { weapon } = request;
+    const { weapons } = spell;
+    if (weapons && weapon === undefined) {
+      throw new Error(`"${spellId}" needs a weapon`);
+    }
+    if (weapons && weapons !== 'any') {
+      const held = weapon as string;
+      if (!weapons.includes(held) || !caster.wielded.includes(held)) {
+        ctx.refuse({ code: 'combat.not-wielded', detail: { weapon: held } });
+      }
+    }
     const plan = {
       spell: spellId,
       caster: id,
@@ -410,6 +658,8 @@ export class Magic<C extends CombatState = CombatState> {
       resource,
       ability,
       difficulty: spellDifficulty(caster.creature, ability),
+      ...(option !== undefined && { option }),
+      ...(weapon !== undefined && { weapon }),
     };
     return { plan, source };
   }
@@ -441,9 +691,9 @@ export class Magic<C extends CombatState = CombatState> {
     plan: CastingPlan,
     source: Spellcasting,
     request: ReleaseRequest,
+    spell: Spell = this.shape(ctx.value, plan),
   ): Casting {
-    const { aimedAt, distance = 0 } = request;
-    const spell = this.spells[plan.spell];
+    const { aimedAt, distance = 0, near } = request;
     const max = reachOf(spell);
     if (aimedAt !== undefined) {
       if (!spell.dispels) throw new Error(`"${plan.spell}" ends no spell`);
@@ -453,25 +703,48 @@ export class Magic<C extends CombatState = CombatState> {
       checkRange(ctx, distance, max);
       return { ...plan, aimedAt, targets: [], outcomes: [] };
     }
-    const targets = this.aim(ctx, plan, source, request);
+    const targets = this.aim(ctx, plan, source, request, spell);
     const caster = findCombatant(ctx.value, plan.caster);
-    if (spell.area) checkRange(ctx, distance, max);
-    for (const target of targets) {
+    if (spell.area || spell.targets?.object) checkRange(ctx, distance, max);
+    targets.forEach((target, index) => {
       this.checkTarget(ctx, spell, caster, target);
-      if (!spell.area) checkRange(ctx, target.distance ?? 0, max);
+      // It leaps to the next ones from the first one.
+      const isNext = spell.chain !== undefined && index > 0;
+      if (!spell.area && !isNext) {
+        checkRange(ctx, target.distance as number, max);
+      }
+    });
+    if (spell.trigger?.on === 'strike') this.checkHit(ctx, plan, targets);
+    return {
+      ...plan,
+      targets,
+      outcomes: [],
+      ...(near && { near: [...near] }),
+    };
+  }
+
+  /** Refuses what only follows a hit, unless this is that hit. */
+  private checkHit(
+    ctx: Context<C>,
+    { caster: id }: CastingPlan,
+    [target]: readonly SpellTarget[],
+  ): void {
+    const { attack, test } = ctx.value.pending;
+    const { attacker, target: hit } = attack?.request ?? {};
+    if (attacker !== id || hit !== target.id || !test?.result?.success) {
+      ctx.refuse({ code: 'combat.no-follow-up', detail: { id } });
     }
-    return { ...plan, targets, outcomes: [] };
   }
 
   /** The targets, one for each dart or ray, with their distances. */
   private aim(
     ctx: Context<C>,
-    { caster: id, spell: spellId, level }: CastingPlan,
+    { caster: id, level }: CastingPlan,
     source: Spellcasting,
     request: ReleaseRequest,
+    spell: Spell,
   ): SpellTarget[] {
-    const spell = this.spells[spellId];
-    const self = spell.range === 'self' && !spell.area;
+    const self = reachOf(spell) === 0 && !spell.area;
     const given = request.targets ?? (self ? [id] : []);
     const asked = given.map((target) => ({
       ...(typeof target === 'string' ? { id: target } : target),
@@ -480,17 +753,21 @@ export class Magic<C extends CombatState = CombatState> {
       target.distance ??=
         this.combat.distance(ctx.value, id, target.id) ?? TOUCH;
     }
-    if (spell.area) return asked;
-
-    const { count = 1, more = 0, repeat = false } = spell.targets ?? {};
     const { creature } = findCombatant(ctx.value, id);
-    const max = count + more * this.growth(spell, level, creature, source);
+    const { area, chain, targets = {} } = spell;
+    const { count = 1, more = 0, repeat = false, object } = targets;
+    const max = area
+      ? (area.chosen ?? Infinity)
+      : chain !== undefined
+        ? 1 + level
+        : count + more * this.growth(spell, level, creature, source);
     if (asked.length > max) {
       return ctx.refuse({
         code: 'combat.too-many-targets',
         detail: { count: asked.length, max },
       });
     }
+    if (area || (object && asked.length === 0)) return asked;
     if (asked.length === 0) throw new Error('A spell needs a target');
     if (self && asked.some((target) => target.id !== id)) {
       throw new Error('This spell is only for its caster');
@@ -512,7 +789,12 @@ export class Magic<C extends CombatState = CombatState> {
     { materials = false }: Pick<CastRequest, 'materials'>,
   ): void {
     const { components } = this.spells[spell];
-    const { gear, effects, wielded, creature } = findCombatant(ctx.value, id);
+    const caster = findCombatant(ctx.value, id);
+    const { gear, effects, wielded, creature } = caster;
+    const denied = deniedBy(caster, 'cast');
+    if (denied !== null) {
+      ctx.refuse({ code: 'combat.prevented', detail: { by: denied } });
+    }
     const lacks = (component: 'verbal' | 'somatic' | 'material') =>
       ctx.refuse({ code: 'combat.no-component', detail: { component } });
     const { armor, shield, training } = gear;
@@ -544,12 +826,16 @@ export class Magic<C extends CombatState = CombatState> {
 
   private checkTarget(
     ctx: Context<C>,
-    { attack, save, damage, targets, area }: Spell,
+    { attack, save, damage, targets, area, weapon, revives }: Spell,
     caster: Combatant,
     { id, distance = 0, cover, unseen }: SpellTarget,
   ): void {
     const target = findCombatant(ctx.value, id);
+    if (isAway(caster) !== isAway(target)) {
+      ctx.refuse({ code: 'combat.away', detail: { id } });
+    }
     if (target.dead) {
+      if (revives !== undefined) return;
       // An explosion does not choose.
       if (!area) ctx.refuse({ code: 'combat.dead', detail: { id } });
       return;
@@ -557,7 +843,7 @@ export class Magic<C extends CombatState = CombatState> {
     if (cover === 'total') {
       ctx.refuse({ code: 'combat.covered', detail: { target: id } });
     }
-    const harms = attack !== undefined || save !== undefined || damage;
+    const harms = attack || save || damage || weapon;
     const isCharmed = conditionsOf(caster).some(
       ({ condition, source }) => condition === 'charmed' && source === id,
     );
@@ -579,7 +865,7 @@ export class Magic<C extends CombatState = CombatState> {
     const source = MAGIC_RULES;
     const read = (ctx: Context<C>) => {
       const casting = ctx.value.pending.casting as Casting;
-      return { casting, spell: this.spells[casting.spell] };
+      return { casting, spell: this.shape(ctx.value, casting) };
     };
 
     pipeline.use({
@@ -655,12 +941,12 @@ export class Magic<C extends CombatState = CombatState> {
       middleware: async (ctx) => {
         const { casting, spell } = read(ctx);
         const { caster: id, way, resource, readied } = casting;
-        if (resource !== null) {
+        if (resource !== null && !this.isSpared(ctx.value, casting)) {
           valueOf(ctx, await combat.use(ctx, id, resource));
         }
         if (way === 'slot') this.markSlot(ctx, id);
         // The attack of a spell still has what its casting ends.
-        if (!spell.attack || readied !== undefined) {
+        if (!(spell.attack || spell.weapon) || readied !== undefined) {
           this.reveal(ctx, casting, spell);
         }
         await ctx.next();
@@ -673,6 +959,13 @@ export class Magic<C extends CombatState = CombatState> {
       order: castOrder.resolve,
       middleware: async (ctx) => {
         const { casting, spell } = read(ctx);
+        if (this.isFumbled(ctx.value, casting, spell)) {
+          ctx.update((draft) => {
+            const { pending } = draft as CombatState;
+            (pending.casting as Casting).fumbled = true;
+          });
+          return ctx.next();
+        }
         if (casting.readied !== undefined) {
           this.hold(ctx, casting);
           return ctx.next();
@@ -682,10 +975,131 @@ export class Magic<C extends CombatState = CombatState> {
           const { pending } = draft as CombatState;
           (pending.casting as Casting).outcomes = outcomes;
         });
-        if (spell.attack) this.reveal(ctx, casting, spell);
+        if (spell.attack || spell.weapon) this.reveal(ctx, casting, spell);
         await ctx.next();
       },
     });
+  }
+
+  /** Whether a slot comes back at once: see `recallsSlots`. */
+  private isSpared(
+    state: Readonly<C>,
+    { caster, way, level }: CastingPlan,
+  ): boolean {
+    const { effects } = findCombatant(state, caster);
+    const highest = Math.max(0, ...modifiersOf(effects, 'recallsSlots'));
+    return (
+      way === 'slot' &&
+      level <= highest &&
+      rollDice('1d4', this.combat.roller).total === level
+    );
+  }
+
+  /** Whether slowed gestures make a spell fail. */
+  private isFumbled(
+    state: Readonly<C>,
+    { caster }: CastingPlan,
+    { components }: Spell,
+  ): boolean {
+    const { effects } = findCombatant(state, caster);
+    const chances = Math.max(0, ...modifiersOf(effects, 'fumbles'));
+    return (
+      components.somatic === true &&
+      chances > 0 &&
+      rollDice('1d100', this.combat.roller).total <= chances
+    );
+  }
+
+  /** The spells that follow a hit, or that catch who falls. */
+  private registerStrikes(): void {
+    const { combat } = this;
+    const source = MAGIC_RULES;
+
+    combat.pipelines.attacked.use({
+      label: 'Spells that follow a hit',
+      source,
+      order: after(attackedOrder.react),
+      middleware: async (ctx) => {
+        await this.offerStrike(ctx);
+        await ctx.next();
+      },
+    });
+
+    combat.pipelines.fall.use({
+      label: 'Spells against a fall',
+      source,
+      order: fallOrder.react,
+      middleware: async (ctx) => {
+        const { id } = ctx.value.pending.fall as Fall;
+        for (const who of Object.keys(ctx.value.combatants)) {
+          if (await this.offer(ctx, who, 'fall', id)) break;
+        }
+        await ctx.next();
+      },
+    });
+
+    combat.pipelines.damage.use({
+      label: 'Dice that burst',
+      source,
+      order: after(damageOrder.roll),
+      middleware: async (ctx) => {
+        const { spell, parts } = ctx.value;
+        const added = spell?.bursts
+          ? burst(parts[0], spell.bursts, combat.roller)
+          : [];
+        if (added.length > 0) {
+          ctx.update((draft) => {
+            draft.parts[0].rolls.push(...added);
+          });
+        }
+        await ctx.next();
+      },
+    });
+  }
+
+  /** Offers who has just hit with a weapon to cast a spell on top of it. */
+  private async offerStrike(ctx: Context<C>): Promise<void> {
+    const { attack, test } = ctx.value.pending;
+    // That of a spell has no weapon.
+    if (!attack || !test?.weapon || !test.result?.success) return;
+    const { attacker: id, target } = attack.request;
+    const { decide } = this.combat;
+    const isMelee = !test.weapon.ranged;
+    for (const spell of this.reactionsOf(ctx.value, id, 'strike')) {
+      if (this.spells[spell].trigger?.melee && !isMelee) continue;
+      const { budget } = findCombatant(ctx.value, id);
+      const { current } = ctx.value.turn;
+      const isFree = budget.bonusAction && current === id;
+      if (!isFree && !isOutside(ctx.value)) return;
+      const ways = await this.waysTo(ctx, id, spell, [{ id: target }]);
+      if (ways.size === 0) continue;
+      const question = {
+        creature: id,
+        source: spell,
+        options: [...ways.keys()],
+        min: 1,
+        max: 1,
+      };
+      const chosen = await ask(decide, 'choice', question, ctx.signal);
+      if (!chosen) continue;
+      await this.cast(ctx, id, spell, ways.get(chosen[0]));
+    }
+  }
+
+  /** The ways a creature could cast a spell now, by what each one uses. */
+  private async waysTo(
+    ctx: Context<C>,
+    id: string,
+    spell: string,
+    targets: SpellTarget[],
+  ): Promise<Map<string, CastRequest>> {
+    const ways = new Map<string, CastRequest>();
+    for (const [name, way] of waysOf(findCombatant(ctx.value, id), spell)) {
+      const request = { ...way, targets };
+      if (!ways.has(name) && (await this.isPossible(ctx, id, spell, request)))
+        ways.set(name, request);
+    }
+    return ways;
   }
 
   /** The spells that a creature may cast when something happens to it. */
@@ -810,13 +1224,8 @@ export class Magic<C extends CombatState = CombatState> {
     if (!statusOf(findCombatant(ctx.value, id)).reaction) return null;
     for (const spell of this.reactionsOf(ctx.value, id, on, named)) {
       const isSelf = this.spells[spell].range === 'self';
-      const targets = isSelf ? [id] : [this.lineTo(ctx.value, id, because)];
-      const ways = new Map<string, CastRequest>();
-      for (const [name, way] of waysOf(findCombatant(ctx.value, id), spell)) {
-        const request = { ...way, targets };
-        if (!ways.has(name) && (await this.isPossible(ctx, id, spell, request)))
-          ways.set(name, request);
-      }
+      const targets = [this.lineTo(ctx.value, id, isSelf ? id : because)];
+      const ways = await this.waysTo(ctx, id, spell, targets);
       const [first] = ways.keys();
       if (first === undefined) continue;
 
@@ -866,6 +1275,7 @@ export class Magic<C extends CombatState = CombatState> {
 
   /** What is known of the line from a creature to who it reacts to. */
   private lineTo(state: Readonly<C>, id: string, to: string): SpellTarget {
+    if (id === to) return { id, distance: 0 };
     const line = this.map?.line(state, id, to);
     if (line) return { id: to, ...line };
     const { test, attack, casting } = state.pending;
@@ -916,6 +1326,16 @@ export class Magic<C extends CombatState = CombatState> {
     this.combat.endOn(ctx, caster, 'casts');
   }
 
+  /** Ends a spell of a creature, wherever it is. */
+  private renounce(ctx: Context<C>, id: string, spell: string): void {
+    for (const other of Object.keys(ctx.value.combatants)) {
+      this.combat.change(ctx, other, (value) => endEffect(value, spell, id));
+    }
+    for (const key of this.map?.areasOf(ctx.value, id, spell) ?? []) {
+      this.map?.end(ctx, key);
+    }
+  }
+
   /** What the spell does to each target. */
   private async resolve(
     ctx: Context<C>,
@@ -924,10 +1344,16 @@ export class Magic<C extends CombatState = CombatState> {
   ): Promise<SpellOutcome[]> {
     const { caster: id, spell: on } = casting;
     const { lasting } = spell;
+    if (spell.once) this.renounce(ctx, id, on);
     if (spell.concentration) {
       const until = untilOf(ctx.value, id, spell);
       const onCreatures = spell.effect !== undefined && !lasting;
-      concentrate(this.combat, ctx, id, { on, until, onCreatures });
+      // For what it does again.
+      const data = spell.again && {
+        ...planOf(casting),
+        targets: casting.targets.map((target) => target.id),
+      };
+      concentrate(this.combat, ctx, id, { on, until, onCreatures, data });
     }
     const { aimedAt } = casting;
     if (aimedAt !== undefined) {
@@ -949,76 +1375,209 @@ export class Magic<C extends CombatState = CombatState> {
     ctx: Context<C>,
     casting: Casting,
     spell: Spell,
+    { until }: { until?: Until | null } = {},
   ): Promise<SpellOutcome[]> {
-    const { combat } = this;
-    const { caster: id, level } = casting;
+    const { caster: id, level, spell: name } = casting;
     const { creature } = findCombatant(ctx.value, id);
     const source = this.sourceOf(ctx.value, casting);
     const times = this.growth(spell, level, creature, source);
-    const until = untilOf(ctx.value, id, spell);
 
-    const { types } = spell.targets ?? {};
-    const reached = casting.targets.filter((target) => {
-      const { dead, creature: victim } = findCombatant(ctx.value, target.id);
-      return !dead && (!types || types.includes(victim.type ?? 'humanoid'));
-    });
-    const parts = (spell.damage ?? []).map((one) => ({
-      dice: grown(one, times),
-      type: one.type,
-    }));
-    const mark: SpellMark = { id: casting.spell, level };
+    const reached: SpellTarget[] = [];
+    const lost = new Set<string>();
+    for (const target of casting.targets) {
+      if (!isOpen(spell, findCombatant(ctx.value, target.id))) continue;
+      const isAimed = spell.damage && !spell.area && !spell.attack;
+      if (
+        lost.has(target.id) ||
+        (isAimed && (await this.combat.isWarded(ctx, id, target.id)))
+      ) {
+        lost.add(target.id);
+      } else reached.push(target);
+    }
+    const modifier = abilityModifier(creature.abilities[casting.ability]);
+    const parts = (spell.damage ?? [])
+      .map(({ type, types, bursts, ability, ...dice }) => ({
+        dice: plus(grown(dice, times), ability ? modifier : 0),
+        type,
+        types,
+        bursts: bursts ? Math.max(0, modifier) : 0,
+      }))
+      .filter(({ dice }) => dice.count > 0 || dice.modifier !== 0);
+    const mark: SpellMark = { id: name, level };
     const work = { casting, spell, parts, mark, reached };
 
     let outcomes: SpellOutcome[];
-    if (spell.attack) outcomes = await this.strike(ctx, work);
+    if (spell.weapon) outcomes = await this.swing(ctx, work);
+    else if (spell.attack) outcomes = await this.strike(ctx, work);
     else if (spell.save) outcomes = await this.force(ctx, work);
     else outcomes = await this.bestow(ctx, work, times);
 
-    // Lost meanwhile, even by who paralyzes itself, it holds nothing any more.
-    const isLost = () =>
-      spell.concentration === true &&
-      concentrationOf(findCombatant(ctx.value, id))?.data['on'] !==
-        casting.spell;
-    if (spell.prone) {
-      for (const { id: target, affected } of outcomes) {
-        const { dead } = findCombatant(ctx.value, target);
-        if (affected && !dead) await combat.knockProne(ctx, target);
-      }
+    const affected = new Set(
+      outcomes.flatMap((one) => (one.affected ? [one.id] : [])),
+    );
+    await this.overwhelm(ctx, work, affected);
+    const trace = {
+      ...planOf(casting),
+      modifier,
+      times,
+    };
+    for (const target of affected) {
+      if (!spell.effect) break;
+      await this.leave(ctx, work, target, spell.effect, trace, until);
     }
-    if (spell.effect) {
-      for (const target of new Set(
-        outcomes.flatMap((one) => (one.affected ? [one.id] : [])),
-      )) {
-        if (isLost()) break;
-        if (findCombatant(ctx.value, target).dead) continue;
-        const { ability, repeat } = spell.save ?? {};
-        combat.apply(ctx, target, {
-          ...spell.effect,
-          id: casting.spell,
-          source: id,
-          until,
-          level,
-          ...(ability &&
-            repeat && {
-              save: {
-                ability,
-                difficulty: casting.difficulty,
-                phase: repeat,
-              },
-            }),
-          ...(spell.concentration && { heldBy: id }),
-        });
-      }
+    for (const { id: target, test } of outcomes) {
+      if (!spell.resisted || affected.has(target) || !test) continue;
+      const lasts = { turn: 'start' as const };
+      const data = { ...spell.resisted.data, resisted: true };
+      const effect = { ...spell.resisted, lasts, data };
+      await this.leave(ctx, work, target, effect, trace);
     }
     // Everyone resisted.
     if (spell.concentration && spell.effect && holdsNothing(ctx.value, id)) {
-      endConcentration(combat, ctx, id);
+      endConcentration(this.combat, ctx, id);
     }
+    this.map?.dispel(ctx);
     // Then those it does nothing to.
     const missed = casting.targets
       .filter((target) => !reached.includes(target))
       .map((target) => nothing(target.id));
-    return [...outcomes, ...missed];
+    const next = spell.then
+      ? await this.goThrough(ctx, casting, spell, affected)
+      : [];
+    return [...outcomes, ...missed, ...next];
+  }
+
+  /** The second part of a spell. */
+  private goThrough(
+    ctx: Context<C>,
+    casting: Casting,
+    { id, level, school, classes, components, definition, ...spell }: Spell,
+    affected: ReadonlySet<string>,
+  ): Promise<SpellOutcome[]> {
+    const { around, ...deeds } = spell.then as NonNullable<Spell['then']>;
+    const [first] = casting.targets;
+    const targets: SpellTarget[] =
+      around === undefined
+        ? [...affected].map((target) => ({ id: target }))
+        : (this.map?.near(ctx.value, first.id, around) ??
+          [first.id, ...(casting.near ?? [])].map((target) => ({
+            id: target,
+          })));
+    const { concentration, duration } = spell;
+    return this.reach(
+      ctx,
+      { ...casting, targets },
+      {
+        ...{ id, level, school, classes, components, definition },
+        ...{ range: 'self', concentration, duration },
+        // Nobody chooses who is in the burst.
+        ...(around !== undefined && {
+          area: { shape: 'sphere', size: around },
+        }),
+        ...deeds,
+      },
+    );
+  }
+
+  /** What a spell does at once to those it affects, besides the damage. */
+  private async overwhelm(
+    ctx: Context<C>,
+    { spell, casting }: Work,
+    affected: ReadonlySet<string>,
+  ): Promise<void> {
+    const { combat } = this;
+    const { prone, push, disarms, distracts, hurries } = spell;
+    for (const target of affected) {
+      if (findCombatant(ctx.value, target).dead) continue;
+      if (push !== undefined) {
+        await combat.push(ctx, target, casting.caster, push);
+      }
+      if (prone) await combat.knockProne(ctx, target);
+      if (disarms) {
+        combat.change(ctx, target, (value) => ({ ...value, wielded: [] }));
+      }
+      if (distracts) endConcentration(combat, ctx, target);
+      if (hurries) {
+        combat.change(ctx, target, ({ budget, ...value }) => ({
+          ...value,
+          budget: { ...budget, dashes: budget.dashes + 1 },
+        }));
+      }
+    }
+  }
+
+  /** Puts the effect of a spell on a creature. */
+  private async leave(
+    ctx: Context<C>,
+    { casting, spell, mark }: Work,
+    target: string,
+    { lasts, ...effect }: SpellEffect,
+    trace: ActiveEffect['data'],
+    until?: Until | null,
+  ): Promise<void> {
+    const { combat } = this;
+    const { caster: id, difficulty } = casting;
+    // Lost meanwhile, even by who paralyzes itself, it holds nothing any more.
+    if (
+      findCombatant(ctx.value, target).dead ||
+      (spell.concentration &&
+        concentrationOf(findCombatant(ctx.value, id))?.data['on'] !== mark.id)
+    ) {
+      return;
+    }
+    const { ability, repeat } = spell.save ?? {};
+    const { definition, again, undone } = spell;
+    const { data } = effect;
+    const input = {
+      ...effect,
+      id: mark.id,
+      source: id,
+      until:
+        until !== undefined
+          ? until
+          : untilOf(ctx.value, id, lasts ? { duration: lasts } : spell, target),
+      level: mark.level,
+      // For what reads it later.
+      data: definition || again || undone ? { ...trace, ...data } : data,
+      ...(ability &&
+        repeat && { save: { ability, difficulty, phase: repeat } }),
+      ...(spell.concentration && { heldBy: id }),
+    };
+    const run = await combat.resize(ctx, target, input);
+    // Without the room for its new size, it keeps its own.
+    if (run.status === 'failure') {
+      const { grows, ...modifiers } = effect.modifiers as Modifiers;
+      if (grows === undefined) ctx.refuse(run.reason);
+      combat.apply(ctx, target, { ...input, modifiers });
+    }
+  }
+
+  /** An attack with a weapon, that the spell guides. */
+  private async swing(
+    ctx: Context<C>,
+    { casting, spell, parts, reached }: Work,
+  ): Promise<SpellOutcome[]> {
+    const { caster: attacker, ability } = casting;
+    const weapon = casting.weapon as string;
+    const type = spell.weapon?.type;
+    const outcomes: SpellOutcome[] = [];
+    for (const { id: target, distance = TOUCH, ...line } of reached) {
+      const { cover, unseen, situation } = line;
+      const request = {
+        ...{ attacker, target, weapon, ability, situation },
+        cost: null,
+        added: parts.map((part) => ({ dice: part.dice, type: part.type })),
+        ...(type && { damageType: type }),
+      };
+      const { test, damage } = valueOf(
+        ctx,
+        await (this.map?.attack(ctx, request) ??
+          this.combat.attack(ctx, { ...request, distance, cover, unseen })),
+      );
+      const affected = test?.result?.success === true;
+      outcomes.push({ ...nothing(target), affected, test, damage });
+    }
+    return outcomes;
   }
 
   /** An attack roll for each target or ray. */
@@ -1029,7 +1588,9 @@ export class Magic<C extends CombatState = CombatState> {
     const { combat } = this;
     const { caster: id, ability } = casting;
     const kind = spell.attack as 'melee' | 'ranged';
+    const { splash = false, chain, drains } = spell;
     const outcomes: SpellOutcome[] = [];
+    let last: SpellOutcome | null = null;
     for (const { distance = TOUCH, ...target } of reached) {
       const victim = findCombatant(ctx.value, target.id);
       // Killed by the ray before.
@@ -1037,6 +1598,12 @@ export class Magic<C extends CombatState = CombatState> {
         outcomes.push(nothing(target.id));
         continue;
       }
+      if (
+        chain !== undefined &&
+        last &&
+        !this.leapsTo(ctx, last, target.id, chain)
+      )
+        break;
       const test = spellAttackTest(findCombatant(ctx.value, id), victim, {
         ...target,
         kind,
@@ -1047,22 +1614,42 @@ export class Magic<C extends CombatState = CombatState> {
       const made = valueOf(ctx, await combat.strike(ctx, test));
       combat.endOn(ctx, id, 'attacks');
       const affected = made.result?.success === true;
+      const bursts = parts[0]?.bursts;
       const damage =
-        affected && parts.length > 0
+        (affected || splash) && parts.length > 0
           ? valueOf(
               ctx,
               await combat.damage(ctx, {
                 target: target.id,
                 attacker: id,
                 critical: made.result?.critical,
-                spell: { ...mark, hit: true },
+                spell: { ...mark, hit: affected, ...(bursts && { bursts }) },
+                halved: affected ? [] : ['miss'],
                 parts,
               }),
             )
           : null;
-      outcomes.push({ ...nothing(target.id), affected, test: made, damage });
+      const taken = damage?.result?.total ?? 0;
+      if (drains && taken > 1) {
+        const bonuses = [{ label: mark.id, value: Math.floor(taken / 2) }];
+        valueOf(ctx, await combat.heal(ctx, { target: id, bonuses }));
+      }
+      last = { ...nothing(target.id), affected, test: made, damage };
+      outcomes.push(last);
     }
     return outcomes;
+  }
+
+  /** Whether an attack goes on to another target: two dice are the same. */
+  private leapsTo(
+    ctx: Context<C>,
+    { id, damage }: SpellOutcome,
+    to: string,
+    within: number,
+  ): boolean {
+    const rolls = damage?.parts[0].rolls ?? [];
+    const distance = this.combat.distance(ctx.value, id, to) ?? 0;
+    return new Set(rolls).size < rolls.length && distance <= within;
   }
 
   /** A saving throw for each target, against one roll of the damage. */
@@ -1077,6 +1664,7 @@ export class Magic<C extends CombatState = CombatState> {
       ability,
       half = false,
       ignoresCover,
+      mode,
     } = spell.save as NonNullable<Spell['save']>;
     const save = {
       ability,
@@ -1087,13 +1675,27 @@ export class Magic<C extends CombatState = CombatState> {
       ],
       spell: mark,
     };
-    const targets = reached.map(({ id, cover, situation }) => {
+    const targets = reached.map(({ id, cover, situation, willing }) => {
       const shelter =
         cover && cover !== 'total' && ability === 'dexterity' && !ignoresCover
           ? [coverBonus(cover)]
           : [];
       const bonuses = [...(situation?.bonuses ?? []), ...shelter];
-      return { id, situation: { ...situation, bonuses } };
+      // Nobody resists its own spell, unless it harms.
+      const isWilling =
+        willing ?? (id === casting.caster && !spell.area && !spell.damage);
+      const changed = mode?.(findCombatant(ctx.value, id));
+      return {
+        id,
+        situation: {
+          ...situation,
+          bonuses,
+          ...(changed && {
+            [changed]: [...(situation?.[changed] ?? []), mark.id],
+          }),
+          ...(isWilling && { automatic: 'failure' as const }),
+        },
+      };
     });
     if (parts.length > 0) {
       const done = valueOf(
@@ -1141,7 +1743,9 @@ export class Magic<C extends CombatState = CombatState> {
         continue;
       }
       const outcome: SpellOutcome = { ...nothing(target), affected: true };
-      if (parts.length > 0) {
+      if (spell.trigger?.on === 'strike') {
+        this.strengthen(ctx, parts, target);
+      } else if (parts.length > 0) {
         // The darts strike together: one wound.
         const darts = reached.filter((one) => one.id === target);
         outcome.damage = valueOf(
@@ -1154,7 +1758,27 @@ export class Magic<C extends CombatState = CombatState> {
           }),
         );
       }
-      const { healing, temporary } = spell;
+      const { healing, temporary, revives, stabilizes, cures, lifts } = spell;
+      if (revives !== undefined) {
+        combat.change(ctx, target, (value) => revive(value, revives));
+      }
+      if (stabilizes) combat.change(ctx, target, stabilize);
+      for (const condition of cures ?? []) {
+        combat.change(ctx, target, (value) =>
+          hasCondition(value, condition)
+            ? removeCondition(value, condition)
+            : value,
+        );
+      }
+      if (lifts) {
+        const { effects } = findCombatant(ctx.value, target);
+        for (const { id: curse, source, data } of effects) {
+          if (data['curse'] !== true) continue;
+          combat.change(ctx, target, (value) =>
+            endEffect(value, curse, source),
+          );
+        }
+      }
       if (healing) {
         const { abilities } = findCombatant(ctx.value, id).creature;
         outcome.healing = valueOf(
@@ -1175,6 +1799,21 @@ export class Magic<C extends CombatState = CombatState> {
       outcomes.push(outcome);
     }
     return outcomes;
+  }
+
+  /** Adds the damage of a spell to that of the attack it follows. */
+  private strengthen(ctx: Context<C>, parts: Work['parts'], target: string) {
+    const { type: victim = 'humanoid' } = findCombatant(
+      ctx.value,
+      target,
+    ).creature;
+    const added = parts
+      .filter(({ types }) => !types || types.includes(victim))
+      .map(({ dice, type }) => ({ dice, type }));
+    ctx.update((draft) => {
+      const { request } = (draft as CombatState).pending.attack as Attack;
+      request.added = [...(request.added ?? []), ...added];
+    });
   }
 
   /**
@@ -1266,7 +1905,11 @@ function checkSlot<C extends CombatState>(
 interface Work {
   casting: Casting;
   spell: Spell;
-  parts: { dice: Dice; type: NonNullable<Spell['damage']>[number]['type'] }[];
+  parts: (Pick<SpellDamage, 'type' | 'types'> & {
+    dice: Dice;
+    /** How many dice may be added. */
+    bursts: number;
+  })[];
   mark: SpellMark;
   /** The targets that it may affect. */
   reached: SpellTarget[];
@@ -1280,7 +1923,58 @@ const nothing = (id: string): SpellOutcome => ({
   healing: null,
 });
 
-const reachOf = ({ range }: Spell): number => {
+const plus = ({ modifier, ...dice }: Dice, added: number): Dice => ({
+  ...dice,
+  modifier: modifier + added,
+});
+
+/** The option of a casting; the first one by default. */
+function chosenOption(
+  { id, options }: Spell,
+  asked: string | undefined,
+): string | undefined {
+  const { [0]: first } = Object.keys(options ?? {});
+  const option = asked ?? first;
+  if (option !== undefined && !Object.hasOwn(options ?? {}, option)) {
+    throw new Error(`"${id}" has no option "${option}"`);
+  }
+  return option;
+}
+
+/** Whether a spell can do something to a creature. */
+function isOpen(
+  { targets, immune, revives, stabilizes }: Spell,
+  target: Combatant,
+): boolean {
+  const { dead, creature, hitPoints } = target;
+  const { types } = targets ?? {};
+  return (
+    dead === (revives !== undefined) &&
+    !(stabilizes && hitPoints.current > 0) &&
+    (!types || types.includes(creature.type ?? 'humanoid')) &&
+    !immune?.(target)
+  );
+}
+
+/** The dice that the highest ones give, up to a number, theirs included. */
+function burst(
+  { dice: { faces }, rolls }: DamagePart,
+  most: number,
+  roller: Roller,
+): number[] {
+  const added: number[] = [];
+  let waiting = rolls.filter((roll) => roll === faces).length;
+  while (waiting > 0 && added.length < most) {
+    const { total } = rollDice(`1d${faces}`, roller);
+    added.push(total);
+    waiting += total === faces ? 0 : -1;
+  }
+  return added;
+}
+
+const reachOf = ({ range, trigger, weapon }: Spell): number => {
+  // As far as the attack.
+  if (weapon || trigger?.on === 'strike') return Infinity;
   if (range === 'self') return 0;
   return range === 'touch' ? TOUCH : range;
 };
@@ -1312,14 +2006,15 @@ function knows(
 export function untilOf(
   state: Readonly<CombatState>,
   caster: string,
-  { duration }: Spell,
+  { duration }: Pick<Spell, 'duration'>,
+  target = caster,
 ): Until | null {
-  if (!duration) return null;
+  if (!duration || duration === 'dispelled') return null;
   if (!('turn' in duration)) return lasting(duration);
   if (isOutside(state)) return { seconds: ROUND };
-  return {
-    id: caster,
-    round: nextRoundOf(state, caster),
-    phase: duration.turn,
-  };
+  const { turn: phase, of } = duration;
+  const { current, round } = state.turn;
+  if (phase === 'this') return { id: current as string, round, phase: 'end' };
+  const id = of === 'target' ? target : caster;
+  return { id, round: nextRoundOf(state, id), phase };
 }

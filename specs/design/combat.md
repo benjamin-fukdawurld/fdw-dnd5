@@ -1,6 +1,6 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos. Le lot 9 y ajoute l'action Magie et la concentration (étape 1), puis le jet d'attaque auquel la cible réagit (étape 3).
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos. Le lot 9 y ajoute l'action Magie et la concentration (étape 1), puis le jet d'attaque auquel la cible réagit (étape 3). Le lot 10, étape 1, y ajoute ce que changent les sorts des niveaux 0 à 3.
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -206,3 +206,7 @@ passTime(combat, ctx, id, duration): void;
 - **La concentration est ici, et non dans `magic`** : ce sont les dégâts, la mort et le temps qui la rompent. Le [design de `magic`](magic.md) dit pourquoi elle est un effet.
 - **La marque d'un sort (`spell`) suit les tests et les dégâts**, avec son identifiant et son niveau, pour les capacités qui n'aident que les sorts, ou aussi les sorts.
 - **Tout jet d'attaque passe par `strike`**, avec une arme ou un sort, puis par le pipeline `attacked`. `onAttacked` y lit et y change `pending.test`, et non plus l'attaque d'une arme : Bouclier vaut donc contre les deux.
+- **Viser et tomber ont leur pipeline** (`aim`, `fall`), sur tout l'état : Sanctuaire fait perdre l'attaque ou le sort avant le jet, Chute de plume se lance avant les dégâts. `strike` demande `aim` tout seul ; un sort sans jet d'attaque appelle `isWarded`.
+- **Une cible sur un autre plan est un refus** (`combat.away`), dans les deux sens. Une zone la laisse de côté.
+- **Un effet dépensé avec un jet s'écrit dans `spent`**, comme une ressource (`{ effect }`) : le combat le marque quand le jet est appliqué, jamais avant.
+- **Les points de vie maximum suivent les effets dans `change`** : ce qui monte en donne autant, ce qui redescend n'en retire qu'au-dessus du maximum.

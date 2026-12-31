@@ -25,6 +25,7 @@ const references = [
   ['srd', 'mounts'],
   ['srd', 'poisons'],
   ['srd', 'species'],
+  ['srd', 'spell-texts'],
   ['srd', 'spells'],
   ['srd', 'spills'],
   ['srd', 'tools'],

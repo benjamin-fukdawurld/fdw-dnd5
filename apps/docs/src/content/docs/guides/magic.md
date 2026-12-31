@@ -5,7 +5,7 @@ sidebar:
   order: 13
 ---
 
-`@fdw-dnd5/magic` casts spells in a [fight](/fdw-dnd5/guides/combat/), or out of it. The spells are data, given by your game; [`@fdw-dnd5/srd/spells`](#the-spells) has some to start with.
+`@fdw-dnd5/magic` casts spells in a [fight](/fdw-dnd5/guides/combat/), or out of it. The spells are data, given by your game; [`@fdw-dnd5/srd/spells`](#the-spells) has those of the SRD.
 
 ```ts
 import { Magic, spellSlots } from '@fdw-dnd5/magic';
@@ -74,6 +74,9 @@ const issues = preparationIssues(source, ['fireball', 'magic-missile'], {
 | `materials`    | The caster has the materials themselves; your game removes those that are consumed | `false`: only the focus           |
 | `source`       | Which entry of `spellcasting`                                                      | The first one that has the spell  |
 | `aimedAt`      | The key of an area of the map, in place of `targets`, for a spell that dispels     | None                              |
+| `option`       | One of the `options` of the spell: a type of damage, an order, an ability          | The first one                     |
+| `weapon`       | The id of the weapon it is cast with, as True Strike, or on, as Magic Weapon       | None                              |
+| `near`         | Who is around the target, for a spell that bursts there, without a map             | Nobody                            |
 
 The distance of a target is that of the map, or 5 feet without a map: give it then. For an area, your game says who is inside: [`creaturesIn`](/fdw-dnd5/guides/space/#areas-of-effect) finds them. For darts or rays, fewer targets than darts share them in turn.
 
@@ -94,7 +97,7 @@ A higher slot makes the spell stronger by itself. So does the level of the caste
 | `combat.too-many-targets`                                         | More than the spell takes at this level          |
 | `combat.out-of-range`, `.covered`, `.unseen`, `.charmed`, `.dead` | The target                                       |
 
-A creature that the spell cannot affect is no refusal: the slot is used, and nothing happens to it. Whether a target is willing is up to your game.
+A target with `willing: true` does not resist. A creature that the spell cannot affect is no refusal: the slot is used, and nothing happens to it. Whether a target is willing is up to your game.
 
 ## Concentration
 
@@ -112,11 +115,14 @@ What the spell did ends with it. For something else than a spell, `concentrate(c
 
 `Magic` offers a spell cast as a reaction when its moment comes. The `decide` of the `Combat` answers: first a `reaction`, then a `choice` when several slots could pay for it.
 
-| Spell          | When it is offered                                                    |
-| -------------- | --------------------------------------------------------------------- |
-| Shield         | An attack hits, by weapon or by spell, or a Magic Missile is about to |
-| Counterspell   | Someone in sight, within 60 feet, casts a spell with components       |
-| Hellish Rebuke | Someone in sight, within 60 feet, has just dealt damage               |
+| Spell          | When it is offered                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| Shield         | An attack hits, by weapon or by spell, or a Magic Missile is about to                             |
+| Counterspell   | Someone in sight, within 60 feet, casts a spell with components                                   |
+| Hellish Rebuke | Someone in sight, within 60 feet, has just dealt damage                                           |
+| Feather Fall   | Someone, itself included, is about to be hurt by a [fall](/fdw-dnd5/guides/combat/#jump-and-fall) |
+
+The smites, and Ensnaring Strike, are offered in the same way right after a hit in the caster's own turn, for its bonus action: a `choice` of the slot. Their damage is added to that of the attack.
 
 Only a spell that can really be cast is offered: a reaction left, a slot, a free hand, the range. Without a map, the distance to a target is the one of the request.
 
@@ -132,6 +138,26 @@ A Bless ends on this target only; its other targets keep it. On a map, the area 
 
 ```ts
 await magic.cast(ctx, 'mira', 'dispel-magic', { aimedAt: 'fog-cloud:orc' });
+```
+
+## Use a spell again
+
+Some spells do something on each turn as long as they last: Spiritual Weapon strikes, Call Lightning calls another bolt, Hex goes to another creature.
+
+```ts
+await magic.cast(ctx, 'mira', 'spiritual-weapon', { targets: ['orc'] });
+// On her next turn, for a bonus action and no slot:
+await magic.again(ctx, 'mira', 'spiritual-weapon', { targets: ['goblin'] });
+```
+
+It takes the `targets`, the `distance` and the `option` of a casting. `combat.no-follow-up` when the spell is over, or when it costs nothing and was already used in this turn. `MapMagic` has the same method, with its `at`.
+
+`magic.undo(ctx, id, spell, { target })` is for who suffers it: it takes the action to tear the vines of Entangle, to shake a sleeper or to see through an illusion, on itself or on someone within 5 feet. It gives back the check, or `null` when none is needed.
+
+Haste gives an action of its own. `hasten`, of `@fdw-dnd5/srd/spells`, plays it once a turn:
+
+```ts
+await hasten(ctx, combat, 'mira', (inner) => combat.dash(inner, 'mira'));
 ```
 
 ## Take more than an action
@@ -170,14 +196,15 @@ if (run.status === 'success') run.value.area; // 'fog-cloud:mira', in `space.are
 
 The request is that of `Magic`, without `distance`, and with:
 
-| In the request | What it says                                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `targets`      | Ids, or `{ id, situation }`; not for an area                                                                               |
-| `at`           | Where the area starts, or what a cone, a cube or a line from the caster points to: a point of the grid, or a creature's id |
-| `toward`       | Where a wall or a cube goes from there; away from the caster by default                                                    |
-| `length`       | Of a wall, when it is shorter than it could be                                                                             |
-| `side`         | The side that a wall burns, `'left'` or `'right'`, seen from its origin                                                    |
-| `spared`       | Those that the caster keeps out of it, for a spell that allows it                                                          |
+| In the request | What it says                                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets`      | Ids, or `{ id, situation }`; not for an area                                                                                                       |
+| `at`           | Where Misty Step leads, where the area starts, or what a cone, a cube or a line from the caster points to: a point of the grid, or a creature's id |
+| `toward`       | Where a wall or a cube goes from there; away from the caster by default                                                                            |
+| `length`       | Of a wall, when it is shorter than it could be                                                                                                     |
+| `side`         | The side that a wall burns, `'left'` or `'right'`, seen from its origin                                                                            |
+| `spared`       | Those that the caster keeps out of it, for a spell that allows it                                                                                  |
+| `on`           | Who carries the object that Light, Darkness or Daylight starts from: the area moves with it                                                        |
 
 - A wall in the way of a point stops the area on its near side.
 - `magic.move(ctx, id, spell, to)` moves what can be, for the action it takes: `combat.too-far`, or `combat.no-area` when nothing is left.
@@ -209,12 +236,17 @@ const frostLance: Spell = {
 const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 ```
 
+- `options` changes some of it by what the caster chooses, and `from` by the level of the slot, or that of the caster for a cantrip.
+- `again` is what [`magic.again`](#use-a-spell-again) does, with its `cost`; `undone`, who may end the effect, and with which check.
+- `then` is done next, to those it affected or to whoever is `around` the target.
 - `more` is added for each level of the slot above that of the spell, or each time a cantrip grows. `targets.more` does the same for the number of targets.
-- `duration` is a time, or the start or the end of the next turn of the caster.
-- `prone` makes who it affects fall.
-- `lasting` keeps the `area` on the map: `on`, when the spell acts (`appear`, `enter`, `start`, `end`), how often with `limit`, the `terrain`, the `light` or the `dark` it makes, what a creature has `inside`, and what it takes to move it (`moves`).
+- `duration` is a time, `'dispelled'`, or the start or the end of the next turn of the caster, or of the target with `of: 'target'`.
+- `prone` makes who it affects fall, `push` pushes it away, `disarms` and `distracts` make it lose its weapons or its concentration.
+- `cures`, `lifts`, `stabilizes` and `revives` undo conditions, curses and death.
+- `targets.object` is for a spell cast at a thing or a place: nobody is asked for.
+- `lasting` keeps the `area` on the map: `on`, when the spell acts (`appear`, `enter`, `step`, `start`, `end`), how often with `limit`, the `terrain`, the `light` or the `dark` it makes, what a creature has `inside`, and what it takes to move it (`moves`).
 - `save.repeat` lets the target try again at each of its turns.
-- `trigger`, with `time: 'reaction'`, says when the spell is offered: `{ on: 'hit' }`, `'hurt'` or `'casting'`. Without it, your game casts it at the right moment.
+- `trigger`, with `time: 'reaction'`, says when the spell is offered: `{ on: 'hit' }`, `'hurt'`, `'casting'`, `'fall'`, or `'strike'` for a bonus action after a hit. Without it, your game casts it at the right moment.
 - `counters` makes the casting that it reacts to fail; `dispels` ends the spells on its target.
 - `definition` makes the effect act on the rolls, as any [definition](/fdw-dnd5/guides/combat/#effects). `endsOn: ['targeted']` ends it with the next attack roll against its bearer.
 
@@ -222,6 +254,20 @@ A middleware on `magic.pipeline` acts on every casting, which is in `pending.cas
 
 ## The spells
 
-`SPELLS` has Bless, Counterspell, Cure Wounds, Darkness, Daylight, Detect Magic, Dispel Magic, Eldritch Blast, False Life, Fire Bolt, Fireball, Fog Cloud, Grease, Guiding Bolt, Healing Word, Hellish Rebuke, Hold Person, Invisibility, Magic Missile, Moonbeam, Sacred Flame, Shield, Shield of Faith, Spirit Guardians and Wall of Fire, with `SPELL_NAMES` in English and French.
+`SPELLS` has every cantrip and every spell of levels 1 to 3 of the SRD, and Wall of Fire, with `SPELL_NAMES` in English and French. A spell does by itself what the rules can count: rolls, damage, conditions, areas, light, speeds.
 
-Not there yet: the other spells of the SRD, some of which a lineage gives; a wall in a ring; how many spells each class prepares.
+For the rest, `SPELL_TEXTS` has the words of the SRD, in English:
+
+```ts
+import { SPELL_TEXTS } from '@fdw-dnd5/srd/spell-texts';
+
+SPELL_TEXTS['silent-image']; // 'You create the image of an object, …'
+```
+
+- **Some spells do nothing by themselves**: Prestidigitation, Identify, Augury, Sending… Casting one takes its action, its slot and its components, and starts its concentration. Your game plays the text.
+- **Some leave a part of it**: where a creature that flees goes, what a Suggestion says, when a Glyph of Warding goes off. `magic.affect` then plays the glyph.
+- A spell without a text is wholly done by the rules.
+
+Those that make a creature appear, as Find Familiar or Animate Dead, wait for the stat blocks of the monsters: until then, your game adds the creature.
+
+Not there yet: the other spells of levels 4 to 9; a wall in a ring; how many spells each class prepares.

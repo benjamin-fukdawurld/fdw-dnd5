@@ -163,7 +163,7 @@ const key = space.areas.add(ctx, {
 });
 ```
 
-**Quand elle agit.** `enter` : une créature y entre, même poussée, ou la zone entre dans son espace. `start` et `end` : le début et la fin du tour de qui est dedans. `limit` les compte : une fois par tour en tout (`turn`), ou seulement la première entrée du tour (`entry`) ; à chaque fois par défaut. Ce qui arrive à qui est déjà là quand elle apparaît revient à ce qui la fait apparaître.
+**Quand elle agit.** `enter` : une créature y entre, même poussée, ou la zone entre dans son espace. `step` : qui est dedans avance d'une case. `start` et `end` : le début et la fin du tour de qui est dedans. `limit` les compte : une fois par tour en tout (`turn`), ou seulement la première entrée du tour (`entry`) ; à chaque fois par défaut. Ce qui arrive à qui est déjà là quand elle apparaît revient à ce qui la fait apparaître.
 
 | Champ     | Effet                                                                                                                      |
 | --------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -171,7 +171,10 @@ const key = space.areas.add(ctx, {
 | `dark`    | Une obscurité magique : ni lumière ni vision dans le noir ne la traverse, seules la vision véritable et la vision aveugle  |
 | `light`   | `'dim'` ou `'bright'` ; avec `glow`, une lumière faible sur autant de pieds autour d'une sphère                            |
 | `level`   | Celui de son sort. `dispels` est le plus haut niveau auquel elle met fin là où lumière et obscurité se touchent            |
+| `sheds`   | La lumière vive (`bright`) et faible (`dim`) autour de son origine, en pieds, comme l'une des `lights`                     |
+| `follows` | La créature qu'elle suit, `{ id, x, y }`, et à quelle distance est son origine ; `space.areas.attach` le change            |
 | `effect`  | Les `conditions` et les `modifiers` de qui est dedans, tant qu'il y reste                                                  |
+| `binds`   | Ce que sa définition pose sur une créature, sous le même `id`, finit dehors                                                |
 | `beside`  | Une autre zone, où seule la fin d'un tour compte                                                                           |
 | `spared`  | Ceux à qui elle ne fait rien                                                                                               |
 | `until`   | Quand elle finit ; `heldBy` la lie plutôt à la [concentration](/fdw-dnd5/fr/guides/magic/#la-concentration) d'une créature |

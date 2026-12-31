@@ -108,6 +108,8 @@ async function play<T>(
       damage: null,
       healing: null,
       casting: null,
+      aim: null,
+      fall: null,
     },
   });
   if (run.status === 'failure') throw new Error(run.reason.code);

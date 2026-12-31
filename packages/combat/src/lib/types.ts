@@ -1,5 +1,6 @@
 import type {
   Creature,
+  CreatureType,
   Senses,
   SheetTest,
   Situation,
@@ -56,6 +57,8 @@ export interface Budget {
   cleave: { weapon: string; target: string; used: boolean } | null;
   /** The action just taken, for a feature that may follow it once. */
   followUp: 'attack' | 'magic' | null;
+  /** Whether it made the jump that an effect allows once a turn. */
+  leapt: boolean;
 }
 
 export type Cost = 'action' | 'bonusAction' | 'reaction';
@@ -147,6 +150,7 @@ export type CombatantInput = Pick<Combatant, 'creature'> &
 /** What a test knows of the state of a combatant. */
 export interface Status {
   id: string;
+  type: CreatureType;
   effects: ActiveEffect[];
   resources: Resources;
   senses: Senses;
@@ -159,7 +163,10 @@ export interface Status {
 
 /** Something used up while a roll was being resolved. */
 export type Spending = { creature: string } & (
-  { cost: Cost } | { resource: string; amount: number }
+  | { cost: Cost }
+  | { resource: string; amount: number }
+  /** One of its effects, which does something once a turn: see `data.used`. */
+  | { effect: string }
 );
 
 /**
@@ -243,7 +250,11 @@ export interface Damage extends Spendable {
   /** `null` when it is not that of an attack with a weapon. */
   strike: Strike | null;
   /** The spell it comes from; `hit` when its attack roll did. */
-  spell?: SpellMark & { hit: boolean };
+  spell?: SpellMark & {
+    hit: boolean;
+    /** How many dice the highest ones may add, one for each. */
+    bursts?: number;
+  };
   /** Nothing the attacker has may raise it, as for a Graze. */
   fixed: boolean;
   parts: DamagePart[];
@@ -370,6 +381,10 @@ export interface AttackRequest {
   unseen?: Side[];
   /** Its difficulty replaces the armor class. */
   situation?: Situation;
+  /** In place of that of the weapon. */
+  damageType?: DamageType;
+  /** Damage dealt with that of the weapon. */
+  added?: { dice: Dice | string; type: DamageType }[];
 }
 
 /** An attack in progress. Plain data. */
@@ -441,6 +456,8 @@ export interface SpellTarget {
   unseen?: Side[];
   /** Of the attack roll or of the saving throw. */
   situation?: Omit<Situation, 'difficulty'>;
+  /** Does not resist: its saving throw fails without a roll. */
+  willing?: boolean;
 }
 
 /** What a spell did to one target. */
@@ -482,12 +499,20 @@ export interface Casting {
   ability: Ability;
   /** Of the saving throws against it. */
   difficulty: number;
+  /** What the caster chose, among what the spell offers. */
+  option?: string;
+  /** The id of the weapon it is cast with, or on. */
+  weapon?: string;
   /** What it is ready for: it is only held for now. */
   readied?: string;
   /** How many more Magic actions it takes, one a turn, before it acts. */
   left?: number;
   /** The id of who made it fail with a Counterspell or the like. */
   counteredBy?: string;
+  /** It failed by itself: the gestures of who is slowed. */
+  fumbled?: boolean;
+  /** Who is around the target, for a spell that bursts there. */
+  near?: string[];
   /** The key of the area of a map that it aims at, in place of creatures. */
   aimedAt?: string;
   /** One by one: the same creature may be there twice. */
@@ -528,6 +553,19 @@ export type CombatEvents = TurnEvents & {
   };
 };
 
+/** Who is about to be the target of whom. */
+export interface Aim {
+  by: string;
+  target: string;
+  lost: boolean;
+}
+
+export interface Fall {
+  id: string;
+  /** From how high. */
+  feet: number;
+}
+
 /** The state of a fight. Plain data; a game may add its own fields. */
 export interface CombatState extends TurnState<CombatEvents> {
   combatants: Record<string, Combatant>;
@@ -538,6 +576,10 @@ export interface CombatState extends TurnState<CombatEvents> {
     damage: Damage | null;
     healing: Healing | null;
     casting: Casting | null;
+    /** An attack or a harmful spell aimed at someone; `lost` if it is warded. */
+    aim: Aim | null;
+    /** A fall high enough to hurt. */
+    fall: Fall | null;
   };
 }
 
@@ -555,6 +597,8 @@ export type CombatRefusal =
   | { code: 'combat.too-far'; detail: { feet: number; max: number } }
   /** More than one size larger. */
   | { code: 'combat.too-large'; detail: { id: string } }
+  /** Not on the same plane. */
+  | { code: 'combat.away'; detail: { id: string } }
   /** Behind a total cover. */
   | { code: 'combat.covered'; detail: { target: string } }
   /** Moves with its mount: it has to dismount first. */

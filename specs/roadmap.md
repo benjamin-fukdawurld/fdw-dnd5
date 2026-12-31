@@ -25,17 +25,12 @@ Les noms des nouveaux packages sont provisoires : le design de chaque lot les fi
 
 ## Lot 10 : la magie, les sorts
 
-Tous les sorts du SRD, en trois étapes : les sorts mineurs et les niveaux 1 à 3, les niveaux 4 à 6, les niveaux 7 à 9.
+Les sorts mineurs et les niveaux 1 à 3 sont là. Restent deux étapes : les niveaux 4 à 6, puis les niveaux 7 à 9.
 
 - Un sort courant se décrit en données ; seul un sort à part demande du code.
-- Un sort dont l'effet revient au meneur (Souhait, Illusion majeure) donne ses cibles, sa durée et son texte, et laisse le jeu trancher.
-- Les zones que le moteur ne sait pas encore faire : un mur en anneau ou d'une autre forme, une zone qui se déplace seule (Nuage mortel), celle qui part d'un objet (Ténèbres, Lumière du jour), le silence.
-- La lumière d'un sort posée sur une créature ou un objet (Lumière), que Ténèbres dissipe.
-- Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12.
-- Les 15 sorts que les lignages nomment déjà (la liste est dans `characters.spec.ts`).
-- Les autres sorts lancés en réaction, et leur déclencheur (Chute de plume).
-- La Faveur de rappel de sort, dans `srd/traits`.
-- Un test vérifie que le catalogue est complet, et liste les sorts sans automatisme.
+- Un sort dont l'effet revient au meneur (Souhait) donne ses cibles, sa durée et son texte (`srd/spell-texts`), et laisse le jeu trancher. Le test du catalogue compte les sorts de chaque niveau, et liste ceux sans automatisme : l'étendre à chaque étape.
+- Les zones que le moteur ne sait pas encore faire : un mur en anneau ou d'une autre forme, une zone qui se déplace seule (Nuage mortel).
+- Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12. Des niveaux 1 à 3 : Appel de familier, Appel de destrier, Monture fantôme, Animation des morts, Serviteur invisible et Disque flottant, qui n'ont que leur texte.
 
 ## Lot 11 : les classes
 
@@ -164,6 +159,17 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
   - un lanceur dont le sort est contré ne peut pas contrer en retour avec un emplacement, le sien étant déjà engagé ;
   - la dissipation met fin au sort sur sa seule cible, et à la zone qui suit cette cible ;
   - un rituel en combat prend 100 actions Magie.
+- **Les sorts des niveaux 0 à 3** (`srd/spells`) :
+  - une créature charmée ne l'est plus dès qu'elle subit des dégâts, d'où qu'ils viennent ;
+  - Lien de protection inflige au lanceur les mêmes types de dégâts, que ses résistances réduisent, et vérifie la distance quand la cible est blessée ou à la fin d'un tour ;
+  - Amélioration de caractéristique et Apaisement des émotions font le même choix pour toutes leurs cibles ;
+  - Clignotement laisse la créature sur sa case, hors d'atteinte ;
+  - Rayon affaiblissant garde sa concentration jusqu'au prochain tour du lanceur, même si la cible résiste ;
+  - les lumières dansantes sont une seule zone de 10 pieds, et Invocation d'animaux un carré de 30 pieds ;
+  - Sphère de feu traverse les créatures au lieu de s'arrêter à la première ;
+  - Croissance végétale ne fait qu'un terrain difficile, et Bourrasque ne compte pas le surcoût pour avancer contre elle ;
+  - Glyphe de protection est une zone qui attend : le jeu dit quand elle se déclenche ;
+  - sont laissés au jeu : la place de l'arme spirituelle et du nuage de l'Appel de la foudre, la fuite qu'imposent Peur et Murmures dissonants, la position connue par Pointe mentale, la perception passive de Discours captivant, le repos court de Prière de guérison.
 - **La magie sur la carte** (`space`, `magic`, `srd`) :
   - l'obscurité magique cache des deux côtés, comme une brume, et arrête aussi la lumière qui en part ;
   - une zone que l'on déplace entre dans l'espace de tous ceux qu'elle traverse, en ligne droite ;

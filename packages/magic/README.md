@@ -9,7 +9,8 @@ Concentration is in `combat`, and the spells themselves in `@fdw-dnd5/srd/spells
 
 - Guide: `apps/docs/src/content/docs/guides/magic.md`
 - Tutorials, with live examples, in `apps/docs/src/content/docs/tutorials`:
-  `held-breath.mdx`, `moonlit-corridor.mdx`, `duel-of-wizards.mdx`
+  `held-breath.mdx`, `moonlit-corridor.mdx`, `duel-of-wizards.mdx`,
+  `hermit-thicket.mdx`
 - Design (French): `specs/design/magic.md`
 
 ```sh

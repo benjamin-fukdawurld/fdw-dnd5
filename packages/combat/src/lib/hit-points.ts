@@ -1,4 +1,4 @@
-import { sumModifiers } from '@fdw-dnd5/effects';
+import { modifiersOf, sumModifiers } from '@fdw-dnd5/effects';
 import { checkCount } from './combatant.js';
 import { addCondition, removeCondition } from './conditions.js';
 import type { Combatant, DeathSaves } from './types.js';
@@ -116,6 +116,22 @@ export function takeDamage(
   return left === 0 ? hurt : failDeathSave(hurt, critical ? 2 : 1);
 }
 
+/**
+ * What a change of its effects does to the maximum of hit points of a
+ * creature. One that rises gives as many hit points.
+ */
+export function withMaximum(old: Combatant, changed: Combatant): Combatant {
+  const gained =
+    sumModifiers(changed.effects, 'maximum') -
+    sumModifiers(old.effects, 'maximum');
+  if (gained === 0) return changed;
+  const { hitPoints } = changed;
+  const max = Math.max(1, hitPoints.max + gained);
+  const current = Math.min(max, hitPoints.current);
+  const adjusted = { ...changed, hitPoints: { ...hitPoints, max, current } };
+  return gained > 0 ? regainHitPoints(adjusted, gained) : adjusted;
+}
+
 /** Wakes up who was knocked out, but not who is at 0 hit points. */
 export function wakeUp(combatant: Combatant): Combatant {
   return removeCondition(combatant, 'unconscious', KNOCKED_OUT);
@@ -131,6 +147,9 @@ export function regainHitPoints(
 ): Combatant {
   checkCount('healing', amount);
   if (combatant.dead || amount === 0) return combatant;
+  if (modifiersOf(combatant.effects, 'unhealing').some(Boolean)) {
+    return combatant;
+  }
   const { current, max, temporary } = combatant.hitPoints;
   const wounds = sumModifiers(combatant.effects, 'wounds');
   const most = Math.max(current, max - wounds);

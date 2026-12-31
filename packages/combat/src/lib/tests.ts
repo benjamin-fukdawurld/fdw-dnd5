@@ -8,6 +8,7 @@ import {
   conditionsOf,
   hasCondition,
   isIncapacitated,
+  modifiersOf,
   sumModifiers,
   type Condition,
 } from '@fdw-dnd5/effects';
@@ -87,11 +88,19 @@ export function currentArmorClass({
   gear,
   effects,
 }: Pick<Combatant, 'creature' | 'gear' | 'effects'>): number {
-  return (
-    armorClass(creature, gear).total +
+  const bases = gear.armor
+    ? []
+    : modifiersOf(effects, 'armorBase').map((base) => ({
+        ...gear,
+        unarmored: { base, abilities: ['dexterity' as const] },
+      }));
+  const total =
+    Math.max(
+      ...[gear, ...bases].map((one) => armorClass(creature, one).total),
+    ) +
     sumModifiers(effects, 'armorClass') +
-    (gear.armor ? sumModifiers(effects, 'armored') : 0)
-  );
+    (gear.armor ? sumModifiers(effects, 'armored') : 0);
+  return Math.max(total, ...modifiersOf(effects, 'armorMinimum'));
 }
 
 /** Whether water slows down a blow: not one that pierces, nor a swimmer. */

@@ -1,10 +1,10 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 y ajoute `spells`, les 25 premiers sorts, et ceux des lignages et d'Initié à la magie.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 y ajoute `spells`, les 25 premiers sorts, et ceux des lignages et d'Initié à la magie. Le lot 10, étape 1, le complète jusqu'au niveau 3, avec `spell-texts`.
 
 Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`, `gear`, `contagions`).
 
-**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), Rappel de sort (lot 10).
+**Hors périmètre** : les règles elles-mêmes, le contenu des livres hors du SRD, les prix d'une auberge et des services (lot 15), les capacités des classes (lot 11), les sorts des niveaux 4 à 9 (lot 10, étapes 2 et 3).
 
 ## L'API
 
@@ -61,6 +61,13 @@ const SPILLS: AreaDefinition[]; // pour space.areas.register
 const CONTAGIONS: Traits; // 3 maladies, et CONTAGION_NAMES
 (contract, infect, recuperate, applyOintment, cureContagion);
 
+// @fdw-dnd5/srd/spells
+const SPELLS: Record<SpellId, Spell>; // les niveaux 0 à 3, et SPELL_NAMES
+hasten(ctx, combat, id, act); // l'action de plus de Hâte
+
+// @fdw-dnd5/srd/spell-texts
+const SPELL_TEXTS: Partial<Record<SpellId, string>>; // en anglais
+
 // @fdw-dnd5/srd
 const ATTRIBUTION: string;
 ```
@@ -97,6 +104,9 @@ const ATTRIBUTION: string;
 - **La peste des égouts pose `restless`** quand elle se déclare, et `combat` sait ce que cela change à un repos.
 - **L'inspiration de l'humain agit à `long-rest`.** S'il l'a déjà, il peut la donner à un autre personnage (qui a des classes) présent dans `outside`.
 - **Les malédictions et la possession démoniaque ne sont pas ici** : elles dépendent d'objets magiques et de sorts (lots 10 et 13).
-- **Les premiers sorts couvrent chacun un mécanisme** : une attaque, une sauvegarde, une zone, des projectiles, un soin, un effet avec ou sans concentration, un rituel, un sort mineur qui progresse. Le lot 10 complète le catalogue.
-- **Les lignages nomment déjà tous leurs sorts**, dont 15 ne sont pas encore dans `SPELLS`. Un test en tient la liste, que le lot 10 doit vider.
+- **Un fichier par niveau de sort** (`src/lib/spells`), réunis dans `spells` : un seul catalogue pour le jeu, des fichiers lisibles pour nous. Ce que plusieurs sorts partagent (un choix par type de dégâts, par caractéristique) est dans `shared`.
+- **Le code d'un sort est à côté de ses données**, dans sa `definition` : une quarantaine seulement en ont une.
+- **Un sort que les règles ne savent pas jouer a son texte**, dans une entrée à part : un jeu qui a les siens ne le charge pas. Ceux qui laissent seulement une partie au jeu l'ont aussi. Un test liste les sorts sans aucun automatisme, et vérifie que chacun a son texte.
+- **Les textes sont en anglais**, tels que le SRD les publie. Il n'a pas de version française, et une traduction de notre main se lirait comme la règle.
+- **La Faveur de rappel de sort est un modificateur** (`recallsSlots`), que lit l'incantation : seule `magic` sait quel emplacement est dépensé.
 - **Le sort mineur que le haut-elfe change après un repos long** est laissé au jeu.

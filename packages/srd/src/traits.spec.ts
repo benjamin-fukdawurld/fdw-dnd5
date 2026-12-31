@@ -253,7 +253,7 @@ describe('the list of the traits', () => {
     ]);
     expect(Object.keys(FEAT_NAMES).filter((id) => !done.includes(id))).toEqual([
       ...['magic-initiate', 'skilled', 'ability-score-improvement'],
-      ...['boon-of-spell-recall', 'boon-of-truesight'],
+      'boon-of-truesight',
     ]);
   });
 
@@ -279,6 +279,15 @@ describe('the traits that the map reads', () => {
     expect(effects.map(({ modifiers }) => modifiers)).toEqual([
       { nimble: true },
       { hidesBehind: true },
+    ]);
+  });
+});
+
+describe('the trait that the magic reads', () => {
+  it('boon-of-spell-recall: may spare a slot up to level 4', () => {
+    const { effects } = having('ana', ['boon-of-spell-recall']);
+    expect(effects.map(({ modifiers }) => modifiers)).toEqual([
+      { recallsSlots: 4 },
     ]);
   });
 });

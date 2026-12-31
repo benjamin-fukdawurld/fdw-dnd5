@@ -10,7 +10,7 @@ import {
   type Gear,
   type Weapon,
 } from '@fdw-dnd5/equipment';
-import { currentSpeed, formOf } from './conditions.js';
+import { currentSpeed, deniedBy, formOf } from './conditions.js';
 import type { Traits } from './definitions.js';
 import { hitDiceOf } from './hit-dice.js';
 import type {
@@ -44,6 +44,7 @@ export function freshBudget(): Budget {
     lightUsed: false,
     cleave: null,
     followUp: null,
+    leapt: false,
   };
 }
 
@@ -235,8 +236,13 @@ export function statusOf(combatant: Combatant): Status {
     id: creature.id,
     effects,
     resources,
+    type: creature.type ?? 'humanoid',
     senses: formOf(combatant).senses ?? {},
-    reaction: combatant.budget.reaction && able && !combatant.dead,
+    reaction:
+      combatant.budget.reaction &&
+      able &&
+      !combatant.dead &&
+      deniedBy(combatant, 'reaction') === null,
     exhaustion,
     dodging: dodging && able && currentSpeed(combatant) > 0,
   };

@@ -1,6 +1,6 @@
 # `@fdw-dnd5/space`
 
-Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2) et les zones qui durent (lot 9, étape 2).
+Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2) et les zones qui durent (lot 9, étape 2). Le lot 10, étape 1, y ajoute la lumière d'un sort et les zones portées.
 
 La carte d'un combat : les positions, et tout ce que [`combat`](combat.md) demande sinon au jeu. Le package pose les règles de D&D sur [`@fdw-tgk/grid`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -34,6 +34,7 @@ class Areas<C extends SpaceState> {
   register(definition: AreaDefinition<C>); // on, limit, affect
   add(ctx, input: AreaInput): string; // la clé, dans `space.areas`
   move(ctx, key, zone): Promise<void>;
+  attach(ctx, key, { id, x, y } | null); // la zone suit une créature
   end(ctx, key);
   settle(ctx): Promise<void>; // agit sur qui est entré
   (release, follow); // appelées par la carte
@@ -85,3 +86,7 @@ class Areas<C extends SpaceState> {
 - **`dispels` est un niveau**, et non un nom de sort : Ténèbres et Lumière du jour suivent la même règle, chacune avec le sien.
 - **La vue à travers une zone se compte à plat**, comme pour les murs. Être dedans tient compte des hauteurs, et un `square` ne touche que ce qui est au sol.
 - **`beside` est une seconde zone**, où seule la fin d'un tour compte : c'est le côté qui brûle d'un mur de feu.
+- **La lumière d'un sort a deux formes** : `sheds` sur une zone, autour de son origine, et `sheds` dans les modificateurs d'une créature. `lightAt` les ajoute aux `lights`, avec les mêmes murs. L'obscurité magique éteint les deux, selon leur niveau.
+- **`follows` est à part de l'emanation** : la forme reste une sphère, avec son origine, qui se déplace avec la créature.
+- **`step` est un moment de plus**, celui de Croissance d'épines : avancer d'une case dedans, ce qu'`enter` ne dit pas.
+- **`binds` retire ce que la définition a posé** quand la créature sort : la toile ne retient que dedans.

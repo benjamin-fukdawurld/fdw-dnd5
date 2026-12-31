@@ -325,6 +325,7 @@ combat.register(uncannyDodge);
 | `onHealed`                 | Le porteur est soigné, avant le jet                                                                 | Les soins  |
 | `onAttack`                 | Le porteur attaque, avant le jet                                                                    | L'état     |
 | `onAttacked`               | Une attaque est lancée contre le porteur, avec une arme ou un sort ; il peut changer `pending.test` | L'état     |
+| `onAimed`                  | Le porteur va être la cible d'une attaque ou d'un sort nuisible ; `pending.aim.lost` l'en protège   | L'état     |
 | `onTurnStart`, `onTurnEnd` | Le tour du porteur                                                                                  | L'état     |
 | `onEvent`                  | `combat.happen` annonce un événement au porteur, par nom                                            | L'état     |
 
@@ -336,14 +337,16 @@ Sur l'état, `combat.react(ctx, id, name)` propose une réaction. Le pipeline d'
 
 Ce qui n'appartient à aucune créature se pose directement sur un pipeline, entre deux étapes :
 
-| Pipeline                    | Étapes                                               | Porte sur                                        |
-| --------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
-| `combat.pipelines.test`     | `d20Order` : `roll`, `resolve`                       | Tous les tests de d20, avec `roller` et `target` |
-| `combat.pipelines.damage`   | `damageOrder` : `roll`, `resolve`                    | Les dégâts                                       |
-| `combat.pipelines.hurt`     | `hurtOrder` : `react`                                | Tout l'état, avec `pending.damage`               |
-| `combat.pipelines.healing`  | `healingOrder` : `roll`, `resolve`                   | Les soins                                        |
-| `combat.pipelines.attack`   | `attackOrder` : `check`, `roll`, `damage`, `mastery` | Tout l'état, avec `pending.attack`               |
-| `combat.pipelines.attacked` | `attackedOrder` : `react`                            | Tout l'état, avec le jet dans `pending.test`     |
+| Pipeline                    | Étapes                                               | Porte sur                                              |
+| --------------------------- | ---------------------------------------------------- | ------------------------------------------------------ |
+| `combat.pipelines.test`     | `d20Order` : `roll`, `resolve`                       | Tous les tests de d20, avec `roller` et `target`       |
+| `combat.pipelines.damage`   | `damageOrder` : `roll`, `resolve`                    | Les dégâts                                             |
+| `combat.pipelines.hurt`     | `hurtOrder` : `react`                                | Tout l'état, avec `pending.damage`                     |
+| `combat.pipelines.healing`  | `healingOrder` : `roll`, `resolve`                   | Les soins                                              |
+| `combat.pipelines.attack`   | `attackOrder` : `check`, `roll`, `damage`, `mastery` | Tout l'état, avec `pending.attack`                     |
+| `combat.pipelines.attacked` | `attackedOrder` : `react`                            | Tout l'état, avec le jet dans `pending.test`           |
+| `combat.pipelines.aim`      | `aimOrder` : `ward`                                  | Tout l'état, avec `pending.aim`                        |
+| `combat.pipelines.fall`     | `fallOrder` : `react`                                | Tout l'état, avec `pending.fall`, avant qu'elle blesse |
 
 ```ts
 combat.pipelines.test.use({

@@ -653,6 +653,10 @@ const FEAT_TRAITS = {
       },
     },
   },
+  /** Read by the casting of `@fdw-dnd5/magic`. */
+  'boon-of-spell-recall': {
+    effect: () => ({ modifiers: { recallsSlots: 4 } }),
+  },
   'boon-of-the-night-spirit': {
     effect: always,
     definition: {

@@ -69,6 +69,12 @@ describe('an effect', () => {
     expect(createEffect({ id: 'web' })).not.toHaveProperty('heldBy');
   });
 
+  it('says what it leaves when it ends, if anything', () => {
+    const leaves = { id: 'tired', conditions: ['incapacitated' as const] };
+    expect(createEffect({ id: 'haste', leaves }).leaves).toEqual(leaves);
+    expect(createEffect({ id: 'haste' })).not.toHaveProperty('leaves');
+  });
+
   it('replaces the same one from the same source only', () => {
     let effects = [from('hex', 'ana'), from('hex', 'bo')];
     effects = addEffect(effects, from('hex', 'ana', { potency: 2 }));
@@ -157,6 +163,14 @@ describe('the conditions', () => {
     ]);
     expect(hasCondition({ effects }, 'blinded', 'prone')).toBe(true);
     expect(hasCondition({ effects }, 'blinded')).toBe(false);
+  });
+
+  it.each(['wards', 'voids'] as const)('do nothing: %s', (modifier) => {
+    const free = from('freedom', 'bo', {
+      modifiers: { [modifier]: ['paralyzed'] },
+    });
+    expect(conditionsOf({ effects: [held, free] })).toEqual([]);
+    expect(isIncapacitated({ effects: [held, free] })).toBe(false);
   });
 
   it('incapacitate, or not', () => {

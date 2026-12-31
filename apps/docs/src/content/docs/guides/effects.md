@@ -32,27 +32,42 @@ Only `id` is required.
 | `potency`    | Of two effects of one name, the higher one counts                                                             |
 | `heldBy`     | Who [concentrates](/fdw-dnd5/guides/magic/#concentration) on it; it ends with the concentration               |
 | `level`      | Of the spell that put it, 0 for a cantrip: what [Dispel Magic](/fdw-dnd5/guides/magic/#dispel-magic) looks at |
-| `data`       | For its definition: the die of a feature, a chosen type…                                                      |
+| `leaves`     | The effect that comes over the bearer when it ends, until the end of its next turn                            |
+| `data`       | For its definition: the die of a feature, a chosen type…; `used` goes back to `false` at each turn            |
 
 Many effects need nothing more. One that changes rolls also has a [definition](/fdw-dnd5/guides/combat/#effects), registered once by its `id`. An effect whose name has no definition does only what its data says: check the spelling.
 
 ## What it changes on the bearer
 
-| `modifiers`             | What changes                                                                                       |
-| ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `armorClass`, `speed`   | Added to the armor class and to the speed                                                          |
-| `armored`               | Added to the armor class, in armor only                                                            |
-| `size`                  | The size                                                                                           |
-| `senses`, `speeds`      | The senses and the other speeds; the highest counts. `{ fly: 'walk' }`: as fast as on foot         |
-| `pierces`               | The types of damage whose resistance it ignores                                                    |
-| `dragsFreely`           | Drags for free who is no larger than itself                                                        |
-| `nimble`, `hidesBehind` | On a [map](/fdw-dnd5/guides/space/): goes through the space of a larger creature, hides behind one |
-| `halvesSpeed`, `stops`  | Half of the speed once the rest is counted, or none                                                |
-| `exhaustion`            | The levels of exhaustion that nothing removes as long as it lasts                                  |
-| `wounds`                | The lost hit points that no healing gives back as long as it lasts                                 |
-| `sleepless`, `restless` | Shorter [rests](/fdw-dnd5/guides/rests/#what-changes-a-rest), or spoiled ones                      |
-| `suppresses`            | The names of the effects that do nothing as long as it lasts                                       |
-| `mute`                  | It cannot speak, nor cast a spell that has words                                                   |
+| `modifiers`                            | What changes                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `armorClass`, `speed`                  | Added to the armor class and to the speed                                                          |
+| `armored`                              | Added to the armor class, in armor only                                                            |
+| `size`                                 | The size                                                                                           |
+| `senses`, `speeds`                     | The senses and the other speeds; the highest counts. `{ fly: 'walk' }`: as fast as on foot         |
+| `pierces`                              | The types of damage whose resistance it ignores                                                    |
+| `dragsFreely`                          | Drags for free who is no larger than itself                                                        |
+| `nimble`, `hidesBehind`                | On a [map](/fdw-dnd5/guides/space/): goes through the space of a larger creature, hides behind one |
+| `halvesSpeed`, `stops`                 | Half of the speed once the rest is counted, or none                                                |
+| `exhaustion`                           | The levels of exhaustion that nothing removes as long as it lasts                                  |
+| `wounds`                               | The lost hit points that no healing gives back as long as it lasts                                 |
+| `sleepless`, `restless`                | Shorter [rests](/fdw-dnd5/guides/rests/#what-changes-a-rest), or spoiled ones                      |
+| `suppresses`                           | The names of the effects that do nothing as long as it lasts                                       |
+| `mute`                                 | It cannot speak, nor cast a spell that has words                                                   |
+| `armorBase`, `armorMinimum`            | An armor class without armor, before the dexterity, and the lowest it can be                       |
+| `grows`                                | How many sizes larger, or smaller below 0                                                          |
+| `onlySpeeds`, `hovers`, `doublesSpeed` | The only ways it moves; it never falls; twice as fast                                              |
+| `leaps`, `floats`                      | Once a turn, a long jump for a few feet; the next fall does not hurt                               |
+| `maximum`, `unhealing`                 | Added to the maximum of hit points; nothing heals it                                               |
+| `resists`, `resistsAll`, `immune`      | The types of damage it resists, all of them, or those that do nothing                              |
+| `wards`, `wardsFrom`, `voids`          | The conditions it cannot get, from anyone or from some creatures; those that do nothing meanwhile  |
+| `denies`                               | What it cannot do: `action`, `bonusAction`, `reaction`, `opportunity`, `attack`, `cast`            |
+| `oneAction`, `oneAttack`               | An action or a bonus action, not both; a single attack                                             |
+| `pinned`                               | It does not stand up                                                                               |
+| `fumbles`                              | The chances out of 100 that a spell with gestures fails                                            |
+| `seesInvisible`, `sheds`               | It sees the invisible; it gives light around it                                                    |
+| `away`                                 | On another plane, out of reach                                                                     |
+| `recallsSlots`                         | The highest slot that a casting may spare                                                          |
 
 ## Two effects of one name
 

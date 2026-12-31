@@ -60,7 +60,12 @@ export function createDamage(
   }: Omit<DamageRequest, 'target' | 'knockOut'>,
   dealer: Combatant | null = null,
 ): Damage {
-  const { resistances, vulnerabilities, immunities } = target.defenses;
+  const { effects, defenses } = target;
+  const { vulnerabilities } = defenses;
+  const resistances = [
+    ...defenses.resistances,
+    ...modifiersOf(effects, 'resists').flat(),
+  ];
   return {
     target: target.creature.id,
     attacker,
@@ -85,9 +90,14 @@ export function createDamage(
       // Two resistances to a type count once.
       resistances: target.underwater ? [...resistances, 'fire'] : resistances,
       vulnerabilities,
-      immunities,
+      immunities: [
+        ...defenses.immunities,
+        ...modifiersOf(effects, 'immune').flat(),
+      ],
     },
-    resistsAll: hasCondition(target, 'petrified'),
+    resistsAll:
+      hasCondition(target, 'petrified') ||
+      modifiersOf(effects, 'resistsAll').some(Boolean),
     pierced: dealer ? modifiersOf(dealer.effects, 'pierces').flat() : [],
     hitPoints: target.hitPoints,
     shaded: target.shaded,

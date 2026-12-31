@@ -18,6 +18,7 @@ import {
   type Pipeline,
 } from '@fdw-kit/pipeline';
 import {
+  aimOrder,
   attackOrder,
   attackedOrder,
   endOrder,
@@ -28,6 +29,7 @@ import {
 import { damageOrder, healingOrder } from './damage.js';
 import { findCombatant } from './state.js';
 import type {
+  Aim,
   Attack,
   CombatRefusal,
   CombatState,
@@ -77,6 +79,11 @@ export interface WitnessHook<C extends CombatState = CombatState> {
 export interface EffectDefinition<
   C extends CombatState = CombatState,
 > extends EffectName {
+  /**
+   * The bearer is about to be the target of an attack roll or of a harmful
+   * spell; on the state, with `pending.aim`, which may be `lost`.
+   */
+  onAimed?: EffectHook<C, C>;
   /** The bearer rolls a d20 test; before the roll. */
   onTest?: EffectHook<CombatTest, C>;
   /** An attack is rolled against the bearer; before the roll. */
@@ -156,6 +163,10 @@ export function registerEffect<C extends CombatState>(
     findCombatant(state, state.turn.current as string).effects;
 
   const { onTest, onTargeted, onHealed } = definition;
+  on(pipelines.aim, definition.onAimed, aimOrder.ward, (state) => {
+    const { target } = state.pending.aim as Aim;
+    return findCombatant(state, target).effects;
+  });
   on(
     pipelines.test,
     onTest,

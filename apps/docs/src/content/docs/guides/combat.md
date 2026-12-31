@@ -314,19 +314,20 @@ const uncannyDodge: EffectDefinition = {
 combat.register(uncannyDodge);
 ```
 
-| Moment                     | When                                                                                     | On          |
-| -------------------------- | ---------------------------------------------------------------------------------------- | ----------- |
-| `onTest`                   | The bearer rolls a d20 test, before the roll                                             | The test    |
-| `onTargeted`               | An attack is rolled against the bearer                                                   | The test    |
-| `onWitnessed`              | Someone rolled a d20 test, before it is applied                                          | The test    |
-| `onDamageDealt`            | The bearer deals damage, before the roll                                                 | The damage  |
-| `onDamageTaken`            | The bearer takes damage, before it is resolved                                           | The damage  |
-| `onHurt`                   | The bearer has lost hit points                                                           | The state   |
-| `onHealed`                 | The bearer is healed, before the roll                                                    | The healing |
-| `onAttack`                 | The bearer attacks, before the roll                                                      | The state   |
-| `onAttacked`               | An attack is rolled against the bearer, by weapon or spell; it may change `pending.test` | The state   |
-| `onTurnStart`, `onTurnEnd` | The turn of the bearer                                                                   | The state   |
-| `onEvent`                  | `combat.happen` tells the bearer of an event, by name                                    | The state   |
+| Moment                     | When                                                                                                         | On          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------- |
+| `onTest`                   | The bearer rolls a d20 test, before the roll                                                                 | The test    |
+| `onTargeted`               | An attack is rolled against the bearer                                                                       | The test    |
+| `onWitnessed`              | Someone rolled a d20 test, before it is applied                                                              | The test    |
+| `onDamageDealt`            | The bearer deals damage, before the roll                                                                     | The damage  |
+| `onDamageTaken`            | The bearer takes damage, before it is resolved                                                               | The damage  |
+| `onHurt`                   | The bearer has lost hit points                                                                               | The state   |
+| `onHealed`                 | The bearer is healed, before the roll                                                                        | The healing |
+| `onAttack`                 | The bearer attacks, before the roll                                                                          | The state   |
+| `onAttacked`               | An attack is rolled against the bearer, by weapon or spell; it may change `pending.test`                     | The state   |
+| `onAimed`                  | The bearer is about to be the target of an attack or of a harmful spell; `pending.aim.lost` keeps it from it | The state   |
+| `onTurnStart`, `onTurnEnd` | The turn of the bearer                                                                                       | The state   |
+| `onEvent`                  | `combat.happen` tells the bearer of an event, by name                                                        | The state   |
 
 `order` moves a moment elsewhere in its pipeline.
 
@@ -336,14 +337,16 @@ On the state, `combat.react(ctx, id, name)` offers a reaction. The pipeline of a
 
 What belongs to no creature goes straight on a pipeline, between two steps:
 
-| Pipeline                    | Steps                                               | On                                               |
-| --------------------------- | --------------------------------------------------- | ------------------------------------------------ |
-| `combat.pipelines.test`     | `d20Order`: `roll`, `resolve`                       | Every d20 test, with `roller` and `target`       |
-| `combat.pipelines.damage`   | `damageOrder`: `roll`, `resolve`                    | The damage                                       |
-| `combat.pipelines.hurt`     | `hurtOrder`: `react`                                | The whole state, with `pending.damage`           |
-| `combat.pipelines.healing`  | `healingOrder`: `roll`, `resolve`                   | The healing                                      |
-| `combat.pipelines.attack`   | `attackOrder`: `check`, `roll`, `damage`, `mastery` | The whole state, with `pending.attack`           |
-| `combat.pipelines.attacked` | `attackedOrder`: `react`                            | The whole state, with the roll in `pending.test` |
+| Pipeline                    | Steps                                               | On                                                    |
+| --------------------------- | --------------------------------------------------- | ----------------------------------------------------- |
+| `combat.pipelines.test`     | `d20Order`: `roll`, `resolve`                       | Every d20 test, with `roller` and `target`            |
+| `combat.pipelines.damage`   | `damageOrder`: `roll`, `resolve`                    | The damage                                            |
+| `combat.pipelines.hurt`     | `hurtOrder`: `react`                                | The whole state, with `pending.damage`                |
+| `combat.pipelines.healing`  | `healingOrder`: `roll`, `resolve`                   | The healing                                           |
+| `combat.pipelines.attack`   | `attackOrder`: `check`, `roll`, `damage`, `mastery` | The whole state, with `pending.attack`                |
+| `combat.pipelines.attacked` | `attackedOrder`: `react`                            | The whole state, with the roll in `pending.test`      |
+| `combat.pipelines.aim`      | `aimOrder`: `ward`                                  | The whole state, with `pending.aim`                   |
+| `combat.pipelines.fall`     | `fallOrder`: `react`                                | The whole state, with `pending.fall`, before it hurts |
 
 ```ts
 combat.pipelines.test.use({

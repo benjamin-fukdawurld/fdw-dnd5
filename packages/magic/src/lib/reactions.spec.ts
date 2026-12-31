@@ -215,7 +215,7 @@ async function scene(
     const run = await pipeline.run(state);
     if (run.status === 'failure') throw new Error(run.reason.code);
     expect(replay(state, run.journal)).toEqual(run.value);
-    expect(Object.values(run.value.pending)).toEqual(Array(5).fill(null));
+    expect(Object.values(run.value.pending)).toEqual(Array(7).fill(null));
     state = run.value;
     return value;
   };
@@ -413,6 +413,10 @@ describe('a spell against who hurts', () => {
         around: () => [],
         spellOf: () => null,
         end: () => undefined,
+        areasOf: () => [],
+        near: () => null,
+        attack: () => null,
+        dispel: () => undefined,
       };
       await far.magic.combat.attack(ctx, {
         attacker: 'ana',

@@ -85,6 +85,12 @@
       "import": "./dist/species.js",
       "default": "./dist/species.js"
     },
+    "./spell-texts": {
+      "@fdw-dnd5/source": "./src/spell-texts.ts",
+      "types": "./dist/spell-texts.d.ts",
+      "import": "./dist/spell-texts.js",
+      "default": "./dist/spell-texts.js"
+    },
     "./spells": {
       "@fdw-dnd5/source": "./src/spells.ts",
       "types": "./dist/spells.d.ts",

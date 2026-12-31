@@ -1,12 +1,12 @@
 # `@fdw-dnd5/magic`
 
-Statut : implémenté le 30 décembre 2026 (lot 9), en trois étapes : l'incantation, les emplacements et la concentration ; la magie sur la carte ; les réactions, la dissipation, les incantations longues et les sorts préparés d'avance. Le choix des sorts à la création est dans [`character`](character.md).
+Statut : implémenté le 30 décembre 2026 (lot 9), en trois étapes : l'incantation, les emplacements et la concentration ; la magie sur la carte ; les réactions, la dissipation, les incantations longues et les sorts préparés d'avance. Complété le même jour (lot 10, étape 1) par ce que demandent les sorts des niveaux 0 à 3. Le choix des sorts à la création est dans [`character`](character.md).
 
 Le package lance des sorts dans un [combat](combat.md), ou en dehors avec `Combat.outside`. Les règles viennent du PDF officiel du SRD 5.2.1.
 
 **Hors périmètre** :
 
-- le catalogue ([`srd/spells`](srd.md), complété au lot 10) ;
+- le catalogue ([`srd/spells`](srd.md), dont le lot 10 complète les niveaux 4 à 9) ;
 - le nombre de sorts préparés et le moment d'en changer, propres à chaque classe (lot 11) ;
 - le consentement d'une cible et le retrait des matériaux consommés, laissés au jeu ;
 - l'interruption d'un repos par un sort : un repos est un seul appel, le jeu la donne avec `interruptedAfter`.
@@ -21,6 +21,8 @@ class Magic<C extends CombatState> {
   ready(ctx, id, spell, { trigger, source?, slot?, free?, materials? });
   release(ctx, id, { targets?, distance?, aimedAt? }): Promise<Result<Casting | null>>;
   dismiss(ctx, id, spell);
+  again(ctx, id, spell, { targets?, distance?, option? }?): Promise<Result<Casting>>;
+  undo(ctx, id, spell, { target?, situation? }?): Promise<Result<CombatTest | null>>;
   map: MagicMap<C> | null; // posé par MapMagic
   plan(ctx, id, spell, request?): CastingPlan; // sans rien lancer
   affect(ctx, plan, targets, { unavoidable }?): Promise<Result<SpellOutcome[]>>;
@@ -32,6 +34,7 @@ class MapMagic<C extends SpaceState> {
   cast(ctx, id, spell, request?: MapCastRequest): Promise<Result<MapCasting>>;
   ready(ctx, id, spell, request);
   release(ctx, id, request);
+  again(ctx, id, spell, request?);
   move(ctx, id, spell, to);
   dismiss(ctx, id, spell);
 }
@@ -91,3 +94,14 @@ Le temps :
 - **Une incantation longue est une concentration**, dont les `data` gardent ce qui reste. Rien de neuf n'est à sauvegarder, et tout ce qui rompt une concentration l'interrompt. Elle finit d'elle-même si un tour passe sans l'action.
 - **Le jeu rappelle `cast` à chaque tour**, au lieu d'une seconde méthode. Les cibles sont celles du dernier appel, quand le sort agit.
 - **Un sort retenu est une concentration aussi**, comme le dit la règle. Il est lancé, donc payé et contrable, à `ready` ; ses cibles viennent à `release`.
+
+Le catalogue (lot 10, étape 1) :
+
+- **Ce que fait un sort est un type à part, `SpellDeeds`**, que reprennent ses variantes : ce que le lanceur choisit (`options`), ce qui change à un niveau (`from`), ce qu'il fait ensuite (`then`) et ce qu'il refait (`again`). Une variante ne dit que ce qu'elle change. `shape` les assemble une fois, avant les cibles.
+- **`again` relance le même sort**, avec le niveau, la difficulté et l'option de son incantation, gardés dans les `data` de la concentration ou de l'effet. Une seule méthode vaut pour frapper encore, passer à une autre cible ou recommencer une métamorphose.
+- **`undo` est l'action de qui subit** : le test et qui peut le faire sont dans le sort (`undone`), la difficulté dans l'effet.
+- **Un châtiment est un sort proposé après un coup** (`trigger: 'strike'`), une action bonus, dont les dégâts rejoignent ceux de l'attaque avant le jet : un coup critique les double. La question est un seul `choice`, celui de l'emplacement.
+- **Un sort lancé avec une arme passe par `Combat.attack`** : les bottes, les munitions et les effets sur les attaques comptent sans rien réécrire.
+- **Une cible qui n'est pas une créature n'est pas demandée** (`targets.object`) : le moteur ne connaît ni les objets ni les lieux. Le sort coûte ce qu'il doit, et le jeu fait le reste.
+- **`willing` est dit par le jeu**, cible par cible : lui seul sait qui accepte.
+- **Une zone portée (`on`) suit la créature**, pas l'objet : poser l'objet, c'est `space.areas.attach(ctx, key, null)`.

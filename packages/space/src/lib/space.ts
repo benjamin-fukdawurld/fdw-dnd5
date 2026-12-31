@@ -51,6 +51,7 @@ import {
   harassersOf,
   isShaded,
   lineOfAttack,
+  sees,
   sightSituation,
   viewOfArea,
   watchersOf,
@@ -95,6 +96,7 @@ export class Space<C extends SpaceState = SpaceState> {
       },
       distance: distanceBetween,
       isShaded,
+      sees,
       resized: (ctx, id) => this.settle(ctx, id),
       released: (ctx, id) => this.areas.release(ctx, id),
     };
