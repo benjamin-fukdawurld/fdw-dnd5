@@ -1,6 +1,11 @@
 import type { CreatureType, Size } from '@fdw-dnd5/character';
 import type { Attack, CombatRefusal, CombatState } from '@fdw-dnd5/combat';
-import type { ActiveEffect, EffectInput, Until } from '@fdw-dnd5/effects';
+import type {
+  ActiveEffect,
+  EffectInput,
+  RepeatedSave,
+  Until,
+} from '@fdw-dnd5/effects';
 import type { Cell, Grid, Point } from '@fdw-tgk/grid';
 
 /** What is on a square of 5 feet, when it is not plain floor. */
@@ -58,6 +63,8 @@ export interface Battlefield {
   lights: Record<string, Light>;
   /** Those that last: see `Areas`, which adds them. */
   areas: Record<string, LastingArea>;
+  /** How high above the floor, in feet; none in the open. */
+  ceiling?: number;
 }
 
 /** An area that stays on the map: a fog, a wall of fire, caltrops… */
@@ -114,8 +121,30 @@ export interface LastingArea {
   shields: number | null;
   /** Nobody teleports `in`, or neither in nor out, `both`. */
   anchors: 'in' | 'both' | null;
+  /**
+   * Who stops at its border, both ways: whoever walks, `cage`, or anything at
+   * all but the sight, `box`.
+   */
+  closed: 'cage' | 'box' | null;
+  /** The saving throw that lets who is in it teleport out of it. */
+  escape: Pick<RepeatedSave, 'ability' | 'difficulty'> | null;
+  /** No other magic does anything inside, even to who it starts from. */
+  quells: boolean;
+  /** What `quells` does nothing to it. */
+  steady: boolean;
+  /** The key of the area that it ends with. */
+  partOf: string | null;
   /** How far from its `source` it moves at the start of each of its turns. */
   drifts: number;
+  /** When it drifts, those inside go with it. */
+  carries: boolean;
+  /**
+   * How much of its height it loses at the end of each turn of its `source`,
+   * once it has drifted; without any left, it ends.
+   */
+  sinks: number;
+  /** How many turns its `source` has started since it is there. */
+  turns: number;
   /** For its definition to read. */
   data: ActiveEffect['data'];
 
@@ -129,6 +158,8 @@ export interface LastingArea {
   entered: string[];
   /** Those it has acted on in the turn being played, when that is limited. */
   met: string[];
+  /** It has ended, but for what it does then: see `AreaMoment`. */
+  over: boolean;
 }
 
 /** What a lasting area starts from; the rest has a default. */
@@ -136,7 +167,8 @@ export type AreaInput = Pick<LastingArea, 'id' | 'zone'> &
   Partial<
     Omit<
       LastingArea,
-      'id' | 'zone' | 'squares' | 'glowing' | 'inside' | 'entered'
+      | ('id' | 'zone' | 'squares' | 'glowing' | 'inside' | 'entered')
+      | ('turns' | 'over')
     >
   >;
 
@@ -146,6 +178,12 @@ export type AreaInput = Pick<LastingArea, 'id' | 'zone'> &
  * it.
  */
 export type AreaMoment = 'enter' | 'step' | 'start' | 'end';
+
+/**
+ * When an area acts on all those inside at once: at the start or the end of
+ * the turns of its `source`; when it has `ended`, whatever ends it.
+ */
+export type SweepMoment = 'source-start' | 'source-end' | 'ended';
 
 /** The state of a fight on a map. */
 export interface SpaceState extends CombatState {

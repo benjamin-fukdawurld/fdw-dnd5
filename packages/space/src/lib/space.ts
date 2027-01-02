@@ -34,7 +34,7 @@ import {
   type Cell,
   type Point,
 } from '@fdw-tgk/grid';
-import { Areas, SPACE_RULES } from './areas.js';
+import { Areas, SPACE_RULES, areaIn } from './areas.js';
 import {
   SQUARE,
   areaOf,
@@ -43,6 +43,8 @@ import {
   distanceBetween,
   fitAt,
   groupOf,
+  heightsOf,
+  isAcross,
   isAlly,
   isFree,
   isTogether,
@@ -92,7 +94,7 @@ export class Space<C extends SpaceState = SpaceState> {
     { opportunity = ([first]) => first }: { opportunity?: Opportunity } = {},
   ) {
     this.opportunity = opportunity;
-    this.areas = new Areas(combat);
+    this.areas = new Areas(combat, (ctx, id, at) => this.put(ctx, id, at));
     combat.placement = {
       pushed: async (ctx, { id, by, feet, pull = false }) => {
         const from = typeof by === 'string' ? centerOf(ctx.value, by) : by;
@@ -182,8 +184,11 @@ export class Space<C extends SpaceState = SpaceState> {
       if (!wasProne && isProne(ctx.value, id)) {
         return { ...moved, refusal: { code: 'combat.prone', detail: { id } } };
       }
-      const { x, y } = tokenOf(ctx.value, id);
-      if (!sameCell({ x, y }, place)) {
+      // Carried away, or up in the air.
+      const { x, y, elevation } = tokenOf(ctx.value, id);
+      const isThere =
+        sameCell({ x, y }, place) && elevation === (place.elevation ?? 0);
+      if (!isThere) {
         return { ...moved, refusal: { code: 'combat.blocked', detail: place } };
       }
     }
@@ -241,6 +246,7 @@ export class Space<C extends SpaceState = SpaceState> {
    * Makes a creature appear elsewhere, or in the closest free place, without
    * provoking anyone. It leaves its mount, and takes along who rides it.
    * `within` is how far it can go, in feet, and `sight` asks it to see where.
+   * It stays there when it fails to leave a magical cage.
    */
   teleport(
     ctx: Context<C>,
@@ -266,6 +272,7 @@ export class Space<C extends SpaceState = SpaceState> {
         child.refuse({ code: 'combat.too-far', detail: { feet, max: within } });
       }
       this.checkAnchors(child, from, to);
+      if (!(await this.slipsOut(child, id, from, to))) return from;
       const area = { x: to.x, y: to.y, size: 1 };
       if (sight && !viewOfArea(child.value, id, area, feet)) {
         return this.block(child, to);
@@ -307,6 +314,55 @@ export class Space<C extends SpaceState = SpaceState> {
       this.loosen(ctx, id);
     }
     return caught;
+  }
+
+  /**
+   * Takes those who stand across the border of an area that has just closed out
+   * of it. Gives who moved.
+   */
+  expel(ctx: Context<C>, key: string): string[] {
+    const area = areaIn(ctx.value, key);
+    const caught = othersOn(ctx.value).filter(
+      (id) =>
+        !findCombatant(ctx.value, id).riding && isAcross(ctx.value, id, area),
+    );
+    const squares = keysIn(area.squares);
+    for (const id of caught) {
+      const at = tokenOf(ctx.value, id);
+      const place = closestPlace(ctx.value, id, at, (other) =>
+        areaCells(areaOf(ctx.value, id, other)).every(
+          (cell) => !squares.has(cellKey(cell)),
+        ),
+      );
+      if (place) this.put(ctx, id, place);
+      this.loosen(ctx, id);
+    }
+    return caught;
+  }
+
+  /**
+   * Makes a creature fall upward, with those who ride it, until its head is at a
+   * height, in feet, or against the ceiling, which hurts as a floor does.
+   */
+  rise(ctx: Context<C>, id: string, to: number): Promise<Result<void>> {
+    return this.combat.action(ctx, 'Rise', async (child) => {
+      const { ceiling = Infinity } = child.value.space;
+      const token = tokenOf(child.value, id);
+      const { low, high } = heightsOf(child.value, id);
+      const top = SQUARE * Math.floor(Math.min(to, ceiling) / SQUARE);
+      const feet = top - high;
+      if (feet <= 0) return;
+      const risen = groupOf(child.value, id);
+      const at = { ...token, elevation: low + feet };
+      this.put(child, id, closestPlace(child.value, id, at) ?? at);
+      this.loosen(child, id);
+      if (ceiling <= to) {
+        await this.eachOf(risen, async (who) =>
+          valueOf(child, await this.combat.fall(child, who, feet)),
+        );
+      }
+      await this.areas.settle(child);
+    });
   }
 
   /**
@@ -741,6 +797,25 @@ export class Space<C extends SpaceState = SpaceState> {
     const used = findWeapon(findCombatant(state, attacker), weapon);
     if (!used.ranged && distance <= weaponReach(used)) return false;
     return harassersOf(state, attacker, target).length > 0;
+  }
+
+  /** Whether a creature gets out of the cages that hold who teleports. */
+  private async slipsOut(
+    ctx: Context<C>,
+    id: string,
+    from: Cell,
+    to: Cell,
+  ): Promise<boolean> {
+    for (const { escape, squares } of Object.values(ctx.value.space.areas)) {
+      if (!escape) continue;
+      const [isFrom, isTo] = [from, to].map((cell) =>
+        keysIn(squares).has(cellKey(cell)),
+      );
+      if (!isFrom || isTo) continue;
+      const save = valueOf(ctx, await this.combat.save(ctx, id, escape));
+      if (!save.result?.success) return false;
+    }
+    return true;
   }
 
   private checkAnchors(ctx: Context<C>, from: Place, to: Place): void {

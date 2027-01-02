@@ -316,6 +316,140 @@ const SPELLS: Spells = Object.fromEntries(
       save: { ability: 'constitution' },
       counters: true,
     },
+    // The mightiest ones.
+    swarm: {
+      ...base,
+      level: 1,
+      area: { shape: 'sphere', size: 5, count: 3 },
+      save: { ability: 'dexterity', half: true },
+      damage: fire('10'),
+    },
+    hail: {
+      ...base,
+      level: 1,
+      area: { shape: 'cube', size: 10, count: 3, joined: true },
+      damage: fire('6'),
+    },
+    prison: {
+      ...base,
+      level: 1,
+      duration: MINUTE,
+      area: { shape: 'cube', size: 15, centered: true },
+      lasting: { on: [], closed: 'cage', escape: 'charisma' },
+    },
+    manor: {
+      ...base,
+      level: 1,
+      duration: MINUTE,
+      area: { shape: 'cube', size: 10, centered: true },
+      lasting: { on: [], vacant: true, steady: true },
+    },
+    nullify: {
+      ...lasting,
+      range: 'self',
+      area: { shape: 'emanation', size: 10 },
+      lasting: { on: [], quells: true },
+    },
+    surge: {
+      ...lasting,
+      area: { shape: 'line', size: 30, height: 10 },
+      save: { ability: 'strength', half: true },
+      damage: fire('6'),
+      lasting: { carries: true, sinks: 5, drifts: 10, on: ['appear'] },
+    },
+    tempest: {
+      ...lasting,
+      area: { shape: 'cylinder', size: 30, height: 40 },
+      damage: fire('1'),
+      favors: { temporary: { dice: '7' } },
+      lasting: {
+        on: ['appear', 'end'],
+        rounds: [
+          { damage: fire('2') },
+          { strikes: 1, damage: fire('10') },
+          {
+            damage: fire('3'),
+            terrain: { difficult: true },
+            inside: { modifiers: { halvesSpeed: true } },
+          },
+        ],
+      },
+    },
+    pulse: {
+      ...lasting,
+      area: { shape: 'sphere', size: 15 },
+      damage: fire('4'),
+      lasting: { on: ['source-end'] },
+    },
+    bead: {
+      ...lasting,
+      area: { shape: 'sphere', size: 15 },
+      save: { ability: 'dexterity', half: true },
+      damage: [
+        { dice: '2d6+1', type: 'fire' },
+        { dice: '1', type: 'cold' },
+      ],
+      options: { heavy: {}, light: { damage: fire('2d6') } },
+      lasting: { on: [], bursts: '1d6' },
+    },
+    rune: {
+      ...base,
+      level: 1,
+      duration: 'dispelled',
+      area: { shape: 'sphere', size: 15 },
+      damage: fire('5'),
+      lasting: {
+        on: ['enter', 'end'],
+        limit: 'turn',
+        waits: { lasts: MINUTE, light: 'dim' },
+      },
+    },
+    trap: {
+      ...base,
+      level: 1,
+      duration: 'dispelled',
+      area: { shape: 'sphere', size: 15 },
+      damage: fire('5'),
+      lasting: { on: [], waits: {} },
+    },
+    lustre: {
+      ...base,
+      level: 1,
+      duration: MINUTE,
+      area: { shape: 'sphere', size: 15 },
+      lasting: { on: [], waits: { lasts: MINUTE } },
+    },
+    veil: {
+      ...base,
+      level: 1,
+      duration: MINUTE,
+      area: { shape: 'line', size: 30, height: 20 },
+      options: {
+        flat: {},
+        round: { area: { shape: 'ring', size: 10, height: 20 } },
+        disc: { area: { shape: 'sphere', size: 5 } },
+      },
+      lasting: {
+        on: ['enter'],
+        layers: {
+          red: { damage: fire('30') },
+          blue: { damage: fire('40') },
+          green: { damage: fire('1') },
+        },
+        near: { feet: 20, deeds: { damage: fire('1') } },
+      },
+    },
+    upend: {
+      ...lasting,
+      area: { shape: 'cylinder', size: 10, height: 40 },
+      save: { ability: 'dexterity' },
+      lasting: { on: ['appear', 'enter'], upward: true },
+    },
+    float: {
+      ...lasting,
+      area: { shape: 'sphere', size: 10 },
+      lasting: { on: ['appear'], upward: true },
+    },
   }).map(([id, spell]) => [id, { id, ...spell }]),
 );
 const ids = Object.keys(SPELLS);
@@ -428,6 +562,9 @@ const thrownBy = async (run: Promise<unknown>): Promise<string> => {
   );
   while (error.cause instanceof Error) error = error.cause;
   return error.message;
+};
+const never = (): never => {
+  throw new Error('This cannot fail');
 };
 const targetsOf = ({ targets }: MapCasting) => targets.map(({ id }) => id);
 
@@ -1335,5 +1472,343 @@ describe('the walls, the wards and the doors', () => {
     await turn((ctx) => cast(ctx, 'door', { at: 'c', along: ['b'] }));
     expect([left('A'), left('b'), left('c')]).toEqual([56, 56, 60]);
     expect(state().space.tokens['A']).toMatchObject(at(0));
+  });
+});
+
+describe('the mightiest areas', () => {
+  const only = (state: SpaceState) => Object.values(state.space.areas)[0];
+
+  it('strikes once who is in several of them', async () => {
+    const { cast, turn, left } = await scene('A.....b...c....d....', [5, 5]);
+    await turn(async (ctx) => {
+      const casting = await cast(ctx, 'swarm', {
+        ...{ at: spot(6), also: [spot(7), 'c'] },
+      });
+      expect(casting.zones).toHaveLength(3);
+      expect(targetsOf(casting)).toEqual(['b', 'c']);
+    });
+    expect([left('b'), left('c'), left('d')]).toEqual([50, 50, 60]);
+  });
+
+  it('counts its areas, and may want them together', async () => {
+    const hail = async (...xs: number[]) => {
+      const { cast, turn, left } = await scene('A..b....c........');
+      const [spotted, ...also] = xs.map((x) => ({ x, y: 0.5 }));
+      const toward = { x: 30, y: 0.5 };
+      await turn((ctx) => cast(ctx, 'hail', { at: spotted, also, toward }));
+      return [left('b'), left('c')];
+    };
+    // In any order.
+    expect(await hail(3, 7, 5)).toEqual([54, 54]);
+    expect(await thrownBy(hail(3, 5, 7, 9))).toContain('too-many-targets');
+    expect(await thrownBy(hail(3, 8))).toContain('do not touch');
+  });
+
+  it('a cage leaves out who is across its border, and holds the others', async () => {
+    const { cast, turn, state, space } = await scene(
+      'A......\n.......\n...b...\n.......\n.......',
+      [5],
+    );
+    await turn(async (ctx) => {
+      await cast(ctx, 'prison', { at: 'b' });
+      expect(only(ctx.value)).toMatchObject({
+        closed: 'cage',
+        escape: { ability: 'charisma', difficulty: 13 },
+        zone: { shape: 'cube', size: 15, origin: { x: 2, y: 2.5 } },
+      });
+    });
+    await turn(async (ctx) => {
+      await space.move(ctx, 'b', [at(4, 2)]);
+      const moved = await space.move(ctx, 'b', [at(5, 2)]);
+      expect(moved.refusal).not.toBeNull();
+      await space.teleport(ctx, 'b', at(6, 2));
+    });
+    expect(state().space.tokens['b'].x).toBe(4);
+  });
+
+  it('appears nowhere but where there is nobody', async () => {
+    const { cast, turn } = await scene('A...b......');
+    await turn(async (ctx) => {
+      expect((await cast(ctx, 'manor', { at: 'b' })).area).toBeNull();
+    });
+    await turn();
+    await turn(async (ctx) => {
+      expect((await cast(ctx, 'manor', { at: spot(8) })).area).not.toBeNull();
+      expect(only(ctx.value).steady).toBe(true);
+    });
+  });
+
+  it('a field lets no spell through', async () => {
+    const { cast, magic, turn, state, left } = await scene('A.....b');
+    await turn((ctx) => cast(ctx, 'nullify'));
+    expect(only(state())).toMatchObject({ id: 'nullify', quells: true });
+    await turn(async (ctx) => {
+      await magic.cast(ctx, 'b', 'ball', { at: 'A' }).catch(() => null);
+    });
+    expect(left('A')).toBe(60);
+  });
+
+  it('a wave carries those it hurts', async () => {
+    const { cast, turn, state, left } = await scene(
+      `A...b.......\n${'............\n'.repeat(5)}`,
+      [5],
+    );
+    await turn((ctx) =>
+      cast(ctx, 'surge', { at: { x: 4.5, y: 0 }, toward: spot(4, 5) }),
+    );
+    expect(left('b')).toBe(54);
+    expect(only(state())).toMatchObject({ carries: true, sinks: 5 });
+    await turn();
+    await turn();
+    expect(state().space.tokens['b'].x).toBe(6);
+  });
+
+  it('a storm changes every round, and spares some', async () => {
+    const asked: string[] = [];
+    const { cast, turn, state, left } = await scene(
+      'A.........b.c',
+      [],
+      (kind, question) => {
+        asked.push(kind);
+        const { options = [] } = question as { options?: string[] };
+        return (kind === 'choice' ? [options[1]] : null) as never;
+      },
+    );
+    await turn((ctx) => cast(ctx, 'tempest', { at: spot(11), favored: ['c'] }));
+    expect(state().combatants['c'].hitPoints.temporary).toBe(7);
+    expect(left('b')).toBe(59);
+    const lap = async () => {
+      for (let turns = 0; turns < 3; turns += 1) await turn();
+      return [left('b'), left('c')];
+    };
+    // Both end their turns there: one burns, the other is spared again.
+    expect(await lap()).toEqual([56, 60]);
+    expect(await lap()).toEqual([55, 57]);
+    expect(asked).toEqual(['choice']);
+    expect(await lap()).toEqual([51, 57]);
+    expect(only(state()).terrain).toMatchObject({ difficult: true });
+    expect(state().combatants['b'].effects).toHaveLength(1);
+    // The last round goes on.
+    expect(await lap()).toEqual([47, 57]);
+  });
+
+  it('a storm may strike nobody', async () => {
+    const { cast, turn, left } = await scene('A.........b.c');
+    await turn((ctx) => cast(ctx, 'tempest', { at: spot(11) }));
+    for (let turns = 0; turns < 6; turns += 1) await turn();
+    expect([left('b'), left('c')]).toEqual([55, 55]);
+  });
+
+  it('acts at the end of the turns of its caster', async () => {
+    const { cast, turn, left } = await scene('A....._b');
+    await turn((ctx) => cast(ctx, 'pulse', { at: spot(5) }));
+    expect(left('b')).toBe(56);
+    await turn();
+    await turn();
+    expect(left('b')).toBe(52);
+  });
+
+  it('bursts when it ends, the harder the longer it has lasted', async () => {
+    const { cast, magic, turn, state, left } = await scene('A.......b', [
+      ...[1, 2, 3, 4, 5],
+    ]);
+    await turn((ctx) => cast(ctx, 'bead', { at: 'b' }));
+    await turn();
+    await turn();
+    expect([left('b'), only(state()).data['bursts']]).toEqual([60, 2]);
+    await turn();
+    await turn((ctx) => magic.dismiss(ctx, 'A', 'bead'));
+    expect(left('b')).toBe(48);
+    const soon = await scene('A.......b', [1, 2, 5]);
+    await soon.turn(async (ctx) => {
+      await soon.cast(ctx, 'bead', { at: 'b' });
+      await soon.magic.dismiss(ctx, 'A', 'bead');
+    });
+    expect(soon.left('b')).toBe(55);
+    const light = await scene('A.......b', [1, 2, 5]);
+    await light.turn(async (ctx) => {
+      await light.cast(ctx, 'bead', { at: 'b', option: 'light' });
+      await light.magic.dismiss(ctx, 'A', 'bead');
+    });
+    expect(light.left('b')).toBe(57);
+    expect(state().space.areas).toEqual({});
+  });
+
+  it('waits for what sets it off, then goes on or not', async () => {
+    const { cast, magic, turn, state, left } = await scene('A......b');
+    let key = '';
+    const trigger = (ctx: Ctx) => magic.trigger(ctx, key);
+    await turn(async (ctx) => {
+      key = (await cast(ctx, 'rune', { at: 'b' })).area as string;
+    });
+    await turn();
+    expect(left('b')).toBe(60);
+    await turn(async (ctx) => {
+      const run = await trigger(ctx);
+      expect(run).toMatchObject({ value: [{ id: 'b', affected: true }] });
+    });
+    expect(only(state())).toMatchObject({ light: 'dim', met: ['b'] });
+    expect(left('b')).toBe(55);
+    await turn();
+    expect(left('b')).toBe(50);
+    expect(await thrownBy(turn(trigger))).toContain('waits for nothing');
+    const other = await scene('A......b');
+    await other.turn(async (ctx) => {
+      const { area } = await other.cast(ctx, 'trap', { at: 'b' });
+      await other.magic.trigger(ctx, area as string);
+    });
+    expect([other.left('b'), other.state().space.areas]).toEqual([55, {}]);
+    const calm = await scene('A......b');
+    await calm.turn(async (ctx) => {
+      const { area } = await calm.cast(ctx, 'lustre', { at: 'b' });
+      await calm.magic.trigger(ctx, area as string);
+    });
+    expect(only(calm.state()).light).not.toBe('dim');
+  });
+
+  it('goes through the layers of a wall, as long as they are there', async () => {
+    const row = (...xs: number[]) => xs.map((x) => at(x, 2));
+    const { cast, magic, space, turn, state, left } = await scene(
+      `${'............\n'.repeat(2)}A.........b.${'\n............'.repeat(3)}`,
+    );
+    const walk = (...xs: number[]) =>
+      turn(async (ctx) => {
+        const { refusal } = await space.move(ctx, 'b', row(...xs));
+        expect(refusal).toBeNull();
+      });
+    await turn((ctx) =>
+      cast(ctx, 'veil', { at: { x: 6.5, y: 0 }, toward: { x: 6.5, y: 6 } }),
+    );
+    expect(Object.keys(state().space.areas)).toEqual(['veil:A', 'veil:near:A']);
+    // Close to it, then through it, twice.
+    await walk(9);
+    expect(left('b')).toBe(59);
+    await turn(async (ctx) => {
+      const peeled = await magic.peel(ctx, 'veil:A');
+      expect(peeled).toMatchObject({ value: 'red' });
+    });
+    await walk(8, 7, 6);
+    expect(left('b')).toBe(17);
+    await turn(async (ctx) => {
+      await magic.peel(ctx, 'veil:A');
+      await magic.peel(ctx, 'veil:A');
+      expect(ctx.value.space.areas).toEqual({});
+    });
+    expect(
+      await thrownBy(
+        turn(async (ctx) => {
+          const { area } = await magic
+            .produce(ctx, 'b', 'fog', { at: spot(9) })
+            .then((run) => (run.status === 'success' ? run.value : never()));
+          await magic.peel(ctx, area as string);
+        }),
+      ),
+    ).toContain('has no layers');
+  });
+
+  it('kills before the last layer, and surrounds round walls', async () => {
+    const { cast, space, turn, state } = await scene(
+      `${'............\n'.repeat(5)}A....b......${'\n............'.repeat(5)}`,
+    );
+    await turn(async (ctx) => {
+      await cast(ctx, 'veil', { at: spot(6, 5), option: 'round' });
+      const { zone } = Object.values(ctx.value.space.areas)[1];
+      expect(zone).toMatchObject({ shape: 'cylinder', radius: 30 });
+    });
+    await turn(async (ctx) => {
+      await space.move(ctx, 'b', [at(4, 5), at(3, 5), at(2, 5)]);
+    });
+    expect(state().combatants['b'].hitPoints.current).toBe(0);
+    const other = await scene('A......b');
+    expect(
+      await thrownBy(
+        other.turn((ctx) =>
+          other.cast(ctx, 'veil', { at: spot(6), option: 'disc' }),
+        ),
+      ),
+    ).toContain('Only a wall');
+  });
+
+  it('makes those there fall upward, and down when it ends', async () => {
+    const { cast, magic, space, turn, state, left } = await scene(
+      'A......bc.....d',
+      [5, 15, 5, 1, 1, 1, 1, 1, 1],
+    );
+    const height = (id: string) => state().space.tokens[id].elevation;
+    await turn((ctx) => cast(ctx, 'upend', { at: spot(8) }));
+    expect([height('b'), height('c')]).toEqual([35, 0]);
+    await turn();
+    await turn();
+    await turn(async (ctx) => {
+      const path = [13, 12, 11, 10, 9].map((x) => at(x));
+      const { refusal } = await space.move(ctx, 'd', path);
+      expect(refusal).toMatchObject({ code: 'combat.blocked' });
+    });
+    expect(height('d')).toBe(35);
+    await turn(async (ctx) => {
+      await magic.dismiss(ctx, 'A', 'upend');
+    });
+    expect([height('b'), height('c'), height('d')]).toEqual([0, 0, 0]);
+    expect(left('b')).toBeLessThan(60);
+    expect(left('c')).toBe(60);
+  });
+
+  it('leaves in the air who flies when it ends', async () => {
+    const { cast, combat, magic, turn, state, left } = await scene(
+      'A......b',
+      [5],
+    );
+    await turn((ctx) => cast(ctx, 'upend', { at: 'b' }));
+    await turn(async (ctx) => {
+      const modifiers = { speeds: { fly: 30 } };
+      combat.apply(ctx, 'b', { id: 'wings', modifiers });
+      await magic.dismiss(ctx, 'A', 'upend');
+    });
+    expect([state().space.tokens['b'].elevation, left('b')]).toEqual([35, 60]);
+  });
+
+  it('lifts nobody out of what is no column', async () => {
+    const { cast, turn, state } = await scene('A......b');
+    await turn((ctx) => cast(ctx, 'float', { at: 'b' }));
+    expect(state().space.tokens['b'].elevation).toBe(0);
+  });
+
+  it('surrounds a wall, no farther than what is behind it', async () => {
+    const around = async (drawing: string) => {
+      const { cast, turn, state } = await scene(drawing);
+      await turn((ctx) =>
+        cast(ctx, 'veil', { at: { x: 6, y: 0.5 }, toward: { x: 12, y: 0.5 } }),
+      );
+      const { zone } = Object.values(state().space.areas)[1];
+      return zone.shape === 'line' ? [zone.origin.x, zone.length] : null;
+    };
+    expect(await around('A..............')).toEqual([2, 70]);
+    expect(await around('..#......A.....')).toEqual([3, 65]);
+  });
+
+  it('ends a spell where there is no map too', async () => {
+    const { combat, magic, state, turn, cast } = await scene('A......b');
+    await turn((ctx) => cast(ctx, 'torch'));
+    const torch = state().combatants['A'];
+    expect(torch.effects).toHaveLength(1);
+    const run = await combat.outside([torch], (ctx) =>
+      magic.dismiss(ctx as never, 'A', 'torch'),
+    );
+    expect(run).toMatchObject({ value: { combatants: [{ effects: [] }] } });
+  });
+
+  it('takes effect without being cast', async () => {
+    const { magic, turn, left, state } = await scene('A......b', [5]);
+    await turn(async (ctx) => {
+      await magic.produce(ctx, 'A', 'ball', { at: 'b', level: 2 });
+      await magic.produce(ctx, 'A', 'vigor');
+    });
+    expect(left('b')).toBe(52);
+    expect(state().combatants['A']).toMatchObject({
+      hitPoints: { temporary: 5 },
+    });
+    expect(
+      resourceLeft(state().combatants['A'].resources, 'spell-slot:1'),
+    ).toBe(4);
   });
 });

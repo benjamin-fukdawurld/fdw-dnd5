@@ -19,10 +19,11 @@ import {
   SQUARE,
   areaOf,
   heightsOf,
+  isSealed,
   othersOn,
   type OnMap,
 } from './battlefield.js';
-import { coverFrom, wallsOf } from './sight.js';
+import { cellOf, coverFrom, wallsOf } from './sight.js';
 import type { Aim, Zone } from './types.js';
 
 /** Where the calculations on the points are not exact. */
@@ -137,7 +138,10 @@ function reaches(state: OnMap, zone: Zone): (cell: Cell) => boolean {
     zone.shape === 'emanation'
       ? vantagesOf(areaOf(state, zone.from))
       : [{ point: zone.origin, cells: cellsAround(zone.origin) }];
+  const source =
+    zone.shape === 'emanation' ? areaOf(state, zone.from) : cellOf(zone.origin);
   return (cell) => {
+    if (isSealed(state.space, source, cell)) return false;
     const middle = {
       point: { x: cell.x + 0.5, y: cell.y + 0.5 },
       cells: [cell],

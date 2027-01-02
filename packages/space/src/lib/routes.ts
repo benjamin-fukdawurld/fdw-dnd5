@@ -20,6 +20,7 @@ import {
 import {
   SQUARE,
   areaOf,
+  borderBetween,
   checkElevation,
   fitAt,
   isAlly,
@@ -54,14 +55,16 @@ export function canPass(state: OnMap, id: string, other: string): boolean {
 
 /**
  * Whether the walls let a creature step from a square to the next one: not
- * across the corner of a wall, nor through it.
+ * across the corner of a wall, nor through it, nor out of a cage.
  */
 export function canStep(
-  { combatants, space }: OnMap,
+  state: OnMap,
   id: string,
   from: Cell,
   to: Cell,
 ): boolean {
+  const { combatants, space } = state;
+  if (borderBetween(state, id, from, to)) return false;
   const size = sizeOf(formOf(findCombatant({ combatants }, id)));
   const [start, end] = [from, to].map((cell) => fitAt(space, size, cell));
   if (!end) return false;

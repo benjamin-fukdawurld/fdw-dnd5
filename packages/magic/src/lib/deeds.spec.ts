@@ -19,6 +19,7 @@ import {
   spellSlots,
   type AgainRequest,
   type CastRequest,
+  type ProduceRequest,
   type Spell,
   type Spells,
 } from '../index.js';
@@ -46,6 +47,9 @@ const strike = {
   range: 'self',
   trigger: { on: 'strike' },
 } as const;
+
+/** What the veils of `wards` have seen. */
+const hurtVeils: string[] = [];
 
 const SPELLS: Spells = Object.fromEntries(
   Object.entries<Omit<Spell, 'id'>>({
@@ -344,6 +348,65 @@ const SPELLS: Spells = Object.fromEntries(
     seal: { ...base, duration: MINUTE, effect: {}, undispellable: true },
     ward: { ...base, duration: MINUTE, effect: {} },
     unravel: { ...base, level: 3, dispels: true },
+    // What the mightiest ones do.
+    mend: { ...base, restores: 30, targets: { count: 3 } },
+    restore: { ...base, revives: 'all' },
+    doom: {
+      ...base,
+      save: { ability: 'constitution' },
+      damage: cold('1'),
+      kills: true,
+    },
+    order: {
+      ...base,
+      facing: ({ creature: { id }, effects }, { level }, roller) => {
+        if (effects.length > 0) return { damage: cold(`${level}`) };
+        return id === 'cy' ? null : { damage: cold(`${roller(8)}`) };
+      },
+      immune: ({ creature }) => creature.type === 'undead',
+      targets: { count: 3 },
+    },
+    boon: {
+      ...base,
+      save: { ability: 'wisdom' },
+      targets: { count: 3 },
+      damage: cold('5'),
+      favors: { raises: true, healing: { dice: '3' } },
+    },
+    wards: {
+      ...base,
+      targets: { count: 3 },
+      duration: MINUTE,
+      effect: { as: 'wards:veil' },
+      definitions: {
+        'wards:veil': {
+          onHurt: {
+            apply: (ctx) => {
+              hurtVeils.push(ctx.value.pending.damage?.target as string);
+            },
+          },
+        },
+      },
+    },
+    vow: { ...base, duration: MINUTE, effect: {}, undispellable: 4 },
+    pact: { ...base, duration: MINUTE, effect: {}, undispellable: 3 },
+    bond: {
+      ...base,
+      duration: MINUTE,
+      save: { ability: 'wisdom' },
+      effect: {},
+      undone: {
+        ...{ skill: 'athletics', by: 'bearer' },
+        ...{ cost: null, difficulty: 20 },
+      },
+    },
+    still: {
+      ...base,
+      range: 'self',
+      duration: MINUTE,
+      effect: { endsOn: ['affects'] },
+      from: { 2: { range: 'touch', targets: { count: 2 } } },
+    },
   }).map(([id, spell]) => [id, { id, ...spell }]),
 );
 const IDS = Object.keys(SPELLS);
@@ -523,6 +586,10 @@ describe('a catalog that makes no sense', () => {
       { again: { cost: null, options: { a: { targets: { count: 0.5 } } } } },
     ],
     ['Invalid targets', { then: { targets: { count: -1 } } }],
+    [
+      'several areas to last',
+      { area: { shape: 'sphere', size: 5, count: 2 }, lasting: {} },
+    ],
   ])('%s', (message, spell) => {
     expect(build(spell)).toThrow(message);
   });
@@ -1217,4 +1284,165 @@ it('a spell catches who falls', async () => {
   delete answers['feather'];
   await run((ctx) => combat.fall(ctx, 'bo', 10));
   expect(hp('bo')).toBeLessThan(40);
+});
+
+describe('what the mightiest spells do', () => {
+  it('divides the hit points that it gives', async () => {
+    const { cast, hp, hurt, to } = await world();
+    for (const id of ['ana', 'bo', 'cy']) await hurt(id, 20);
+    const all = (...shares: (number | undefined)[]) => ({
+      targets: ['ana', 'bo', 'cy'].map((id, index) => ({
+        ...{ id, distance: 30, share: shares[index] },
+      })),
+    });
+    await cast('mend', all(5, 15));
+    expect([hp('ana'), hp('bo'), hp('cy')]).toEqual([25, 35, 30]);
+    await to('ana');
+    await cast('mend', all());
+    expect([hp('ana'), hp('bo'), hp('cy')]).toEqual([40, 40, 40]);
+    await to('ana');
+    expect((await cast('mend', all())).outcomes[0].healing).toBeNull();
+  });
+
+  it('brings back with all the hit points', async () => {
+    const { cast, hp, hurt } = await world();
+    await hurt('bo', 90);
+    await cast('restore', bo);
+    expect(hp('bo')).toBe(40);
+  });
+
+  it('kills, unless the saving throw says no', async () => {
+    const { cast, of, to } = await world();
+    await cast('doom', bo, 15);
+    expect(of('bo').dead).toBe(false);
+    await to('ana');
+    await cast('doom', bo, 5);
+    expect(of('bo').dead).toBe(true);
+  });
+
+  it('does to each one what it is', async () => {
+    const { apply, cast, hp, to } = await world({
+      cy: { is: { type: 'undead' } },
+    });
+    const all = { targets: ['bo', 'cy', { id: 'ana', distance: 0 }] };
+    await apply('ana', { id: 'seal', source: 'ana' });
+    const { outcomes } = await cast('order', all, 7);
+    expect([hp('ana'), hp('bo'), hp('cy')]).toEqual([39, 33, 40]);
+    expect(outcomes.map(({ affected }) => affected)).toEqual([
+      ...[true, false, true],
+    ]);
+    const other = await world();
+    await other.cast('order', { targets: [{ id: 'cy', distance: 30 }] });
+    expect(other.hp('cy')).toBe(40);
+    await to('ana');
+  });
+
+  it('spares those that the caster favors', async () => {
+    const { cast, hp, hurt, of, run, combat, to, answers, asked } =
+      await world();
+    const all = { targets: ['bo', { id: 'cy', distance: 30 }] };
+    await hurt('bo', 10);
+    await run(async (ctx) => {
+      await combat.knockProne(ctx, 'bo');
+      return combat.heal(ctx, { target: 'bo', dice: '0' });
+    });
+    await cast('boon', { ...all, favored: ['bo'] }, 5);
+    expect([hp('bo'), hp('cy')]).toEqual([33, 35]);
+    expect([hasCondition(of('bo'), 'prone'), asked]).toEqual([true, ['boon']]);
+    await to('ana');
+    answers['boon'] = 'yes';
+    await cast('boon', { ...bo, favored: ['bo'] });
+    expect(hasCondition(of('bo'), 'prone')).toBe(false);
+    expect(of('bo').budget.reaction).toBe(false);
+    await to('ana');
+    // Nobody by default.
+    await cast('boon', bo, 5);
+    expect(hp('bo')).toBe(31);
+    await expect(cast('arrow', { ...bo, favored: ['bo'] })).rejects.toThrow(
+      'favors nobody',
+    );
+  });
+
+  it('leaves effects of its own, and some only yield to a high level', async () => {
+    const { cast, has, hurt, to } = await world();
+    await cast('wards', bo);
+    expect(has('bo', 'wards:veil')).toBe(true);
+    await hurt('bo', 1);
+    expect(hurtVeils).toEqual(['bo']);
+    await to('ana');
+    await cast('vow', bo);
+    await to('ana');
+    await cast('pact', bo);
+    await to('ana');
+    await cast('unravel', bo);
+    expect(
+      ['wards:veil', 'vow', 'pact'].map((spell) => has('bo', spell)),
+    ).toEqual([false, true, false]);
+  });
+
+  it('gives its own difficulty to undo it, for nothing', async () => {
+    const { cast, has, of, to, undo } = await world();
+    await cast('bond', bo, 5);
+    await to('bo');
+    await undo('bond', undefined, 19);
+    expect([has('bo', 'bond'), of('bo').budget.action]).toEqual([true, true]);
+    await undo('bond', undefined, 20);
+    expect(has('bo', 'bond')).toBe(false);
+  });
+
+  it('comes back to the caster, unless it reaches others', async () => {
+    const { cast, has, to } = await world();
+    await cast('still', { slot: 'spell-slot:2' });
+    expect(has('ana', 'still')).toBe(true);
+    await to('ana');
+    await cast('still', { ...bo, slot: 'spell-slot:2' });
+    // It has done something to someone else.
+    expect([has('ana', 'still'), has('bo', 'still')]).toEqual([false, true]);
+  });
+
+  it('keeps from using a spell again', async () => {
+    const { again, apply, cast, to } = await world();
+    await cast('storm', bo, 15);
+    await apply('ana', { id: 'hush', modifiers: { denies: ['magic'] } });
+    await to('ana');
+    await expect(again('storm', bo)).rejects.toThrow('combat.prevented');
+  });
+});
+
+describe('a spell that nobody casts', () => {
+  it('takes effect without a slot nor an action', async () => {
+    const { hp, magic, of, run } = await world();
+    const before = of('ana');
+    const produce = (spell: string, request?: ProduceRequest) =>
+      run((ctx) => magic.produce(ctx, 'ana', spell, request));
+    await produce('doom', { ...bo, source: 'wizard' });
+    expect(hp('bo')).toBe(0);
+    expect(of('ana').budget).toEqual(before.budget);
+    expect(of('ana').resources).toEqual(before.resources);
+    await expect(produce('mend')).rejects.toThrow();
+    await expect(produce('mend', { source: 'bard' })).rejects.toThrow(
+      'nothing to cast with',
+    );
+    await expect(produce('unravel', { level: 2 })).rejects.toThrow('level 2');
+    await expect(produce('odd')).rejects.toThrow();
+  });
+
+  it('ends the concentration only when it asks for it', async () => {
+    const { cast, magic, of, run } = await world();
+    await cast('brand', bo);
+    await run((ctx) => magic.produce(ctx, 'ana', 'restore', bo));
+    expect(concentrationOf(of('ana'))).not.toBeNull();
+    const level = 4;
+    await run((ctx) => magic.produce(ctx, 'ana', 'weaken', { ...bo, level }));
+    expect(concentrationOf(of('ana'))?.data).toMatchObject({ on: 'weaken' });
+  });
+
+  it('needs something to cast with', async () => {
+    const { magic, run } = await world({
+      ana: { is: { spellcasting: undefined } },
+    });
+    await expect(
+      run((ctx) => magic.produce(ctx, 'ana', 'restore', bo)),
+    ).rejects.toThrow('nothing to cast with');
+  });
 });

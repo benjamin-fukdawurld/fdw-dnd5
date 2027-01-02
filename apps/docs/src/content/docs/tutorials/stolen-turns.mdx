@@ -1,0 +1,19 @@
+---
+title: The stolen turns
+description: A cage of force, turns that nobody else plays, and a place where no magic works.
+---
+
+import Example from '../../../components/Example.astro';
+
+At the top of a tower, the archmage Varro and his golem wait for Isha and Lysandre. The spells of levels 7 to 9 change the rules of the fight themselves. The dice are loaded, so that the fight is always the same.
+
+<Example name="stolen-turns" />
+
+1. **The cage holds the golem.** Isha casts Forcecage, with the `option` `'cage'`. The golem takes one step inside, and the next one is refused. The spells still go between the bars; with `'box'`, nothing would.
+2. **The fireball waits.** Lysandre leaves a bead on the golem. Nobody is hurt: it only bursts when the spell ends.
+3. **Varro plays three times in a row.** Time Stop rolls 1d4 + 1 more turns, before anyone else plays. They would end if Varro did something to someone else.
+4. **Then no magic reaches him.** His Antimagic Field follows him. The bolt of Isha is cast, and does nothing to him. He cannot cast there either: `combat.prevented`.
+5. **The bead bursts.** Lysandre ends her own spell with `dismiss`. One more d6 burns for each of her turns that has ended.
+6. **One word is enough.** Power Word Kill asks for no saving throw: with 100 hit points or fewer, the golem dies.
+
+Next: the other spells that bend the rules, in the [guide to magic](/fdw-dnd5/guides/magic/#the-mightiest-spells).

@@ -1,6 +1,6 @@
 # `@fdw-dnd5/combat`
 
-Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos. Le lot 9 y ajoute l'action Magie et la concentration (étape 1), puis le jet d'attaque auquel la cible réagit (étape 3). Le lot 10, étape 1, y ajoute ce que changent les sorts des niveaux 0 à 3, et l'étape 2 (le 31 décembre 2026) ceux des niveaux 4 à 6.
+Statut : implémenté le 29 décembre 2026 (lot 2), passé sur [`effects`](effects.md) (lot 4) et complété par le lot 5 (les actions et les attaques, puis les créatures et leur milieu), le même jour. Le lot 6 y ajoute de quoi porter une carte, celle de [`space`](space.md), et le lot 7 (le 30 décembre 2026) les traits et les dons, dont le contenu est dans [`srd`](srd.md). Le lot 8, étape 2 y ajoute, le même jour, les poisons, le feu, le manque d'air, la faim et la soif, et l'étape 3 les repos. Le lot 9 y ajoute l'action Magie et la concentration (étape 1), puis le jet d'attaque auquel la cible réagit (étape 3). Le lot 10, étape 1, y ajoute ce que changent les sorts des niveaux 0 à 3, l'étape 2 (le 31 décembre 2026) ceux des niveaux 4 à 6, et l'étape 3 (le 1er janvier 2027) ceux des niveaux 7 à 9.
 
 L'état d'un combat et ce qui le change : les points de vie, les conditions, l'attaque, l'initiative et les actions d'un tour. Le package réunit [`core`](core.md), [`character`](character.md), [`equipment`](equipment.md) et [`@fdw-tgk/turn`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -55,6 +55,8 @@ class Combat<C extends CombatState> {
   change(ctx, id, fn: (combatant) => Combatant): void;
   apply(ctx, id, effect): void;
   endOn(ctx, id, event): void;
+  kill(ctx, id): boolean; // sans dégâts ; faux si un effet l'a empêché
+  playAgain(ctx): void; // un autre tour, juste après
   happen(ctx, id, event): Promise<void>; // onEvent, puis endOn et recover
   save(ctx, id, { ability, difficulty, against, situation });
   outside(combatants, fn): Promise<Result<{ combatants; events; value }>>;
@@ -213,3 +215,7 @@ passTime(combat, ctx, id, duration): void;
 - **Un maximum de points de vie réduit est un effet** (`withered`), qui finit avec un repos long. `change` reste seul à écrire le maximum : tout ce qui le monte ou le baisse se compte au même endroit.
 - **Un terrain difficile peut être un nombre** : autant de pieds en plus pour chaque pied, pour des épines qui coûtent quatre fois le déplacement.
 - **`survives: 'always'`** garde à 1 point de vie même qui mourrait sur le coup, pour Protection contre la mort.
+- **Tuer sans dégâts est à part** (`kill`) : ni les points de vie temporaires ni les résistances ne comptent. Un effet `outlives` finit à la place, pour Protection contre la mort.
+- **`certain` marque des dégâts que rien ne réduit**, ni résistance ni immunité : ceux d'un souhait.
+- **Jouer encore est une affaire de tour** : `playAgain` vient de `@fdw-tgk/turn`, et `combat` ne fait que le passer.
+- **`onSourceTurnStart` agit au tour de qui a posé l'effet** : il reçoit son porteur, qui n'est pas celui qui joue.

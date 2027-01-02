@@ -62,40 +62,42 @@ Le début du tour rend les actions, la réaction et le déplacement, puis lance 
 
 Toutes prennent le contexte d'un middleware posé sur l'état.
 
-| Méthode                                                                     | Effet                                                                                              |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `attack(ctx, request)`                                                      | Vérifie, lance, puis applique les dégâts                                                           |
-| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Utilise du déplacement : voir [plus bas](#se-déplacer)                                             |
-| `standUp(ctx, id)`                                                          | Se relever, pour la moitié de la vitesse                                                           |
-| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | Voir [plus bas](#sauter-et-tomber)                                                                 |
-| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | Voir [plus bas](#chevaucher)                                                                       |
-| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | Ce qu'une créature subit malgré elle, et son cavalier avec elle                                    |
-| `dash(ctx, id)`, `dodge(ctx, id)`                                           | Les actions Foncer et Esquiver                                                                     |
-| `disengage(ctx, id)`                                                        | Se désengager : aucune attaque d'opportunité pour ce tour                                          |
-| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Se cacher, ou trouver qui est caché                                                                |
-| `magic(ctx, id)`                                                            | L'action Magie ; [`@fdw-dnd5/magic`](/fdw-dnd5/fr/guides/magic/) la prend pour lancer un sort      |
-| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | Étudier, influencer : le test de l'action ; la suite revient à votre jeu                           |
-| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé                                  |
-| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Se tenir prêt, puis agir                                                                           |
-| `strike(ctx, test)`                                                         | Un jet d'attaque à vous, auquel la cible peut réagir                                               |
-| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Manipule un objet : une fois gratuitement, puis avec l'action                                      |
-| `changeShield(ctx, id, shield)`                                             | Met un bouclier, ou pose le sien avec `null`                                                       |
-| `grapple`, `shove`, `escape`, `release`                                     | Voir [plus bas](#empoigner-et-bousculer)                                                           |
-| `leaveReach(ctx, id, threats)`                                              | Propose les attaques d'opportunité                                                                 |
-| `spend(ctx, id, cost)`                                                      | Utilise une action pour ce que votre jeu fait lui-même                                             |
-| `spendAttack(ctx, id)`                                                      | Utilise une des attaques de l'action Attaquer                                                      |
-| `test(ctx, test)`                                                           | Une sauvegarde ou un test, préparé avec `combatTest`                                               |
-| `save(ctx, id, { ability, difficulty })`                                    | Une sauvegarde                                                                                     |
-| `damage(ctx, request)`, `heal(ctx, request)`                                | Lance, puis applique                                                                               |
-| `blast(ctx, { attacker, targets, save, parts })`                            | Lance les dégâts une fois, avec une sauvegarde pour chaque cible                                   |
-| `resize(ctx, id, effect)`                                                   | Pose un effet qui change la taille, si la carte a la place                                         |
-| `change(ctx, id, fn)`                                                       | Applique à un combattant une des fonctions vues plus bas                                           |
-| `apply(ctx, id, effect)`                                                    | Pose un effet sur un combattant                                                                    |
-| `endOn(ctx, id, event)`                                                     | Met fin aux effets qu'un événement termine                                                         |
-| `happen(ctx, id, event)`                                                    | Annonce un événement, comme un repos : les effets agissent ou finissent, les ressources reviennent |
-| `use(ctx, id, resource, amount)`                                            | Dépense une ressource                                                                              |
-| `recover(ctx, id, event)`                                                   | Rend les ressources qu'un événement rend                                                           |
-| `react(ctx, id, source, target)`                                            | Propose une réaction ; dit si elle a servi                                                         |
+| Méthode                                                                     | Effet                                                                                                                 |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `attack(ctx, request)`                                                      | Vérifie, lance, puis applique les dégâts                                                                              |
+| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Utilise du déplacement : voir [plus bas](#se-déplacer)                                                                |
+| `standUp(ctx, id)`                                                          | Se relever, pour la moitié de la vitesse                                                                              |
+| `kill(ctx, id)`                                                             | Tue aussitôt, quels que soient les points de vie, sauf si un effet le permet (`outlives`) : il finit alors à la place |
+| `playAgain(ctx)`                                                            | Qui joue prend un autre tour juste après celui-ci                                                                     |
+| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | Voir [plus bas](#sauter-et-tomber)                                                                                    |
+| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | Voir [plus bas](#chevaucher)                                                                                          |
+| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | Ce qu'une créature subit malgré elle, et son cavalier avec elle                                                       |
+| `dash(ctx, id)`, `dodge(ctx, id)`                                           | Les actions Foncer et Esquiver                                                                                        |
+| `disengage(ctx, id)`                                                        | Se désengager : aucune attaque d'opportunité pour ce tour                                                             |
+| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Se cacher, ou trouver qui est caché                                                                                   |
+| `magic(ctx, id)`                                                            | L'action Magie ; [`@fdw-dnd5/magic`](/fdw-dnd5/fr/guides/magic/) la prend pour lancer un sort                         |
+| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | Étudier, influencer : le test de l'action ; la suite revient à votre jeu                                              |
+| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Aider : donne l'avantage ; stabilise, ou réveille qui est assommé                                                     |
+| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Se tenir prêt, puis agir                                                                                              |
+| `strike(ctx, test)`                                                         | Un jet d'attaque à vous, auquel la cible peut réagir                                                                  |
+| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Manipule un objet : une fois gratuitement, puis avec l'action                                                         |
+| `changeShield(ctx, id, shield)`                                             | Met un bouclier, ou pose le sien avec `null`                                                                          |
+| `grapple`, `shove`, `escape`, `release`                                     | Voir [plus bas](#empoigner-et-bousculer)                                                                              |
+| `leaveReach(ctx, id, threats)`                                              | Propose les attaques d'opportunité                                                                                    |
+| `spend(ctx, id, cost)`                                                      | Utilise une action pour ce que votre jeu fait lui-même                                                                |
+| `spendAttack(ctx, id)`                                                      | Utilise une des attaques de l'action Attaquer                                                                         |
+| `test(ctx, test)`                                                           | Une sauvegarde ou un test, préparé avec `combatTest`                                                                  |
+| `save(ctx, id, { ability, difficulty })`                                    | Une sauvegarde                                                                                                        |
+| `damage(ctx, request)`, `heal(ctx, request)`                                | Lance, puis applique                                                                                                  |
+| `blast(ctx, { attacker, targets, save, parts })`                            | Lance les dégâts une fois, avec une sauvegarde pour chaque cible                                                      |
+| `resize(ctx, id, effect)`                                                   | Pose un effet qui change la taille, si la carte a la place                                                            |
+| `change(ctx, id, fn)`                                                       | Applique à un combattant une des fonctions vues plus bas                                                              |
+| `apply(ctx, id, effect)`                                                    | Pose un effet sur un combattant                                                                                       |
+| `endOn(ctx, id, event)`                                                     | Met fin aux effets qu'un événement termine                                                                            |
+| `happen(ctx, id, event)`                                                    | Annonce un événement, comme un repos : les effets agissent ou finissent, les ressources reviennent                    |
+| `use(ctx, id, resource, amount)`                                            | Dépense une ressource                                                                                                 |
+| `recover(ctx, id, event)`                                                   | Rend les ressources qu'un événement rend                                                                              |
+| `react(ctx, id, source, target)`                                            | Propose une réaction ; dit si elle a servi                                                                            |
 
 La plupart acceptent un `cost`, pour une capacité qui en fait une action bonus, et celles qui lancent un dé une `situation`.
 
@@ -327,7 +329,10 @@ combat.register(uncannyDodge);
 | `onAttacked`               | Une attaque est lancée contre le porteur, avec une arme ou un sort ; il peut changer `pending.test` | L'état     |
 | `onAimed`                  | Le porteur va être la cible d'une attaque ou d'un sort nuisible ; `pending.aim.lost` l'en protège   | L'état     |
 | `onTurnStart`, `onTurnEnd` | Le tour du porteur                                                                                  | L'état     |
+| `onSourceTurnStart`        | Le tour de qui l'a posé commence                                                                    | L'état     |
 | `onEvent`                  | `combat.happen` annonce un événement au porteur, par nom                                            | L'état     |
+
+`onSourceTurnStart` est une simple fonction, `(ctx, effect, combat, bearer)`.
 
 `order` place un moment ailleurs dans son pipeline.
 

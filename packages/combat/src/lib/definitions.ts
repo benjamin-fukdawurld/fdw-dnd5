@@ -111,6 +111,8 @@ export interface EffectDefinition<
   onAttacked?: EffectHook<C, C>;
   /** The turn of the bearer starts, its actions back. */
   onTurnStart?: EffectHook<C, C>;
+  /** The turn of who put it on the bearer, `id`, starts. */
+  onSourceTurnStart?: EventHook<C>;
   /** The turn of the bearer ends, before the saving throws. */
   onTurnEnd?: EffectHook<C, C>;
   /** By name of the event: a rest, the dawn, what the game adds. */
@@ -225,6 +227,27 @@ export function registerEffect<C extends CombatState>(
           );
           for (const effect of applyingEffects(named, { bySource })) {
             await onWitnessed.apply(ctx, effect, combat, witness);
+          }
+        }
+        await ctx.next();
+      },
+    });
+  }
+  const { onSourceTurnStart } = definition;
+  if (onSourceTurnStart) {
+    turn.start.use({
+      label: id,
+      source: effectSource(id),
+      order: after(startOrder.refresh),
+      middleware: async (ctx) => {
+        for (const bearer of Object.keys(ctx.value.combatants)) {
+          const { effects, dead } = findCombatant(ctx.value, bearer);
+          const mine = activeEffects(effects).filter(
+            (one) => one.id === id && one.source === ctx.value.turn.current,
+          );
+          if (dead) continue;
+          for (const effect of mine) {
+            await onSourceTurnStart(ctx, effect, combat, bearer);
           }
         }
         await ctx.next();

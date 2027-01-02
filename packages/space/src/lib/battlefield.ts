@@ -32,8 +32,9 @@ export function createBattlefield({
   tokens = {},
   ambient = 'bright',
   lights = {},
+  ceiling,
 }: Pick<Battlefield, 'grid'> &
-  Partial<Pick<Battlefield, 'ambient' | 'lights'>> & {
+  Partial<Pick<Battlefield, 'ambient' | 'ceiling' | 'lights'>> & {
     tokens?: Record<string, Place & Partial<Pick<Token, 'side'>>>;
   }): Battlefield {
   return {
@@ -41,6 +42,7 @@ export function createBattlefield({
     ambient,
     lights,
     areas: {},
+    ...(ceiling !== undefined && { ceiling }),
     tokens: Object.fromEntries(
       Object.entries(tokens).map(
         ([id, { x, y, elevation = 0, side = null }]) => {
@@ -296,11 +298,76 @@ export function keysIn(squares: readonly string[]): ReadonlySet<string> {
   return keys;
 }
 
-/** The lasting areas that cover a square. */
+/** The lasting areas that cover a square, but those that no longer count there. */
 export function areasAt(
   { areas }: Pick<Battlefield, 'areas'>,
   cell: Cell,
 ): LastingArea[] {
   const key = cellKey(cell);
-  return Object.values(areas).filter(({ squares }) => keysIn(squares).has(key));
+  const found = Object.values(areas).filter(({ squares }) =>
+    keysIn(squares).has(key),
+  );
+  return found.some(({ quells }) => quells)
+    ? found.filter((area) => !isQuellable(area))
+    : found;
+}
+
+/** Whether an antimagic keeps an area from doing anything where it goes. */
+export function isQuellable({
+  level,
+  quells,
+  steady,
+}: Pick<LastingArea, 'level' | 'quells' | 'steady'>): boolean {
+  return level !== null && !quells && !steady;
+}
+
+/** Whether the squares of a creature are in an area: `some`, or all of them. */
+function coverage(
+  state: OnMap,
+  id: string,
+  at: Cell | undefined,
+  { squares }: Pick<LastingArea, 'squares'>,
+): 'all' | 'some' | 'none' {
+  const cells = areaCells(areaOf(state, id, at));
+  const inside = cells.filter((cell) => keysIn(squares).has(cellKey(cell)));
+  if (inside.length === 0) return 'none';
+  return inside.length === cells.length ? 'all' : 'some';
+}
+
+/** Whether a creature is right on the border of an area. */
+export function isAcross(
+  state: OnMap,
+  id: string,
+  area: Pick<LastingArea, 'squares'>,
+  at?: Cell,
+): boolean {
+  return coverage(state, id, at, area) === 'some';
+}
+
+/** The closed area whose border a creature would go through, if any. */
+export function borderBetween(
+  state: OnMap,
+  id: string,
+  from: Cell,
+  to: Cell,
+): LastingArea | null {
+  const found = Object.values(state.space.areas).find((area) => {
+    if (area.closed === null) return false;
+    const isIn = coverage(state, id, from, area) === 'all';
+    return coverage(state, id, to, area) !== (isIn ? 'all' : 'none');
+  });
+  return found ?? null;
+}
+
+/** Whether a closed box is between two squares: one is in it, not the other. */
+export function isSealed(
+  { areas }: Pick<Battlefield, 'areas'>,
+  a: Cell,
+  b: Cell,
+): boolean {
+  return Object.values(areas).some(
+    ({ closed, squares }) =>
+      closed === 'box' &&
+      keysIn(squares).has(cellKey(a)) !== keysIn(squares).has(cellKey(b)),
+  );
 }

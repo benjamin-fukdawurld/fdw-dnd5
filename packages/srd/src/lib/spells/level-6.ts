@@ -1,5 +1,4 @@
 import { endEffect, type Combat, type CombatState } from '@fdw-dnd5/combat';
-import type { ActiveEffect, Duration } from '@fdw-dnd5/effects';
 import type { SpellDeeds } from '@fdw-dnd5/magic';
 import {
   GP,
@@ -7,17 +6,15 @@ import {
   MINUTE,
   TEN_MINUTES,
   THING,
+  DAY,
+  days,
+  hasResisted,
   hours,
   onTests,
+  unlessResisted,
   untilThree,
   type Entries,
 } from './shared.js';
-
-const days = (amount: number): Duration => ({ amount, unit: 'day' });
-const DAY = days(1);
-
-/** Whether an effect is only that of who resisted. */
-const hasResisted = ({ data }: ActiveEffect) => data['resisted'] === true;
 
 /** From where who panics is safe, once it no longer sees the caster. */
 const SAFE = 60;
@@ -163,13 +160,7 @@ export const LEVEL_6 = {
     },
     // Whoever has resisted is no longer looked at.
     resisted: { lasts: MINUTE },
-    immune: ({ effects }, { caster }) =>
-      effects.some(
-        (effect) =>
-          effect.id === 'eyebite' &&
-          effect.source === caster &&
-          hasResisted(effect),
-      ),
+    immune: unlessResisted('eyebite'),
     again: { cost: 'action' },
     undone: { by: 'anyone', option: 'asleep' },
     definition: {
@@ -301,6 +292,7 @@ export const LEVEL_6 = {
     targets: { seen: true },
     healing: { dice: '70', more: '10' },
     cures: ['blinded', 'deafened', 'poisoned'],
+    ends: ['befuddlement'],
   },
   'heroes-feast': {
     level: 6,

@@ -336,7 +336,7 @@ export const LEVEL_3 = {
       material: { cost: 200 * GP, consumed: true },
     },
     duration: 'dispelled',
-    // An explosive rune: its area waits for the game, which says when it bursts.
+    // An explosive rune: `MapMagic.trigger` makes it burst.
     area: { shape: 'sphere', size: 20 },
     save: { ability: 'dexterity', half: true },
     options: byType(
@@ -345,7 +345,7 @@ export const LEVEL_3 = {
         damage: [{ dice: '5d8', more: '1d8', type }],
       }),
     ),
-    lasting: { on: [] },
+    lasting: { on: [], waits: {} },
   },
   haste: {
     level: 3,

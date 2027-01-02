@@ -63,6 +63,7 @@ Une case peut être :
 | `hide(ctx, id)`                                  | Refusé avec `combat.in-sight` quand un ennemi voit la créature                                                 |
 | `search(ctx, id, { skill, target })`             | Plus dur dans une lumière faible, raté quand on ne voit rien ; `sight: false` pour tendre l'oreille            |
 | `teleport(ctx, id, to, { within, sight })`       | Vers la place libre la plus proche, sans provoquer personne ; à `within` pieds au plus, et en vue avec `sight` |
+| `rise(ctx, id, feet)`                            | Tomber vers le haut, d'autant de pieds ou jusqu'au plafond (`ceiling`) du champ de bataille, qui blesse        |
 | `fall(ctx, id, { to })`                          | De sa hauteur (`elevation`) jusqu'au sol, ou jusqu'à `to`                                                      |
 | `put(ctx, id, place)`                            | Déplace une créature, sans aucune règle                                                                        |
 
@@ -165,28 +166,36 @@ const key = space.areas.add(ctx, {
 
 **Quand elle agit.** `enter` : une créature y entre, même poussée, ou la zone entre dans son espace. `step` : qui est dedans avance d'une case. `start` et `end` : le début et la fin du tour de qui est dedans. `limit` les compte : une fois par tour en tout (`turn`), ou seulement la première entrée du tour (`entry`) ; à chaque fois par défaut. Ce qui arrive à qui est déjà là quand elle apparaît revient à ce qui la fait apparaître.
 
-| Champ     | Effet                                                                                                                      |
-| --------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `terrain` | `difficult`, `opaque`, `obscured`, `solid` ou `cover`, pour toutes ses cases ; `clear` avec `solid` laisse voir au travers |
-| `dark`    | Une obscurité magique : ni lumière ni vision dans le noir ne la traverse, seules la vision véritable et la vision aveugle  |
-| `light`   | `'dim'` ou `'bright'` ; avec `glow`, une lumière faible sur autant de pieds autour d'une sphère                            |
-| `level`   | Celui de son sort. `dispels` est le plus haut niveau auquel elle met fin là où lumière et obscurité se touchent            |
-| `sheds`   | La lumière vive (`bright`) et faible (`dim`) autour de son origine, en pieds, comme l'une des `lights`                     |
-| `follows` | La créature qu'elle suit, `{ id, x, y }`, et à quelle distance est son origine ; `space.areas.attach` le change            |
-| `effect`  | Les `conditions` et les `modifiers` de qui est dedans, tant qu'il y reste                                                  |
-| `binds`   | Ce que sa définition pose sur une créature, sous le même `id`, finit dehors                                                |
-| `beside`  | Une autre zone, où seule la fin d'un tour compte, ou son début avec `besideOn`                                             |
-| `types`   | Les seuls types de créatures à qui elle fait quelque chose                                                                 |
-| `bars`    | Ceux qui n'y entrent pas à pied : de ces `types`, ou tous sauf (`but`) ceux-là                                             |
-| `shields` | Le plus haut niveau des sorts venus du dehors qui ne font rien dedans                                                      |
-| `anchors` | Personne ne s'y téléporte (`'in'`), ou ni dedans ni dehors (`'both'`)                                                      |
-| `drifts`  | De combien elle s'éloigne de sa `source` au début de chacun de ses tours                                                   |
-| `spared`  | Ceux à qui elle ne fait rien                                                                                               |
-| `until`   | Quand elle finit ; `heldBy` la lie plutôt à la [concentration](/fdw-dnd5/fr/guides/magic/#la-concentration) d'une créature |
+| Champ              | Effet                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `terrain`          | `difficult`, `opaque`, `obscured`, `solid` ou `cover`, pour toutes ses cases ; `clear` avec `solid` laisse voir au travers |
+| `dark`             | Une obscurité magique : ni lumière ni vision dans le noir ne la traverse, seules la vision véritable et la vision aveugle  |
+| `light`            | `'dim'` ou `'bright'` ; avec `glow`, une lumière faible sur autant de pieds autour d'une sphère                            |
+| `level`            | Celui de son sort. `dispels` est le plus haut niveau auquel elle met fin là où lumière et obscurité se touchent            |
+| `sheds`            | La lumière vive (`bright`) et faible (`dim`) autour de son origine, en pieds, comme l'une des `lights`                     |
+| `follows`          | La créature qu'elle suit, `{ id, x, y }`, et à quelle distance est son origine ; `space.areas.attach` le change            |
+| `effect`           | Les `conditions` et les `modifiers` de qui est dedans, tant qu'il y reste                                                  |
+| `binds`            | Ce que sa définition pose sur une créature, sous le même `id`, finit dehors                                                |
+| `beside`           | Une autre zone, où seule la fin d'un tour compte, ou son début avec `besideOn`                                             |
+| `types`            | Les seuls types de créatures à qui elle fait quelque chose                                                                 |
+| `bars`             | Ceux qui n'y entrent pas à pied : de ces `types`, ou tous sauf (`but`) ceux-là                                             |
+| `shields`          | Le plus haut niveau des sorts venus du dehors qui ne font rien dedans                                                      |
+| `anchors`          | Personne ne s'y téléporte (`'in'`), ou ni dedans ni dehors (`'both'`)                                                      |
+| `drifts`           | De combien elle s'éloigne de sa `source` au début de chacun de ses tours                                                   |
+| `carries`, `sinks` | Une vague : elle emporte qui est dedans quand elle avance, et perd autant de pieds de haut à chaque tour                   |
+| `closed`           | `'cage'` arrête qui entre ou sort à pied ; `'box'`, tout                                                                   |
+| `escape`           | La sauvegarde de qui voudrait s'en téléporter                                                                              |
+| `quells`           | Aucune magie n'agit dedans ; une zone qui a un `level` n'y est pas, sauf si elle est `steady`                              |
+| `partOf`           | La clé d'une autre zone, avec laquelle elle finit                                                                          |
+| `spared`           | Ceux à qui elle ne fait rien                                                                                               |
+| `until`            | Quand elle finit ; `heldBy` la lie plutôt à la [concentration](/fdw-dnd5/fr/guides/magic/#la-concentration) d'une créature |
 
 - Une `emanation` suit sa créature. `space.areas.move(ctx, key, zone)` déplace les autres en ligne droite, à travers qui est sur le passage. `space.areas.end(ctx, key)` met fin à l'une d'elles, comme le vent à une brume.
 - Les méthodes de `space` font agir les zones toutes seules. Après un `put` de votre jeu, appelez `space.areas.settle(ctx)` ; sinon, elles agissent à la fin du tour.
 - Une zone `solid` est un mur : elle arrête les déplacements, les lignes et les autres zones, qui retrouvent leurs cases quand elle finit. `space.clear(ctx, accept)` en sort qui s'y trouve quand elle apparaît, à la place la plus proche que permet `accept`.
 - Sa forme peut être un anneau (`ring`), le mur d'une tour ronde : son `radius` est celui du dehors, et son épaisseur (`width`) va vers l'intérieur.
+- `space.expel(ctx, key)` pousse hors d'une zone `closed` qui est à cheval sur son bord. `isInAntimagic(state, id)` dit si la magie agit sur une créature.
+- `space.areas.change(ctx, key, changes)` change son `terrain`, sa `light`, son `effect` ou sa durée en cours de route.
+- Dans sa définition, `sweep` agit sur tous à la fois, aux moments que nomme `sweeps` : `'source-start'` et `'source-end'`, le tour de sa source, ou `'ended'`, quand elle finit. Après avoir mis fin à une zone hors d'une action de la carte, appelez `await space.areas.settle(ctx)`.
 - Ses cases sont dans `state.space.areas[key].squares`, sous la forme `'6,4'`, pour les afficher.
 - Voir au travers ou non se compte à plat, du sol au plafond, comme pour les murs. Être dedans tient compte des hauteurs.

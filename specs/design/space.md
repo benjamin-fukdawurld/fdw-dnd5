@@ -1,6 +1,6 @@
 # `@fdw-dnd5/space`
 
-Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2) et les zones qui durent (lot 9, étape 2). Le lot 10, étape 1, y ajoute la lumière d'un sort et les zones portées, et l'étape 2 (le 31 décembre 2026) les murs nés d'un sort et les zones qui protègent ou dérivent.
+Statut : implémenté le 30 décembre 2026 (lot 6), complété le même jour pour les traits des espèces (lot 7), puis pour la lanterne sourde (lot 8, étape 2) et les zones qui durent (lot 9, étape 2). Le lot 10, étape 1, y ajoute la lumière d'un sort et les zones portées, l'étape 2 (le 31 décembre 2026) les murs nés d'un sort et les zones qui protègent ou dérivent, et l'étape 3 (le 1er janvier 2027) les cages, l'antimagie, les vagues et la gravité inversée.
 
 La carte d'un combat : les positions, et tout ce que [`combat`](combat.md) demande sinon au jeu. Le package pose les règles de D&D sur [`@fdw-tgk/grid`](https://github.com/benjamin-fukdawurld/fdw-tgk).
 
@@ -15,7 +15,7 @@ La carte d'un combat : les positions, et tout ce que [`combat`](combat.md) deman
 
 ```ts
 interface SpaceState extends CombatState {
-  space: { grid: Grid<Terrain>; tokens; ambient; lights; areas };
+  space: { grid: Grid<Terrain>; tokens; ambient; lights; areas; ceiling };
 }
 
 class Space<C extends SpaceState> {
@@ -25,18 +25,21 @@ class Space<C extends SpaceState> {
   move(ctx, id, path, { movement, dragging }?): Promise<Moved>;
   jump(ctx, id, to, { running, situation }?): Promise<Moved & { landing }>;
   teleport(ctx, id, to, { within, sight }?);
+  rise(ctx, id, feet); // tomber vers le haut
+  expel(ctx, key); // hors d'une cage, qui est à cheval sur son bord
   (fall, mount, dismount, put);
   (attack, grapple, shove, help, firstAid, hide, search);
 }
 
 // Les zones qui durent :
 class Areas<C extends SpaceState> {
-  register(definition: AreaDefinition<C>); // on, limit, affect
+  register(definition: AreaDefinition<C>); // on, limit, affect, sweeps, sweep
   add(ctx, input: AreaInput): string; // la clé, dans `space.areas`
   move(ctx, key, zone): Promise<void>;
   attach(ctx, key, { id, x, y } | null); // la zone suit une créature
   end(ctx, key);
-  settle(ctx): Promise<void>; // agit sur qui est entré
+  change(ctx, key, { until, terrain, light, effect });
+  settle(ctx): Promise<void>; // agit sur qui est entré, et pour ce qui a fini
   (release, follow); // appelées par la carte
 }
 
@@ -49,6 +52,7 @@ class Areas<C extends SpaceState> {
 (lineOfAttack, sightSituation, coverSituation);
 (centerOf, aim, squaresIn, creaturesIn, isInZone);
 (distanceToPoint, originFor, harassersOf, areaIn, areasAt);
+isInAntimagic(state, id);
 ```
 
 `combat` gagne ce qu'il faut pour cela : `placement` (ce que la carte fait d'une créature poussée ou désarçonnée), `unseen` dans une attaque, `movementCost`, `push` depuis un point ou vers lui, `action` pour les actions du jeu.
@@ -96,3 +100,10 @@ class Areas<C extends SpaceState> {
 - **`shields` et `anchors` sont lus par qui lance ou téléporte.** `space` ne fait que les garder : elle ne connaît pas la magie.
 - **`drifts` part de la source**, au début de son tour. Une zone qui dérive finit si elle passe sur qui elle tient dehors (`bars`).
 - **Pousser qui est dans un mur (`clear`) préfère un côté, sans l'exiger** : s'il n'y a pas de place de ce côté, l'autre vaut mieux que rester dans la pierre.
+- **Une cage (`closed`) est un bord, et non des cases** : elle arrête un pas ou une ligne qui le traverse. Dedans, rien ne change, et une `'cage'` laisse passer les lignes.
+- **L'antimagie masque, sans rien finir** (`quells`) : la zone d'un sort garde ses cases et sa durée, et revient quand le champ s'en va. Ce qui n'a pas de niveau n'est pas de la magie.
+- **`sweep` agit sur tous à la fois**, au tour de la source ou à la fin de la zone, là où `affect` agit sur une seule créature à son moment à elle.
+- **Une zone qui a fini agit encore une fois** : `end` la retire aussitôt, et ce qu'elle fait attend `settle`, car une fin peut venir au milieu d'un jet.
+- **Une vague est une ligne qui avance droit** (`carries`), le long de sa normale, et non loin de sa source : sinon elle tournerait.
+- **Tomber vers le haut est une hauteur** (`rise`) : la créature y reste comme si elle volait. Le plafond (`ceiling`) est celui du champ de bataille, et n'existe que s'il est donné.
+- **Une marche s'arrête quand une zone soulève ou emporte qui marche** : la suite du chemin n'est plus à côté.

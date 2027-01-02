@@ -157,6 +157,7 @@ const ACTS = [
   ...(['lasting', 'definition', 'weapons', 'options'] as const),
   ...(['stabilizes', 'revives', 'cures', 'lifts', 'dispels'] as const),
   ...(['counters', 'teleports', 'hurries', 'trigger', 'again'] as const),
+  ...(['facing', 'restores'] as const),
 ];
 
 describe('the catalog of spells', () => {
@@ -168,11 +169,11 @@ describe('the catalog of spells', () => {
     }
   });
 
-  it('has every cantrip and every spell of levels 1 to 6', () => {
+  it('has every cantrip and every spell of levels 1 to 9', () => {
     const count = (level: number) =>
       IDS.filter((id) => SPELLS[id].level === level).length;
-    expect([0, 1, 2, 3, 4, 5, 6].map(count)).toEqual([
-      27, 57, 57, 42, 34, 38, 31,
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(count)).toEqual([
+      27, 57, 57, 42, 34, 38, 31, 20, 17, 16,
     ]);
   });
 
@@ -211,6 +212,13 @@ describe('the catalog of spells', () => {
       ...['guards-and-wards', 'instant-summons', 'magic-jar', 'move-earth'],
       ...['planar-ally', 'programmed-illusion', 'transport-via-plants'],
       'word-of-recall',
+
+      ...['magnificent-mansion', 'mirage-arcane', 'plane-shift'],
+      ...['project-image', 'simulacrum', 'teleport'],
+
+      ...['clone', 'control-weather', 'demiplane'],
+
+      ...['astral-projection', 'gate'],
     ]);
     expect(left.filter((id) => !SPELL_TEXTS[id])).toEqual([]);
     for (const text of Object.values(SPELL_TEXTS)) {
@@ -453,7 +461,7 @@ const action = fc.record({
   // Those that may be used again, more often.
   spell: fc.constantFrom(...IDS, ...REUSED, ...REUSED, 'strike' as const),
   others: fc.array(fc.nat({ max: 2 }), { minLength: 1, maxLength: 3 }),
-  slot: fc.option(fc.integer({ min: 1, max: 6 })),
+  slot: fc.option(fc.integer({ min: 1, max: 9 })),
   distance: fc.constantFrom(5, 30, 90),
 });
 
@@ -467,7 +475,8 @@ function check({ combatants, pending }: CombatState) {
     // What a creature concentrates on is what holds the effect.
     for (const { id, heldBy } of effects) {
       if (heldBy === undefined) continue;
-      expect(concentrationOf(combatants[heldBy])?.data['on']).toBe(id);
+      const [spell] = id.split(':');
+      expect(concentrationOf(combatants[heldBy])?.data['on']).toBe(spell);
     }
   }
   for (const [id, one] of Object.entries(combatants)) {
@@ -614,7 +623,7 @@ it('a fight between casters, at random, follows the rules', async () => {
             person(id, {
               hitPoints: 25,
               wielded: ['club'],
-              resources: spellSlots([{ progression: 'full', level: 11 }]),
+              resources: spellSlots([{ progression: 'full', level: 17 }]),
             }),
           ),
         );

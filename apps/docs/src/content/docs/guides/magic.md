@@ -64,19 +64,20 @@ const issues = preparationIssues(source, ['fireball', 'magic-missile'], {
 
 ## Casting
 
-| In the request | What it says                                                                       | By default                        |
-| -------------- | ---------------------------------------------------------------------------------- | --------------------------------- |
-| `targets`      | Ids, or `{ id, distance, cover, unseen, situation }`                               | The caster, for a spell on itself |
-| `distance`     | To the point of origin of an area                                                  | Not checked                       |
-| `slot`         | The slot to use: `slotName(3)`, or `slotName(3, { pact: true })`                   | The lowest one that is enough     |
-| `ritual`       | No slot, 10 minutes longer; from the `book` too                                    | `false`                           |
-| `free`         | No slot, but a use of what gives the spell                                         | `false`                           |
-| `materials`    | The caster has the materials themselves; your game removes those that are consumed | `false`: only the focus           |
-| `source`       | Which entry of `spellcasting`                                                      | The first one that has the spell  |
-| `aimedAt`      | The key of an area of the map, in place of `targets`, for a spell that dispels     | None                              |
-| `option`       | One of the `options` of the spell: a type of damage, an order, an ability          | The first one                     |
-| `weapon`       | The id of the weapon it is cast with, as True Strike, or on, as Magic Weapon       | None                              |
-| `near`         | Who is around the target, for a spell that bursts there, without a map             | Nobody                            |
+| In the request | What it says                                                                                             | By default                        |
+| -------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `targets`      | Ids, or `{ id, distance, cover, unseen, situation, share }`; `share`, its part of what a Mass Heal gives | The caster, for a spell on itself |
+| `distance`     | To the point of origin of an area                                                                        | Not checked                       |
+| `slot`         | The slot to use: `slotName(3)`, or `slotName(3, { pact: true })`                                         | The lowest one that is enough     |
+| `ritual`       | No slot, 10 minutes longer; from the `book` too                                                          | `false`                           |
+| `free`         | No slot, but a use of what gives the spell                                                               | `false`                           |
+| `materials`    | The caster has the materials themselves; your game removes those that are consumed                       | `false`: only the focus           |
+| `source`       | Which entry of `spellcasting`                                                                            | The first one that has the spell  |
+| `aimedAt`      | The key of an area of the map, in place of `targets`, for a spell that dispels                           | None                              |
+| `option`       | One of the `options` of the spell: a type of damage, an order, an ability                                | The first one                     |
+| `weapon`       | The id of the weapon it is cast with, as True Strike, or on, as Magic Weapon                             | None                              |
+| `near`         | Who is around the target, for a spell that bursts there, without a map                                   | Nobody                            |
+| `favored`      | Those that the caster spares or helps, for a spell that does two things, as Conjure Celestial            | Nobody                            |
 
 The distance of a target is that of the map, or 5 feet without a map: give it then. For an area, your game says who is inside: [`creaturesIn`](/fdw-dnd5/guides/space/#areas-of-effect) finds them. For darts or rays, fewer targets than darts share them in turn.
 
@@ -200,6 +201,7 @@ The request is that of `Magic`, without `distance`, and with:
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `targets`      | Ids, or `{ id, situation }`; not for an area                                                                                                                         |
 | `at`           | Where Misty Step or Dimension Door leads, where the area starts, or what a cone, a cube or a line from the caster points to: a point of the grid, or a creature's id |
+| `also`         | The other points, for a spell with several areas, as Meteor Swarm or Fire Storm                                                                                      |
 | `toward`       | Where a wall or a cube goes from there; away from the caster by default                                                                                              |
 | `length`       | Of a wall, when it is shorter than it could be                                                                                                                       |
 | `side`         | Of a wall, the side it burns, or where it leaves those it would cut: `'left'` or `'right'` seen from its origin, `'inside'` or `'outside'` of a round one            |
@@ -242,6 +244,51 @@ await magic.cast(ctx, 'isha', 'dimension-door', {
 
 The [sealed vault](/fdw-dnd5/tutorials/sealed-vault/) plays them.
 
+## The mightiest spells
+
+The spells of levels 7 to 9 bend the rules themselves. On a map:
+
+- **Antimagic Field** follows its caster. Inside, no spell works, old or new: the effects of a spell do nothing, and its areas are not there. All of it comes back outside, if there is time left. Nobody casts there either: `combat.prevented`.
+- **Forcecage** holds who is inside, and pushes out who was across its border. Who teleports out makes a saving throw first. `option` says `'cage'`, or `'box'`, which lets nothing through.
+- **Delayed Blast Fireball** bursts when it ends, whatever ends it. `magic.dismiss` does it at once.
+- **Symbol** waits. When someone sets it off, call `magic.trigger(ctx, key)`, as for a Glyph of Warding.
+- **Reverse Gravity** makes everyone fall upward, up to the `ceiling` of the battlefield, and down again when it ends.
+- **Prismatic Wall** does what each of its layers says to who goes through. `magic.peel(ctx, key)` destroys the next one, and gives its name.
+- **Tsunami and Storm of Vengeance** change at each turn of their caster, by themselves.
+
+Everywhere:
+
+- **Time Stop** gives its caster 2 to 5 more turns in a row. They end when it does something to someone else.
+- **Power Word Kill** and **Divine Word** look at the hit points, and ask for no saving throw to kill.
+- **Resurrection** weighs on who comes back, less after each long rest.
+
+### Wish
+
+`wish`, of `@fdw-dnd5/srd/spells`, duplicates a spell of level 8 or lower. It takes effect at once, without its components:
+
+```ts
+import { wish, wishToll } from '@fdw-dnd5/srd/spells';
+
+await wish(ctx, magic, 'isha', 'heal', { request: { targets: ['bo'] } });
+```
+
+For another wish, cast `wish` with one of its `options`. The caster is then under stress: each spell it casts hurts it until its next long rest. `wishToll(roller)` says for how many days its strength falls to 3, and whether it can never wish again. Applying that is up to your game, as is any wish that no option describes.
+
+`magic.produce(ctx, id, spell, request)` does the same without a wish: a spell takes effect without an action, a slot or a component, for a magic item or a trap.
+
+### Teleport
+
+Cast `teleport`, then ask where it leads:
+
+```ts
+const run = await teleportAway(ctx, combat, ['isha', 'bo'], 'viewed-once');
+if (run.status === 'success') run.value.where; // 'on-target', 'off-target'…
+```
+
+Each mishap hurts everyone, then the dice are rolled again. Your game moves the travelers.
+
+The [stolen turns](/fdw-dnd5/tutorials/stolen-turns/) play some of them.
+
 ## A spell of your own
 
 What it does is what is filled in: an `attack` or a `save`, then the `damage`, the `healing`, the `temporary` hit points and the `effect` on who is affected.
@@ -268,11 +315,16 @@ const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 - `more` is added for each level of the slot above that of the spell, or each time a cantrip grows. `targets.more` does the same for the number of targets.
 - `duration` is a time, `'dispelled'`, or the start or the end of the next turn of the caster, or of the target with `of: 'target'`.
 - `slays` kills who has no hit points left, and `withers` lowers the maximum of hit points by the damage, until the end of a long rest; `bolsters` raises it.
-- `onCaster` is what the caster has meanwhile; `resisted`, what comes over who saves; `undispellable`, for what nothing dispels.
+- `onCaster` is what the caster has meanwhile; `resisted`, what comes over who saves; `undispellable`, for what nothing dispels, or only a casting of the level it gives.
+- `kills` kills who it affects, `restores` divides hit points among the targets, and `raises` lets who is prone stand up with its reaction.
+- `facing` says what it does to each target, by what it is or by a roll; `favors`, what it does to those the caster has `favored`.
+- `effect.as` gives the effect a name of its own, for a spell that leaves several; `definitions` says what each one does.
+- `area.count` allows several areas, `joined` keeps them side by side, and `centered` puts a cube all around its point.
 - `prone` makes who it affects fall, `push` pushes it away, `disarms` and `distracts` make it lose its weapons or its concentration.
 - `cures`, `lifts`, `stabilizes` and `revives` undo conditions, curses and death; `ends` and `refreshes`, other effects by name and exhaustion.
 - `targets.object` is for a spell cast at a thing or a place: nobody is asked for.
 - `lasting` keeps the `area` on the map: `on`, when the spell acts (`appear`, `enter`, `step`, `start`, `end`), how often with `limit`, the `terrain`, the `light` or the `dark` it makes, what a creature has `inside`, and what it takes to move it (`moves`). `worth` makes it vanish after so much damage, and `typed` asks for the `types`.
+- `lasting` also has what the mightiest spells do: `rounds` for what changes at each turn of the caster, `bursts` for what happens at the end, `waits` for what your game triggers, `layers`, `near`, `upward`, and `closed` with `escape` for a cage.
 - `save.repeat` lets the target try again at each of its turns.
 - `trigger`, with `time: 'reaction'`, says when the spell is offered: `{ on: 'hit' }`, `'hurt'`, `'casting'`, `'fall'`, or `'strike'` for a bonus action after a hit. Without it, your game casts it at the right moment.
 - `counters` makes the casting that it reacts to fail; `dispels` ends the spells on its target.
@@ -282,7 +334,7 @@ A middleware on `magic.pipeline` acts on every casting, which is in `pending.cas
 
 ## The spells
 
-`SPELLS` has every cantrip and every spell of levels 1 to 6 of the SRD, with `SPELL_NAMES` in English and French. A spell does by itself what the rules can count: rolls, damage, conditions, areas, light, speeds.
+`SPELLS` has every cantrip and every spell of the SRD, from level 1 to level 9, with `SPELL_NAMES` in English and French. A spell does by itself what the rules can count: rolls, damage, conditions, areas, light, speeds.
 
 For the rest, `SPELL_TEXTS` has the words of the SRD, in English:
 
@@ -293,9 +345,9 @@ SPELL_TEXTS['silent-image']; // 'You create the image of an object, …'
 ```
 
 - **Some spells do nothing by themselves**: Prestidigitation, Identify, Augury, Sending… Casting one takes its action, its slot and its components, and starts its concentration. Your game plays the text.
-- **Some leave a part of it**: where a creature that flees goes, what a Suggestion says, when a Glyph of Warding goes off. `magic.affect` then plays the glyph.
+- **Some leave a part of it**: where a creature that flees goes, what a Suggestion says, when a Glyph of Warding goes off. `magic.trigger` then plays the glyph.
 - A spell without a text is wholly done by the rules.
 
-Those that make a creature appear, as Find Familiar, Animate Dead or Summon Dragon, wait for the stat blocks of the monsters: until then, your game adds the creature. Polymorph also leaves its form, and the temporary hit points that come with it, to your game.
+Those that make a creature appear, as Find Familiar, Animate Dead, Summon Dragon or Simulacrum, wait for the stat blocks of the monsters: until then, your game adds the creature. Polymorph, Animal Shapes, Shapechange and True Polymorph also leave the form, and the temporary hit points that come with it, to your game.
 
-Not there yet: the spells of levels 7 to 9; how many spells each class prepares.
+Not there yet: how many spells each class prepares.

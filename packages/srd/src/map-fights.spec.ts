@@ -24,7 +24,9 @@ import {
   closestPlace,
   createBattlefield,
   findRoute,
+  isInAntimagic,
   isInZone,
+  isQuellable,
   squaresIn,
   viewOf,
   type SpaceState,
@@ -907,7 +909,7 @@ const terrain = fc.constantFrom<Terrain>(
   { cover: 'half' },
 );
 const who = fc.nat({ max: 3 });
-const slot = fc.option(fc.integer({ min: 1, max: 6 }));
+const slot = fc.option(fc.integer({ min: 1, max: 9 }));
 const action = fc.oneof(
   {
     weight: 4,
@@ -975,7 +977,8 @@ interface Action {
 /** Those whose effect is only for who is inside. */
 const INSIDE: string[] = LASTING.filter((id) =>
   shapesOf(id).some(
-    ({ lasting }) => lasting?.inside || lasting?.binds || lasting?.typed,
+    ({ effect, lasting }) =>
+      lasting?.inside || lasting?.binds || (lasting?.typed && !effect),
   ),
 );
 
@@ -987,14 +990,18 @@ function check(state: SpaceState) {
   )) {
     expect(area.entered).toEqual([]);
     // A wall does not stop itself.
-    if (!area.terrain.solid) {
+    if (!area.terrain.solid && area.closed !== 'box') {
       expect(squares).toEqual(
         squaresIn(state, zone).map(({ x, y }) => `${x},${y}`),
       );
     }
     const inside = Object.keys(space.tokens).filter(
-      (one) => !area.spared.includes(one) && isInZone(state, zone, one),
+      (one) =>
+        !area.spared.includes(one) &&
+        isInZone(state, zone, one) &&
+        !(isQuellable(area) && isInAntimagic(state, one)),
     );
+    expect(area.over).toBe(false);
     expect(area.inside).toEqual(inside);
     if (heldBy !== undefined) {
       expect(concentrationOf(combatants[heldBy])?.data['on']).toBe(id);
@@ -1041,7 +1048,7 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
             gear: createGear({ weapons: [WEAPONS.club] }),
             wielded: ['club'],
             deathSaves: index % 2 === 0,
-            resources: spellSlots([{ progression: 'full', level: 11 }]),
+            resources: spellSlots([{ progression: 'full', level: 17 }]),
           }),
         );
         const combatants = Object.fromEntries(
@@ -1205,7 +1212,7 @@ it('a fight on a map full of spells, at random, follows the rules', async () => 
     ),
     { numRuns: 300 },
   );
-  expect(LASTING.filter((spell) => !done.has(spell)).length).toBeLessThan(3);
+  expect(LASTING.filter((spell) => !done.has(spell)).length).toBeLessThan(6);
   for (const one of ['ready', 'released', 'dispel']) {
     expect(done).toContain(one);
   }

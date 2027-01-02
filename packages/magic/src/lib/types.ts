@@ -15,6 +15,7 @@ import type {
 } from '@fdw-dnd5/combat';
 import type { Condition, Duration, EffectInput } from '@fdw-dnd5/effects';
 import type { AreaDefinition, AreaInput, AreaMoment } from '@fdw-dnd5/space';
+import type { Roller } from '@fdw-tgk/dice';
 
 export type School =
   | 'abjuration'
@@ -52,6 +53,11 @@ export interface SpellEffect extends Pick<
 > {
   /** When it does not last as long as the spell. */
   lasts?: TurnEnd | Duration | 'dispelled';
+  /**
+   * Its own id, for a spell that leaves several on the same creature: see
+   * `Spell.definitions`.
+   */
+  as?: string;
 }
 
 /** Where a spell takes its caster. */
@@ -124,6 +130,12 @@ export interface SpellDeeds {
     chosen?: number;
     /** Not the caster. */
     others?: boolean;
+    /** So many areas at most; a creature in several is affected once. */
+    count?: number;
+    /** Each one touches another. */
+    joined?: boolean;
+    /** A cube all around its point, along the squares. */
+    centered?: boolean;
   };
   /**
    * The area stays for the duration, on the map of `MapMagic`; without one, it
@@ -161,10 +173,15 @@ export interface SpellDeeds {
   /** With `ability`, that of the caster is added. */
   healing?: SpellDice & { ability?: boolean };
   temporary?: SpellDice;
+  /**
+   * So many hit points, divided among the targets: the `share` of each one, or
+   * all that it lacks, in order.
+   */
+  restores?: number;
   /** The caster regains half of the damage dealt. */
   drains?: boolean;
   /** Brings a dead creature back, with so many hit points. */
-  revives?: number;
+  revives?: number | 'all';
   /** Who is at 0 hit points no longer dies. */
   stabilizes?: boolean;
   /** The conditions that it ends. */
@@ -188,8 +205,12 @@ export interface SpellDeeds {
    * until the end of a long rest.
    */
   withers?: boolean;
+  /** Who it affects dies, whatever its hit points. */
+  kills?: boolean;
   /** Who it affects falls prone. */
   prone?: boolean;
+  /** Who is prone may use its reaction to stand up. */
+  raises?: boolean;
   /**
    * Who it affects is pushed away from the caster, in feet; `ability` more for
    * each point of the modifier of the caster.
@@ -214,6 +235,20 @@ export interface SpellDeeds {
    * by default; its `data` says `resisted`.
    */
   resisted?: SpellEffect;
+  /**
+   * What it does to each target, one by one, by what it is or by a roll. It
+   * replaces what the spell does; `null` for nothing.
+   */
+  facing?(
+    target: Combatant,
+    casting: CastingPlan,
+    roller: Roller,
+  ): SpellDeeds | null;
+  /**
+   * What it does, without the saving throw nor the damage, to those that the
+   * caster has `favored`.
+   */
+  favors?: SpellDeeds;
   /** What it does next: to those it affected, or to whoever is `around`. */
   then?: Omit<SpellDeeds, 'then' | 'lasting' | 'concentration'> & {
     /** In feet around the first target, itself included, hit or not. */
@@ -271,8 +306,8 @@ export interface Spell extends SpellDeeds {
   once?: boolean;
   /** Its concentration goes on even when nobody has its effect. */
   endures?: boolean;
-  /** Nothing that `dispels` ends it. */
-  undispellable?: boolean;
+  /** Nothing that `dispels` ends it, or only what is cast at such a level. */
+  undispellable?: boolean | number;
   /** What may be done with it on a later turn: see `Magic.again`. */
   again?: Again;
   /** How an action ends its effect: see `Magic.undo`. */
@@ -285,11 +320,17 @@ export interface Spell extends SpellDeeds {
     option?: string;
     /** Who may do it. */
     by: 'bearer' | 'anyone';
+    /** An action by default; `null` for nothing, when the game says so. */
+    cost?: Cost | null;
+    /** In place of that of the spell. */
+    difficulty?: number;
   };
   /** It does nothing to these, whatever their type. */
   immune?(target: Combatant, casting: CastingPlan): boolean;
   /** What the effect does, moment by moment. */
   definition?: Omit<EffectDefinition, 'id'>;
+  /** What the effects that it leaves under another id do: see `as`. */
+  definitions?: Readonly<Record<string, Omit<EffectDefinition, 'id'>>>;
 }
 
 /**
@@ -334,13 +375,15 @@ export interface Trigger {
 export interface Lasting extends Pick<
   AreaInput,
   | ('terrain' | 'dark' | 'light' | 'glow' | 'sheds' | 'binds' | 'dispels')
-  | ('anchors' | 'bars' | 'besideOn' | 'drifts')
+  | ('anchors' | 'bars' | 'besideOn' | 'drifts' | 'closed' | 'quells')
+  | ('steady' | 'carries' | 'sinks')
 > {
   /**
    * When the spell does what it does to who is inside: as it `appear`s, by
-   * default, then at the moments of an area.
+   * default, then at the moments of an area. At the `source-end`, to everyone
+   * at once.
    */
-  on?: readonly ('appear' | AreaMoment)[];
+  on?: readonly ('appear' | 'source-end' | AreaMoment)[];
   limit?: AreaDefinition['limit'];
   /** Once it has appeared, it allows no saving throw. */
   unavoidable?: boolean;
@@ -380,6 +423,44 @@ export interface Lasting extends Pick<
    * that starts from the caster `turns` instead.
    */
   moves?: { cost: Cost | null; feet: number; turns?: boolean };
+  /**
+   * What it does to everyone at the start of each later turn of the caster, in
+   * place of what the spell does; the last one goes on.
+   */
+  rounds?: readonly LastingRound[];
+  /**
+   * It does what it does only when it ends, with these dice more for each turn
+   * of the caster that has ended meanwhile.
+   */
+  bursts?: string;
+  /**
+   * It does nothing until the game triggers it: see `MapMagic.trigger`. Then,
+   * once and for all, or, when it `lasts`, at these moments too.
+   */
+  waits?: { lasts?: Duration; light?: AreaInput['light'] };
+  /** The saving throw of who would teleport out of it. */
+  escape?: Ability;
+  /**
+   * What each layer does to who goes through it, one after the other, as long
+   * as it is there: see `MapMagic.peel`.
+   */
+  layers?: Readonly<Record<string, SpellDeeds>>;
+  /** What it does to who comes so close, or starts its turn there. */
+  near?: { feet: number; deeds: SpellDeeds };
+  /** Nothing appears where there is someone. */
+  vacant?: boolean;
+  /** Who it affects falls upward, and comes down when it ends. */
+  upward?: boolean;
+}
+
+/** What a spell does to those in its area in one of its later rounds. */
+export interface LastingRound extends SpellDeeds {
+  /** The caster chooses so many of them at most. */
+  strikes?: number;
+  /** From now on. */
+  terrain?: AreaInput['terrain'];
+  /** What a creature has inside, from now on. */
+  inside?: AreaInput['effect'];
 }
 
 /** By id. */
@@ -415,6 +496,17 @@ export interface CastRequest {
    * `dispels`.
    */
   aimedAt?: string;
+  /** Those to whom the spell does what it `favors`. */
+  favored?: readonly string[];
+}
+
+/** A spell that takes effect without being cast: see `Magic.produce`. */
+export interface ProduceRequest extends Omit<
+  CastRequest,
+  'slot' | 'ritual' | 'free' | 'materials'
+> {
+  /** That of the spell by default. */
+  level?: number;
 }
 
 /** How a spell is readied: whom it is cast at comes when it is released. */
@@ -429,7 +521,7 @@ export interface ReadyRequest extends Pick<
 /** What a readied spell is released at. */
 export type ReleaseRequest = Pick<
   CastRequest,
-  'targets' | 'distance' | 'aimedAt' | 'near'
+  'targets' | 'distance' | 'aimedAt' | 'near' | 'favored'
 >;
 
 /** What a spell that goes on is used again at. */
@@ -470,7 +562,10 @@ export interface MagicMap<C extends CombatState = CombatState> {
     state: Readonly<C>,
     key: string,
   ): Pick<Dispelled, 'spell' | 'source' | 'level'> | null;
-  /** Whether an area stops the spells of a level from a creature to another. */
+  /**
+   * Whether an area stops the spells of a level from a creature to another; an
+   * antimagic stops them all.
+   */
   shields(state: Readonly<C>, from: string, to: string, level: number): boolean;
   /** Ends an area. */
   end(ctx: Context<C>, key: string): void;

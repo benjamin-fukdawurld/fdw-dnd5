@@ -1,12 +1,5 @@
 import { sizeGap, type CreatureType } from '@fdw-dnd5/character';
-import {
-  WITHERED,
-  applyEffect,
-  endEffect,
-  formOf,
-  type Combatant,
-} from '@fdw-dnd5/combat';
-import type { Duration } from '@fdw-dnd5/effects';
+import { WITHERED, formOf, type Combatant } from '@fdw-dnd5/combat';
 import type { Lasting, SpellDeeds } from '@fdw-dnd5/magic';
 import {
   CIRCLED,
@@ -14,9 +7,12 @@ import {
   GP,
   HOUR,
   MINUTE,
+  ORDEAL,
   TEN_MINUTES,
   THING,
   byAbility,
+  days,
+  RESTORED,
   dominates,
   grownBy,
   hours,
@@ -27,8 +23,6 @@ import {
   untilThree,
   type Entries,
 } from './shared.js';
-
-const days = (amount: number): Duration => ({ amount, unit: 'day' });
 
 const HUMANOID: readonly CreatureType[] = ['humanoid'];
 
@@ -371,14 +365,14 @@ export const LEVEL_5 = {
       somatic: true,
       material: { cost: 100 * GP, consumed: true },
     },
-    ends: ['contact-other-plane', 'geas'],
+    ends: RESTORED,
     options: {
       exhaustion: { refreshes: 1 },
       charmed: { cures: ['charmed'] },
       petrified: { cures: ['petrified'] },
       curse: { lifts: true },
       ability: {},
-      maximum: { ends: [WITHERED, 'contact-other-plane', 'geas'] },
+      maximum: { ends: [WITHERED, ...RESTORED] },
     },
   },
   hallow: {
@@ -552,29 +546,7 @@ export const LEVEL_5 = {
     immune: ({ creature }) => creature.type === 'undead',
     revives: 1,
     cures: ['poisoned'],
-    // The ordeal of who comes back.
-    effect: { data: { penalty: 4 } },
-    definition: {
-      onTest: {
-        apply: (ctx, { id, data }) => {
-          const value = -(data['penalty'] as number);
-          ctx.update((draft) => {
-            draft.bonuses.push({ label: id, value });
-          });
-        },
-      },
-      onEvent: {
-        'long-rest': (ctx, effect, combat, id) => {
-          const penalty = (effect.data['penalty'] as number) - 1;
-          const data = { ...effect.data, penalty };
-          combat.change(ctx, id, (value) =>
-            penalty === 0
-              ? endEffect(value, effect.id, effect.source)
-              : applyEffect(value, { ...effect, data }),
-          );
-        },
-      },
-    },
+    ...ORDEAL,
   },
   reincarnate: {
     level: 5,

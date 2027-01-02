@@ -2,6 +2,16 @@
 
 Ce qui a été fait, la date la plus récente en haut. Ce qui reste : [roadmap.md](roadmap.md).
 
+## 1er janvier 2027
+
+- **Lot 10, étape 3 : les sorts des niveaux 7 à 9**, selon les designs de [`srd`](design/srd.md), de [`magic`](design/magic.md) et de [`space`](design/space.md). Le lot 10 est terminé : les 339 sorts du SRD sont là.
+  - `srd` passe de 286 à 339 sorts, et `spell-texts` a 33 textes de plus, comparés au PDF officiel. 93 sorts au total ne font rien tout seuls, et un test les liste. `wish` reproduit un autre sort, `teleportAway` dit où mène une téléportation.
+  - `space` gagne les cages, l'antimagie, les vagues qui emportent, les zones qui agissent sur tous à la fois ou en finissant, la chute vers le haut et le plafond.
+  - `magic` gagne un sort qui agit sans être lancé (`produce`), ce qui attend un déclencheur (`trigger`), les couches d'un mur (`peel`), plusieurs zones à la fois, ce qu'un sort fait à chaque cible selon ce qu'elle est, et les soins partagés.
+  - `combat` gagne la mort sans dégâts, les dégâts que rien ne réduit, les tours à la suite (avec `@fdw-tgk/turn`) et l'effet qui agit au tour de qui l'a posé. `effects` gagne `quells` et `outlives`.
+  - Un tutoriel, « Les tours volés », avec un exemple vivant, testé. Les combats tirés au hasard utilisent tous les sorts, au niveau 17.
+  - Ces combats ont révélé des défauts : une zone finie par une nouvelle concentration n'agissait pas aussitôt, et marcher dans une gravité inversée cassait le chemin.
+
 ## 31 décembre 2026
 
 - **Lot 10, étape 2 : les sorts des niveaux 4 à 6**, selon les designs de [`srd`](design/srd.md), de [`magic`](design/magic.md) et de [`space`](design/space.md). Restent les niveaux 7 à 9.

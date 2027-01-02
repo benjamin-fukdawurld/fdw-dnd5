@@ -1,12 +1,14 @@
 import {
   findCombatant,
   isOutside,
+  valueOf,
   type Combat,
   type CombatState,
   type Context,
   type Result,
 } from '@fdw-dnd5/combat';
-import type { Spell } from '@fdw-dnd5/magic';
+import type { CastRequest, Casting, Spell, Spells } from '@fdw-dnd5/magic';
+import { rollDice, type Roller } from '@fdw-tgk/dice';
 import { CANTRIPS } from './lib/spells/cantrips.js';
 import { LEVEL_1 } from './lib/spells/level-1.js';
 import { LEVEL_2 } from './lib/spells/level-2.js';
@@ -14,6 +16,9 @@ import { LEVEL_3 } from './lib/spells/level-3.js';
 import { LEVEL_4 } from './lib/spells/level-4.js';
 import { LEVEL_5 } from './lib/spells/level-5.js';
 import { LEVEL_6 } from './lib/spells/level-6.js';
+import { LEVEL_7 } from './lib/spells/level-7.js';
+import { LEVEL_8 } from './lib/spells/level-8.js';
+import { LEVEL_9 } from './lib/spells/level-9.js';
 import type { Name } from './lib/types.js';
 
 const ENTRIES = {
@@ -24,13 +29,16 @@ const ENTRIES = {
   ...LEVEL_4,
   ...LEVEL_5,
   ...LEVEL_6,
+  ...LEVEL_7,
+  ...LEVEL_8,
+  ...LEVEL_9,
 };
 
 export type SpellId = keyof typeof ENTRIES;
 
 /**
- * The spells of the SRD: every cantrip, and every spell of levels 1 to 6, for the `Magic` of `@fdw-dnd5/magic`, or its `MapMagic` for those
- * that last on a map. Each one does what the rules measure; what they leave to
+ * The spells of the SRD, all of them, for the `Magic` of `@fdw-dnd5/magic`, or
+ * its `MapMagic` for those that last on a map. Each one does what the rules measure; what they leave to
  * the game is in `SPELL_TEXTS`, of `@fdw-dnd5/srd/spell-texts`.
  */
 export const SPELLS = Object.fromEntries(
@@ -75,6 +83,135 @@ export function hasten<C extends CombatState, T>(
       },
     }));
     return run.value;
+  });
+}
+
+/** What `wish` needs of a `Magic` or of a `MapMagic`. */
+interface Wishing<C extends CombatState, R, T> {
+  readonly combat: Combat<C>;
+  readonly spells: Spells;
+  cast(
+    ctx: Context<C>,
+    id: string,
+    spell: string,
+    request?: Pick<CastRequest, 'source' | 'slot'>,
+  ): Promise<Result<Casting>>;
+  produce(
+    ctx: Context<C>,
+    id: string,
+    spell: string,
+    request?: R,
+  ): Promise<Result<T>>;
+}
+
+/**
+ * Wishes for another spell, of level 8 or lower, which takes effect at once:
+ * neither its time nor its components count. Gives what it did; `null` when the
+ * wish was countered. For the other wishes, cast `wish` with its option.
+ */
+export function wish<C extends CombatState, R, T>(
+  ctx: Context<C>,
+  magic: Wishing<C, R, T>,
+  id: string,
+  spell: string,
+  {
+    request,
+    ...way
+  }: Pick<CastRequest, 'source' | 'slot'> & { request?: R } = {},
+): Promise<Result<T | null>> {
+  return magic.combat.action(ctx, `Wish: ${spell}`, async (child) => {
+    if (!Object.hasOwn(magic.spells, spell) || magic.spells[spell].level > 8) {
+      throw new Error(`No wish for "${spell}"`);
+    }
+    const run = await magic.cast(child, id, 'wish', way);
+    const { counteredBy } = valueOf(child, run);
+    if (counteredBy !== undefined) return null;
+    return valueOf(child, await magic.produce(child, id, spell, request));
+  });
+}
+
+/**
+ * What the stress of a wish does besides, when it is no other spell: for how
+ * many days the strength of the caster is 3, and whether it can never wish
+ * again. The rest is in the effect `wish`.
+ */
+export function wishToll(roller: Roller): { days: number; lost: boolean } {
+  return {
+    days: rollDice('2d4', roller).total,
+    lost: rollDice('1d100', roller).total <= 33,
+  };
+}
+
+/** How well who teleports knows where it goes. */
+export type Familiarity =
+  | 'permanent-circle'
+  | 'linked-object'
+  | 'very-familiar'
+  | 'seen-casually'
+  | 'viewed-once'
+  | 'false-destination';
+
+/** Up to what roll of a d100: a mishap, a similar area, off target. */
+const ARRIVALS: Readonly<Record<Familiarity, [number, number, number]>> = {
+  'permanent-circle': [0, 0, 0],
+  'linked-object': [0, 0, 0],
+  'very-familiar': [5, 13, 24],
+  'seen-casually': [33, 43, 53],
+  'viewed-once': [43, 53, 73],
+  'false-destination': [50, 100, 100],
+};
+
+const DIRECTIONS = [
+  ...(['east', 'southeast', 'south', 'southwest'] as const),
+  ...(['west', 'northwest', 'north', 'northeast'] as const),
+];
+
+/** Where a Teleport leads. */
+export interface Arrival {
+  where: 'on-target' | 'off-target' | 'similar-area';
+  /** How far from the destination, and which way, when it is off target. */
+  miles?: number;
+  direction?: (typeof DIRECTIONS)[number];
+  /** How many times the journey hurt everyone. */
+  mishaps: number;
+}
+
+/**
+ * Where the Teleport spell leads those who travel, once it is cast: each mishap
+ * hurts them all, and the dice are rolled again. The game moves them.
+ */
+export function teleportAway<C extends CombatState>(
+  ctx: Context<C>,
+  combat: Combat<C>,
+  ids: readonly string[],
+  familiarity: Familiarity,
+): Promise<Result<Arrival>> {
+  return combat.action(ctx, 'Teleport away', async (child) => {
+    const { roller } = combat;
+    const [mishap, similar, off] = ARRIVALS[familiarity];
+    const roll = () => rollDice('1d100', roller).total;
+    let mishaps = 0;
+    let rolled = roll();
+    for (; rolled <= mishap; rolled = roll()) {
+      mishaps += 1;
+      for (const target of ids) {
+        if (findCombatant(child.value, target).dead) continue;
+        const request = {
+          target,
+          spell: { id: 'teleport', level: 7, hit: false },
+          parts: [{ dice: '3d10', type: 'force' as const }],
+        };
+        valueOf(child, await combat.damage(child, request));
+      }
+    }
+    if (rolled <= similar) return { where: 'similar-area', mishaps };
+    if (rolled > off) return { where: 'on-target', mishaps };
+    return {
+      where: 'off-target',
+      miles: rollDice('2d12', roller).total,
+      direction: DIRECTIONS[rollDice('1d8', roller).total - 1],
+      mishaps,
+    };
   });
 }
 
@@ -461,4 +598,63 @@ export const SPELL_NAMES: Readonly<Record<SpellId, Name>> = {
   'wind-wall': { en: 'Wind Wall', fr: 'Mur de vent' },
   'word-of-recall': { en: 'Word of Recall', fr: 'Mot de retour' },
   'zone-of-truth': { en: 'Zone of Truth', fr: 'Zone de vérité' },
+  'arcane-sword': { en: 'Arcane Sword', fr: 'Épée arcanique' },
+  'conjure-celestial': { en: 'Conjure Celestial', fr: 'Invocation de céleste' },
+  'delayed-blast-fireball': {
+    en: 'Delayed Blast Fireball',
+    fr: 'Boule de feu à retardement',
+  },
+  'divine-word': { en: 'Divine Word', fr: 'Parole divine' },
+  etherealness: { en: 'Etherealness', fr: 'Forme éthérée' },
+  'finger-of-death': { en: 'Finger of Death', fr: 'Doigt de mort' },
+  'fire-storm': { en: 'Fire Storm', fr: 'Tempête de feu' },
+  forcecage: { en: 'Forcecage', fr: 'Cage de force' },
+  'magnificent-mansion': { en: 'Magnificent Mansion', fr: 'Manoir somptueux' },
+  'mirage-arcane': { en: 'Mirage Arcane', fr: 'Mirage' },
+  'plane-shift': { en: 'Plane Shift', fr: 'Changement de plan' },
+  'prismatic-spray': { en: 'Prismatic Spray', fr: 'Embruns prismatiques' },
+  'project-image': { en: 'Project Image', fr: 'Image projetée' },
+  regenerate: { en: 'Regenerate', fr: 'Régénération' },
+  resurrection: { en: 'Resurrection', fr: 'Résurrection' },
+  'reverse-gravity': { en: 'Reverse Gravity', fr: 'Inversion de la gravité' },
+  sequester: { en: 'Sequester', fr: 'Isolement' },
+  simulacrum: { en: 'Simulacrum', fr: 'Simulacre' },
+  symbol: { en: 'Symbol', fr: 'Symbole' },
+  teleport: { en: 'Teleport', fr: 'Téléportation' },
+  'animal-shapes': { en: 'Animal Shapes', fr: 'Formes animales' },
+  'antimagic-field': { en: 'Antimagic Field', fr: 'Champ antimagie' },
+  'antipathy-sympathy': { en: 'Antipathy/Sympathy', fr: 'Aversion/attirance' },
+  befuddlement: { en: 'Befuddlement', fr: 'Hébétement' },
+  clone: { en: 'Clone', fr: 'Clone' },
+  'control-weather': { en: 'Control Weather', fr: 'Contrôle du climat' },
+  demiplane: { en: 'Demiplane', fr: 'Demi-plan' },
+  'dominate-monster': { en: 'Dominate Monster', fr: 'Domination de monstre' },
+  earthquake: { en: 'Earthquake', fr: 'Tremblement de terre' },
+  glibness: { en: 'Glibness', fr: 'Bagou' },
+  'holy-aura': { en: 'Holy Aura', fr: 'Aura sacrée' },
+  'incendiary-cloud': { en: 'Incendiary Cloud', fr: 'Nuage incendiaire' },
+  maze: { en: 'Maze', fr: 'Labyrinthe' },
+  'mind-blank': { en: 'Mind Blank', fr: 'Esprit impénétrable' },
+  'power-word-stun': {
+    en: 'Power Word Stun',
+    fr: 'Mot de pouvoir étourdissant',
+  },
+  sunburst: { en: 'Sunburst', fr: 'Explosion solaire' },
+  tsunami: { en: 'Tsunami', fr: 'Tsunami' },
+  'astral-projection': { en: 'Astral Projection', fr: 'Projection astrale' },
+  foresight: { en: 'Foresight', fr: 'Prémonition' },
+  gate: { en: 'Gate', fr: 'Portail' },
+  imprisonment: { en: 'Imprisonment', fr: 'Emprisonnement' },
+  'mass-heal': { en: 'Mass Heal', fr: 'Guérison de groupe' },
+  'meteor-swarm': { en: 'Meteor Swarm', fr: 'Nuée de météores' },
+  'power-word-heal': { en: 'Power Word Heal', fr: 'Mot de pouvoir guérisseur' },
+  'power-word-kill': { en: 'Power Word Kill', fr: 'Mot de pouvoir mortel' },
+  'prismatic-wall': { en: 'Prismatic Wall', fr: 'Mur prismatique' },
+  shapechange: { en: 'Shapechange', fr: 'Changement de forme' },
+  'storm-of-vengeance': { en: 'Storm of Vengeance', fr: 'Tempête vengeresse' },
+  'time-stop': { en: 'Time Stop', fr: 'Arrêt du temps' },
+  'true-polymorph': { en: 'True Polymorph', fr: 'Métamorphose suprême' },
+  'true-resurrection': { en: 'True Resurrection', fr: 'Résurrection suprême' },
+  weird: { en: 'Weird', fr: 'Ennemi subconscient' },
+  wish: { en: 'Wish', fr: 'Souhait' },
 };

@@ -40,6 +40,10 @@ export type EndingEvent =
   | 'casts'
   /** Spoke aloud, as for a spell with a verbal component. */
   | 'speaks'
+  /** Did something to another creature: an attack, damage, a spell. */
+  | 'affects'
+  /** Has just cast a spell, which is still in `pending.casting`. */
+  | 'cast'
   /** Can take no action any more, dead or not. */
   | 'incapacitated'
   | 'short-rest'
@@ -64,7 +68,11 @@ export type Denied =
   /** Only the opportunity attacks. */
   | 'opportunity'
   | 'attack'
-  | 'cast';
+  /** Only the attacks from afar with a weapon. */
+  | 'shoot'
+  | 'cast'
+  /** The Magic action, and what a spell under way does again. */
+  | 'magic';
 
 type SpeedChanges = Partial<
   Record<'burrow' | 'climb' | 'fly' | 'swim', number | 'walk'>
@@ -170,6 +178,10 @@ export interface Modifiers {
   recallsSlots?: number;
   /** The names of the effects that do nothing as long as it lasts. */
   suppresses?: string[];
+  /** No other magical effect does anything as long as it lasts. */
+  quells?: boolean;
+  /** What would kill it without any damage ends this effect instead. */
+  outlives?: boolean;
 }
 
 /** Those that add up. */

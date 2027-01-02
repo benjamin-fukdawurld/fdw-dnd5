@@ -3,6 +3,7 @@ import {
   addEffect,
   applyingEffects,
   conditionsOf,
+  isQuelled,
   createEffect,
   effectMiddleware,
   effectSource,
@@ -380,5 +381,21 @@ describe('who is unhindered', () => {
     expect(conditions([effect, free])).toEqual(
       spared ? ['blinded'] : ['restrained', 'blinded'],
     );
+  });
+});
+
+describe('who is where no magic works', () => {
+  it('keeps only what is no magic', () => {
+    const field = createEffect({ id: 'field', modifiers: { quells: true } });
+    const spell = createEffect({ id: 'web', level: 2 });
+    const net = createEffect({ id: 'net' });
+    expect(names(activeEffects([spell, net]))).toHaveLength(2);
+    expect(names(activeEffects([spell, net, field]))).toEqual(
+      names([net, field]),
+    );
+    expect([isQuelled([spell]), isQuelled([field])]).toEqual([false, true]);
+    // The field itself comes from a spell.
+    const aura = createEffect({ ...field, level: 8 });
+    expect(activeEffects([aura, spell])).toEqual([aura]);
   });
 });

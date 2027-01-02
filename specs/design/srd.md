@@ -1,6 +1,6 @@
 # `@fdw-dnd5/srd`
 
-Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 y ajoute `spells`, les 25 premiers sorts, et ceux des lignages et d'Initié à la magie. Le lot 10, étape 1, le complète jusqu'au niveau 3, avec `spell-texts`, et l'étape 2 (le 31 décembre 2026) jusqu'au niveau 6.
+Statut : commencé le 29 décembre 2026 (lot 5, étape 2) par les armes, les armures et les boucliers. Complété le 30 décembre 2026 (lot 7) par ce qui fait un personnage, puis par ce que font ses traits et ses dons en combat ; et le même jour (lot 8, étape 1) par tout ce qui s'achète, puis (étape 2) par ce que font le matériel, les poisons et les maladies magiques, et (étape 3) par les traits qui changent un repos. Le lot 9 y ajoute `spells`, les 25 premiers sorts, et ceux des lignages et d'Initié à la magie. Le lot 10, étape 1, le complète jusqu'au niveau 3, avec `spell-texts`, l'étape 2 (le 31 décembre 2026) jusqu'au niveau 6, et l'étape 3 (le 1er janvier 2027) jusqu'au niveau 9.
 
 Le contenu du SRD 5.2.1, en données simples pour les packages de règles, avec du code là où les données ne suffisent pas (`traits`, `gear`, `contagions`).
 
@@ -62,8 +62,11 @@ const CONTAGIONS: Traits; // 3 maladies, et CONTAGION_NAMES
 (contract, infect, recuperate, applyOintment, cureContagion);
 
 // @fdw-dnd5/srd/spells
-const SPELLS: Record<SpellId, Spell>; // les niveaux 0 à 3, et SPELL_NAMES
+const SPELLS: Record<SpellId, Spell>; // les 339 sorts, et SPELL_NAMES
 hasten(ctx, combat, id, act); // l'action de plus de Hâte
+wish(ctx, magic, id, spell, { request?, source?, slot? }?); // reproduit un sort
+wishToll(roller): { days; lost }; // ce que coûte tout autre souhait
+teleportAway(ctx, combat, ids, familiarity): Promise<Result<Arrival>>;
 
 // @fdw-dnd5/srd/spell-texts
 const SPELL_TEXTS: Partial<Record<SpellId, string>>; // en anglais
@@ -122,3 +125,15 @@ Des choix d'interprétation des sorts des niveaux 4 à 6 :
 - **La main puissante** pousse dans la direction opposée au lanceur, et non à la main, qui n'a pas de place sur la carte.
 - **Mythes et légendes** : toute sa composante, 450 po, est consommée.
 - **Le texte de Télékinésie est coupé** dans le PDF officiel. Le nôtre l'est au même endroit.
+
+Des choix d'interprétation des sorts des niveaux 7 à 9 :
+
+- **Aversion/attirance** : la source de la peur ou du charme est le lanceur, et le « genre » de créature est un type. Une minute de répit après une sauvegarde réussie n'est pas suivie.
+- **Arrêt du temps** est une suite de tours, et non un temps arrêté : le lanceur y est désengagé, et le sort finit dès qu'il agit sur quelqu'un d'autre.
+- **Inversion de la gravité** : qui vole n'est pas emporté. Qui réussit sa sauvegarde s'est retenu, et reste au sol.
+- **Boule de feu à retardement** explose aussi quand on la dissipe ou que la concentration est perdue : le texte dit « quand le sort finit ».
+- **Mur prismatique** : sa lumière part de son origine. Le lanceur et ceux qu'il épargne le traversent sans rien subir.
+- **Tsunami** : une créature gigantesque réussit toujours les sauvegardes qui suivent l'apparition, car le texte ne vise que les tailles plus petites.
+- **Souhait** : un second souhait fait sous la tension du premier n'inflige pas de dégâts par lui-même ; les sorts lancés ensuite, si. Ce que le souhait reproduit n'a ni temps d'incantation ni composante.
+- **Téléportation** rend où l'on arrive, et le jeu déplace les voyageurs : la destination n'est presque jamais sur la carte du combat.
+- **Formes animales, Changement de forme et Métamorphose suprême** ont leur durée et leur cible ; les formes attendent le lot 12.

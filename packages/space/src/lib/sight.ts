@@ -30,6 +30,7 @@ import {
   distanceBetween,
   heightsOf,
   isAlly,
+  isSealed,
   isTogether,
   isWalled,
   keysIn,
@@ -56,6 +57,12 @@ export function wallsOf(space: Pick<Battlefield, 'grid' | 'areas'>): Blocks {
     tileAt(grid, cell)?.solid === true ||
     isWalled(space, cell);
 }
+
+/** The square where a point is. */
+export const cellOf = ({ x, y }: Point): Cell => ({
+  x: Math.floor(x),
+  y: Math.floor(y),
+});
 
 /** What stops the sight, the fog included, and the darkness made by magic. */
 function screensOf(
@@ -90,6 +97,8 @@ export function coverFrom(
   const { space } = state;
   const area = areaOf(state, target);
   const own = typeof origin === 'string' ? origin : null;
+  const from = own === null ? cellOf(origin as Point) : areaOf(state, own);
+  if (isSealed(space, from, area)) return 'total';
   const starts: Vantage[] =
     typeof origin === 'string'
       ? vantagesOf(areaOf(state, origin))

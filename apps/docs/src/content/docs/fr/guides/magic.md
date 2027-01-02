@@ -64,19 +64,20 @@ const issues = preparationIssues(source, ['fireball', 'magic-missile'], {
 
 ## Lancer un sort
 
-| Dans la demande | Ce qu'il dit                                                                                               | Par défaut                            |
-| --------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `targets`       | Des identifiants, ou `{ id, distance, cover, unseen, situation }`                                          | Le lanceur, pour un sort sur soi-même |
-| `distance`      | Jusqu'au point d'origine d'une zone                                                                        | Non vérifiée                          |
-| `slot`          | L'emplacement à dépenser : `slotName(3)`, ou `slotName(3, { pact: true })`                                 | Le plus bas qui suffit                |
-| `ritual`        | Sans emplacement, 10 minutes de plus ; depuis le `book` aussi                                              | `false`                               |
-| `free`          | Sans emplacement, avec une utilisation de ce qui donne le sort                                             | `false`                               |
-| `materials`     | Le lanceur a les composantes elles-mêmes ; votre jeu retire celles qui sont consommées                     | `false` : le focaliseur seulement     |
-| `source`        | Quelle entrée de `spellcasting`                                                                            | La première qui a le sort             |
-| `aimedAt`       | La clé d'une zone de la carte, à la place de `targets`, pour un sort qui dissipe                           | Aucune                                |
-| `option`        | L'une des `options` du sort : un type de dégâts, un ordre, une caractéristique                             | La première                           |
-| `weapon`        | L'identifiant de l'arme avec laquelle il est lancé, comme Coup assuré, ou sur laquelle, comme Arme magique | Aucune                                |
-| `near`          | Qui est autour de la cible, pour un sort qui y éclate, sans carte                                          | Personne                              |
+| Dans la demande | Ce qu'il dit                                                                                                                      | Par défaut                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `targets`       | Des identifiants, ou `{ id, distance, cover, unseen, situation, share }` ; `share`, sa part de ce que rend une Guérison de groupe | Le lanceur, pour un sort sur soi-même |
+| `distance`      | Jusqu'au point d'origine d'une zone                                                                                               | Non vérifiée                          |
+| `slot`          | L'emplacement à dépenser : `slotName(3)`, ou `slotName(3, { pact: true })`                                                        | Le plus bas qui suffit                |
+| `ritual`        | Sans emplacement, 10 minutes de plus ; depuis le `book` aussi                                                                     | `false`                               |
+| `free`          | Sans emplacement, avec une utilisation de ce qui donne le sort                                                                    | `false`                               |
+| `materials`     | Le lanceur a les composantes elles-mêmes ; votre jeu retire celles qui sont consommées                                            | `false` : le focaliseur seulement     |
+| `source`        | Quelle entrée de `spellcasting`                                                                                                   | La première qui a le sort             |
+| `aimedAt`       | La clé d'une zone de la carte, à la place de `targets`, pour un sort qui dissipe                                                  | Aucune                                |
+| `option`        | L'une des `options` du sort : un type de dégâts, un ordre, une caractéristique                                                    | La première                           |
+| `weapon`        | L'identifiant de l'arme avec laquelle il est lancé, comme Coup assuré, ou sur laquelle, comme Arme magique                        | Aucune                                |
+| `near`          | Qui est autour de la cible, pour un sort qui y éclate, sans carte                                                                 | Personne                              |
+| `favored`       | Ceux que le lanceur épargne ou aide, pour un sort qui fait deux choses, comme Invocation de céleste                               | Personne                              |
 
 La distance d'une cible est celle de la carte, ou 5 pieds sans carte : donnez-la alors. Pour une zone, votre jeu dit qui est dedans : [`creaturesIn`](/fdw-dnd5/fr/guides/space/#les-zones-deffet) les trouve. Des projectiles ou des rayons plus nombreux que les cibles se répartissent entre elles, à tour de rôle.
 
@@ -200,6 +201,7 @@ La demande est celle de `Magic`, sans `distance`, et avec :
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `targets`       | Des identifiants, ou `{ id, situation }` ; pas pour une zone                                                                                                                                     |
 | `at`            | Où mène le Pas brumeux ou la Porte dimensionnelle, où la zone commence, ou ce que vise un cône, un cube ou une ligne partant du lanceur : un point de la grille, ou l'identifiant d'une créature |
+| `also`          | Les autres points, pour un sort qui a plusieurs zones, comme Nuée de météores ou Tempête de feu                                                                                                  |
 | `toward`        | Vers où va un mur ou un cube depuis là ; à l'opposé du lanceur par défaut                                                                                                                        |
 | `length`        | Celle d'un mur, s'il est plus court qu'il ne pourrait                                                                                                                                            |
 | `side`          | Pour un mur, le côté qu'il brûle, ou celui où il laisse ceux qu'il couperait : `'left'` ou `'right'` vu depuis son origine, `'inside'` ou `'outside'` d'un mur rond                              |
@@ -242,6 +244,51 @@ await magic.cast(ctx, 'isha', 'dimension-door', {
 
 Le [caveau scellé](/fdw-dnd5/fr/tutorials/sealed-vault/) les joue.
 
+## Les sorts les plus puissants
+
+Les sorts des niveaux 7 à 9 plient les règles elles-mêmes. Sur une carte :
+
+- **Champ antimagie** suit son lanceur. Dedans, aucun sort n'agit, ancien ou nouveau : les effets d'un sort ne font rien, et ses zones n'y sont pas. Tout revient dehors, s'il reste du temps. Personne n'y lance de sort non plus : `combat.prevented`.
+- **Cage de force** retient qui est dedans, et pousse dehors qui était à cheval sur son bord. Qui s'en téléporte fait d'abord une sauvegarde. `option` dit `'cage'`, ou `'box'`, qui ne laisse rien passer.
+- **Boule de feu à retardement** explose quand elle finit, quelle qu'en soit la raison. `magic.dismiss` le fait tout de suite.
+- **Symbole** attend. Quand quelqu'un le déclenche, appelez `magic.trigger(ctx, key)`, comme pour un Glyphe de protection.
+- **Inversion de la gravité** fait tomber tout le monde vers le haut, jusqu'au plafond (`ceiling`) du champ de bataille, puis vers le bas quand elle finit.
+- **Mur prismatique** fait à qui le traverse ce que dit chacune de ses couches. `magic.peel(ctx, key)` détruit la suivante, et rend son nom.
+- **Tsunami et Tempête vengeresse** changent tout seuls à chaque tour de leur lanceur.
+
+Partout :
+
+- **Arrêt du temps** donne à son lanceur 2 à 5 tours de plus à la suite. Ils finissent quand il fait quelque chose à quelqu'un d'autre.
+- **Mot de pouvoir mortel** et **Parole divine** regardent les points de vie, et tuent sans demander de sauvegarde pour cela.
+- **Résurrection** pèse sur qui revient, un peu moins après chaque repos long.
+
+### Souhait
+
+`wish`, de `@fdw-dnd5/srd/spells`, reproduit un sort de niveau 8 ou moins. Il agit aussitôt, sans ses composantes :
+
+```ts
+import { wish, wishToll } from '@fdw-dnd5/srd/spells';
+
+await wish(ctx, magic, 'isha', 'heal', { request: { targets: ['bo'] } });
+```
+
+Pour un autre souhait, lancez `wish` avec l'une de ses `options`. Le lanceur est alors éprouvé : chaque sort qu'il lance le blesse jusqu'à son prochain repos long. `wishToll(roller)` dit pendant combien de jours sa force tombe à 3, et s'il ne pourra plus jamais faire de souhait. L'appliquer revient à votre jeu, comme tout souhait qu'aucune option ne décrit.
+
+`magic.produce(ctx, id, spell, request)` fait de même sans souhait : un sort agit sans action, sans emplacement et sans composante, pour un objet magique ou un piège.
+
+### Téléportation
+
+Lancez `teleport`, puis demandez où il mène :
+
+```ts
+const run = await teleportAway(ctx, combat, ['isha', 'bo'], 'viewed-once');
+if (run.status === 'success') run.value.where; // 'on-target', 'off-target'…
+```
+
+Chaque accident blesse tout le monde, puis les dés sont relancés. Votre jeu déplace les voyageurs.
+
+Les [tours volés](/fdw-dnd5/fr/tutorials/stolen-turns/) en jouent quelques-uns.
+
 ## Votre propre sort
 
 Il fait ce qui est rempli : une attaque (`attack`) ou une sauvegarde (`save`), puis les dégâts (`damage`), les soins (`healing`), les points de vie temporaires (`temporary`) et l'effet (`effect`) sur qui est affecté.
@@ -268,11 +315,16 @@ const magic = new Magic(combat, { ...SPELLS, 'frost-lance': frostLance });
 - `more` s'ajoute pour chaque niveau de l'emplacement au-dessus de celui du sort, ou à chaque palier d'un sort mineur. `targets.more` fait de même pour le nombre de cibles.
 - `duration` est un temps, `'dispelled'` (jusqu'à sa dissipation), ou le début ou la fin du prochain tour du lanceur, ou de la cible avec `of: 'target'`.
 - `slays` tue qui n'a plus de points de vie, et `withers` baisse le maximum de points de vie d'autant que les dégâts, jusqu'à la fin d'un repos long ; `bolsters` le monte.
-- `onCaster` est ce que le lanceur a en attendant ; `resisted`, ce qui touche qui réussit sa sauvegarde ; `undispellable`, pour ce que rien ne dissipe.
+- `onCaster` est ce que le lanceur a en attendant ; `resisted`, ce qui touche qui réussit sa sauvegarde ; `undispellable`, pour ce que rien ne dissipe, ou seulement une incantation du niveau donné.
+- `kills` tue qui est affecté, `restores` partage des points de vie entre les cibles, et `raises` laisse qui est à terre se relever avec sa réaction.
+- `facing` dit ce qu'il fait à chaque cible, selon ce qu'elle est ou selon un jet ; `favors`, ce qu'il fait à ceux que le lanceur favorise (`favored`).
+- `effect.as` donne à l'effet un nom à lui, pour un sort qui en laisse plusieurs ; `definitions` dit ce que fait chacun.
+- `area.count` permet plusieurs zones, `joined` les garde côte à côte, et `centered` place un cube tout autour de son point.
 - `prone` fait tomber qui est affecté, `push` le repousse, `disarms` et `distracts` lui font perdre ses armes ou sa concentration.
 - `cures`, `lifts`, `stabilizes` et `revives` défont les conditions, les malédictions et la mort ; `ends` et `refreshes`, d'autres effets par leur nom et l'épuisement.
 - `targets.object` est pour un sort lancé sur une chose ou un lieu : aucune cible n'est demandée.
 - `lasting` garde la zone (`area`) sur la carte : `on`, quand le sort agit (`appear`, `enter`, `step`, `start`, `end`), combien de fois avec `limit`, le terrain (`terrain`), la lumière (`light`) ou l'obscurité (`dark`) qu'elle fait, ce qu'une créature a dedans (`inside`), et ce qu'il faut pour la déplacer (`moves`). `worth` la fait disparaître après autant de dégâts, et `typed` demande les `types`.
+- `lasting` a aussi ce que font les sorts les plus puissants : `rounds` pour ce qui change à chaque tour du lanceur, `bursts` pour ce qui arrive à la fin, `waits` pour ce que votre jeu déclenche, `layers` (les couches), `near` (tout près), `upward` (vers le haut), et `closed` avec `escape` pour une cage.
 - `save.repeat` laisse la cible réessayer à chacun de ses tours.
 - `trigger`, avec `time: 'reaction'`, dit quand le sort est proposé : `{ on: 'hit' }` (touché), `'hurt'` (blessé), `'casting'` (quelqu'un lance un sort), `'fall'` (quelqu'un tombe), ou `'strike'` pour une action bonus après un coup porté. Sans lui, votre jeu le lance au bon moment.
 - `counters` fait échouer l'incantation à laquelle il réagit ; `dispels` met fin aux sorts sur sa cible.
@@ -282,7 +334,7 @@ Un middleware posé sur `magic.pipeline` agit sur chaque incantation, qui est da
 
 ## Les sorts
 
-`SPELLS` a tous les sorts mineurs et tous les sorts des niveaux 1 à 6 du SRD, avec `SPELL_NAMES` en anglais et en français. Un sort fait tout seul ce que les règles savent compter : les jets, les dégâts, les conditions, les zones, la lumière, les vitesses.
+`SPELLS` a tous les sorts mineurs et tous les sorts du SRD, du niveau 1 au niveau 9, avec `SPELL_NAMES` en anglais et en français. Un sort fait tout seul ce que les règles savent compter : les jets, les dégâts, les conditions, les zones, la lumière, les vitesses.
 
 Pour le reste, `SPELL_TEXTS` a le texte du SRD, en anglais :
 
@@ -293,9 +345,9 @@ SPELL_TEXTS['silent-image']; // 'You create the image of an object, …'
 ```
 
 - **Certains sorts ne font rien tout seuls** : Prestidigitation, Identification, Augure, Message à distance… Les lancer prend leur action, leur emplacement et leurs composantes, et commence leur concentration. Votre jeu joue le texte.
-- **D'autres en laissent une partie** : où va une créature qui fuit, ce que dit une Suggestion, quand se déclenche un Glyphe de protection. `magic.affect` joue alors le glyphe.
+- **D'autres en laissent une partie** : où va une créature qui fuit, ce que dit une Suggestion, quand se déclenche un Glyphe de protection. `magic.trigger` joue alors le glyphe.
 - Un sort sans texte est entièrement fait par les règles.
 
-Ceux qui font apparaître une créature, comme Appel de familier, Animation des morts ou Convocation de dragon, attendent les blocs de statistiques des monstres : d'ici là, votre jeu ajoute la créature. Métamorphose laisse aussi à votre jeu sa forme, et les points de vie temporaires qui vont avec.
+Ceux qui font apparaître une créature, comme Appel de familier, Animation des morts, Convocation de dragon ou Simulacre, attendent les blocs de statistiques des monstres : d'ici là, votre jeu ajoute la créature. Métamorphose, Formes animales, Changement de forme et Métamorphose suprême laissent aussi à votre jeu la forme, et les points de vie temporaires qui vont avec.
 
-Pas encore là : les sorts des niveaux 7 à 9 ; le nombre de sorts que prépare chaque classe.
+Pas encore là : le nombre de sorts que prépare chaque classe.

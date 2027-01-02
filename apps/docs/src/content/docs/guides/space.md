@@ -63,6 +63,7 @@ A square may be:
 | `hide(ctx, id)`                                  | Refused with `combat.in-sight` when an enemy sees the creature                                    |
 | `search(ctx, id, { skill, target })`             | Harder in a dim light, failed when nothing is seen; `sight: false` to use the ears                |
 | `teleport(ctx, id, to, { within, sight })`       | To the closest free place, without provoking anyone; `within` some feet, and in view with `sight` |
+| `rise(ctx, id, feet)`                            | Falls upward so high, or up to the `ceiling` of the battlefield, which hurts                      |
 | `fall(ctx, id, { to })`                          | From its elevation down to the floor, or to `to`                                                  |
 | `put(ctx, id, place)`                            | Moves a creature, without any rule                                                                |
 
@@ -165,28 +166,36 @@ const key = space.areas.add(ctx, {
 
 **When it acts.** `enter`: a creature comes in, even pushed, or the area moves into its space. `step`: who is inside moves by one square. `start` and `end`: those of the turn of who is inside. `limit` counts them: once per `turn` for all of them, or only the first `entry` of a turn; each time by default. Whoever is there when it appears is up to what makes it appear.
 
-| Field     | Effect                                                                                                                  |
-| --------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `terrain` | `difficult`, `opaque`, `obscured`, `solid` or `cover`, for all of its squares; `clear` with `solid` lets see through it |
-| `dark`    | A magical darkness: no light and no darkvision goes through, only truesight, or blindsight                              |
-| `light`   | `'dim'` or `'bright'`; with `glow`, a dim light so many feet around a sphere                                            |
-| `level`   | That of its spell. `dispels` is the highest level it ends where light and darkness overlap                              |
-| `sheds`   | The `bright` and `dim` light around its origin, in feet, as one of the `lights`                                         |
-| `follows` | The creature it moves with, `{ id, x, y }`, and how far its origin is; `space.areas.attach` changes it                  |
-| `effect`  | The `conditions` and `modifiers` of who is inside, as long as it stays                                                  |
-| `binds`   | What its definition puts on a creature, under the same `id`, ends outside                                               |
-| `beside`  | Another zone where only the end of a turn counts, or its start with `besideOn`                                          |
-| `types`   | The only types of creature it does something to                                                                         |
-| `bars`    | Those that do not walk in: of these `types`, or all `but` these                                                         |
-| `shields` | The highest level of the spells from outside that do nothing inside                                                     |
-| `anchors` | Nobody teleports `'in'`, or neither in nor out, `'both'`                                                                |
-| `drifts`  | How far it goes from its `source` at the start of each of its turns                                                     |
-| `spared`  | Those it does nothing to                                                                                                |
-| `until`   | When it ends; `heldBy` ties it to the [concentration](/fdw-dnd5/guides/magic/#concentration) of a creature instead      |
+| Field              | Effect                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `terrain`          | `difficult`, `opaque`, `obscured`, `solid` or `cover`, for all of its squares; `clear` with `solid` lets see through it |
+| `dark`             | A magical darkness: no light and no darkvision goes through, only truesight, or blindsight                              |
+| `light`            | `'dim'` or `'bright'`; with `glow`, a dim light so many feet around a sphere                                            |
+| `level`            | That of its spell. `dispels` is the highest level it ends where light and darkness overlap                              |
+| `sheds`            | The `bright` and `dim` light around its origin, in feet, as one of the `lights`                                         |
+| `follows`          | The creature it moves with, `{ id, x, y }`, and how far its origin is; `space.areas.attach` changes it                  |
+| `effect`           | The `conditions` and `modifiers` of who is inside, as long as it stays                                                  |
+| `binds`            | What its definition puts on a creature, under the same `id`, ends outside                                               |
+| `beside`           | Another zone where only the end of a turn counts, or its start with `besideOn`                                          |
+| `types`            | The only types of creature it does something to                                                                         |
+| `bars`             | Those that do not walk in: of these `types`, or all `but` these                                                         |
+| `shields`          | The highest level of the spells from outside that do nothing inside                                                     |
+| `anchors`          | Nobody teleports `'in'`, or neither in nor out, `'both'`                                                                |
+| `drifts`           | How far it goes from its `source` at the start of each of its turns                                                     |
+| `carries`, `sinks` | A wave: it takes along who is inside as it drifts, and loses so many feet of height at each turn                        |
+| `closed`           | `'cage'` stops who walks in or out; `'box'`, everything                                                                 |
+| `escape`           | The saving throw of who would teleport out                                                                              |
+| `quells`           | No magic works inside; an area with a `level` is not there, unless it is `steady`                                       |
+| `partOf`           | The key of another area, with which it ends                                                                             |
+| `spared`           | Those it does nothing to                                                                                                |
+| `until`            | When it ends; `heldBy` ties it to the [concentration](/fdw-dnd5/guides/magic/#concentration) of a creature instead      |
 
 - An `emanation` moves with its creature. `space.areas.move(ctx, key, zone)` moves the others in a straight line, through who is on the way. `space.areas.end(ctx, key)` ends one, as a wind does with a fog.
 - The methods of `space` make the areas act by themselves. After a `put` of your game, call `space.areas.settle(ctx)`; if not, they act at the end of the turn.
 - A `solid` area is a wall: it stops the moves, the lines and the other areas, whose squares come back when it goes. `space.clear(ctx, accept)` takes out who is caught in it when it appears, to the closest place that `accept` allows.
 - Its zone may be a `ring`, the wall of a round tower: its `radius` is the outer one, and its `width` goes inside.
+- `space.expel(ctx, key)` pushes out of a `closed` area who is across its border. `isInAntimagic(state, id)` says whether magic works on a creature.
+- `space.areas.change(ctx, key, changes)` changes its `terrain`, its `light`, its `effect` or its duration as it lasts.
+- In its definition, `sweep` acts on everyone at once at the moments that `sweeps` names: `'source-start'` and `'source-end'`, the turn of its source, or `'ended'`, when it goes. After ending an area outside of an action of the map, call `await space.areas.settle(ctx)`.
 - Its squares are in `state.space.areas[key].squares`, as `'6,4'`, to show them.
 - To see through it or not is counted flat, from the floor to the ceiling, as the walls. Who is inside counts the heights.

@@ -280,6 +280,8 @@ export interface Damage extends Spendable {
    * then.
    */
   survives: boolean | 'always';
+  /** Taken whole: nothing lowers it nor prevents it. */
+  certain?: boolean;
   /** `null` until it is resolved. */
   result: DamageResult | null;
 }
@@ -293,6 +295,8 @@ export interface DamageRequest {
   spell?: Damage['spell'];
   /** Leaves the target unconscious at 1 hit point rather than at 0. */
   knockOut?: boolean;
+  /** Nothing lowers it nor prevents it. */
+  certain?: boolean;
   halved?: string[];
   parts: {
     dice: Dice | string;
@@ -463,6 +467,8 @@ export interface SpellTarget {
   situation?: Omit<Situation, 'difficulty'>;
   /** Does not resist: its saving throw fails without a roll. */
   willing?: boolean;
+  /** Of the hit points that a spell divides, how many it gets. */
+  share?: number;
 }
 
 /** What a spell did to one target. */
@@ -518,6 +524,8 @@ export interface Casting {
   fumbled?: boolean;
   /** Who is around the target, for a spell that bursts there. */
   near?: string[];
+  /** Those that the caster favors, for a spell that treats them otherwise. */
+  favored?: string[];
   /** The key of the area of a map that it aims at, in place of creatures. */
   aimedAt?: string;
   /** One by one: the same creature may be there twice. */

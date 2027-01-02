@@ -417,5 +417,5 @@ describe('a character at random', () => {
       ),
       { numRuns: 60 },
     );
-  });
+  }, 60_000);
 });

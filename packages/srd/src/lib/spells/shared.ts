@@ -1,5 +1,6 @@
 import type { CreatureType, Skill } from '@fdw-dnd5/character';
 import {
+  applyEffect,
   damageOrder,
   endEffect,
   findCombatant,
@@ -34,6 +35,11 @@ export const MINUTE: Duration = { amount: 1, unit: 'minute' };
 export const TEN_MINUTES: Duration = { amount: 10, unit: 'minute' };
 export const hours = (amount: number): Duration => ({ amount, unit: 'hour' });
 export const HOUR = hours(1);
+export const days = (amount: number): Duration => ({ amount, unit: 'day' });
+export const DAY = days(1);
+
+/** The spells that a Greater Restoration ends, by what they say. */
+export const RESTORED = ['befuddlement', 'contact-other-plane', 'geas'];
 
 /** Cast at a thing or a place, for the game to say what comes of it. */
 export const THING = { object: true };
@@ -341,6 +347,49 @@ export const isNew = (
   { turn }: CombatState,
   { data }: Pick<ActiveEffect, 'data'>,
 ): boolean => data['since'] === `${turn.current}:${turn.round}`;
+
+/** Whose turn it is, for what its own effects do then. */
+export const bearerOf = ({ value }: { value: CombatState }) =>
+  value.turn.current as string;
+
+/** Whether an effect is only that of who resisted. */
+export const hasResisted = ({ data }: Pick<ActiveEffect, 'data'>): boolean =>
+  data['resisted'] === true;
+
+/** Those who have resisted a spell of the same caster, for a while. */
+export const unlessResisted =
+  (spell: string): NonNullable<Spell['immune']> =>
+  ({ effects }, { caster }) =>
+    effects.some(
+      (effect) =>
+        effect.id === spell && effect.source === caster && hasResisted(effect),
+    );
+
+/** The ordeal of who comes back from the dead: one less at each long rest. */
+export const ORDEAL = {
+  effect: { data: { penalty: 4 } },
+  definition: {
+    onTest: {
+      apply: (ctx, { id, data }) => {
+        const value = -(data['penalty'] as number);
+        ctx.update((draft) => {
+          draft.bonuses.push({ label: id, value });
+        });
+      },
+    },
+    onEvent: {
+      'long-rest': (ctx, effect, combat, id) => {
+        const penalty = (effect.data['penalty'] as number) - 1;
+        const data = { ...effect.data, penalty };
+        combat.change(ctx, id, (value) =>
+          penalty === 0
+            ? endEffect(value, effect.id, effect.source)
+            : applyEffect(value, { ...effect, data }),
+        );
+      },
+    },
+  },
+} satisfies Pick<Spell, 'effect' | 'definition'>;
 
 /** Who is dominated tries to resist each time that it is hurt. */
 export const dominates: Spell['definition'] = {

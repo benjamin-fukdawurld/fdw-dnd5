@@ -60,6 +60,7 @@ import {
   leave,
   moveBefore,
   rejoin,
+  playAgain,
   swap,
   type TurnCursor,
 } from '@fdw-tgk/turn';
@@ -106,6 +107,7 @@ import {
   isDying,
   passDeathSave,
   regainHitPoints,
+  slay,
   stabilize,
   takeDamage,
   wakeUp,
@@ -668,6 +670,30 @@ export class Combat<C extends CombatState = CombatState> {
     }
   }
 
+  /**
+   * Kills a creature at once, without any damage, unless one of its effects
+   * `outlives` it. Whether it died.
+   */
+  kill(ctx: Context<C>, id: string): boolean {
+    const { dead, effects } = findCombatant(ctx.value, id);
+    if (dead) return false;
+    const ward = activeEffects(effects).find(
+      ({ modifiers }) => modifiers.outlives,
+    );
+    this.change(ctx, id, (value) =>
+      ward ? endEffect(value, ward.id, ward.source) : slay(value),
+    );
+    return ward === undefined;
+  }
+
+  /** Gives who plays another turn right after this one, before the others. */
+  playAgain(ctx: Context<C>): void {
+    ctx.update((draft) => {
+      const state = draft as CombatState;
+      state.turn = playAgain(state.turn);
+    });
+  }
+
   /** Runs a d20 test, such as a saving throw made with `combatTest`. */
   test(ctx: Context<C>, test: CombatTest): Promise<Result<CombatTest>> {
     const witnesses = this.witnessesOf(ctx.value, test);
@@ -700,6 +726,7 @@ export class Combat<C extends CombatState = CombatState> {
           isLost ? { ...test, automatic: 'failure' } : test,
         ),
       );
+      if (creature !== target.id) this.endOn(child, creature, 'affects');
       const run = await this.resolve(
         child,
         'test',
@@ -799,7 +826,11 @@ export class Combat<C extends CombatState = CombatState> {
           takeDamage(combatant, result.total, { critical, knockOut, survive }),
         );
         this.endOn(child, target, 'takes-damage');
-        if (dealer) this.endOn(child, dealer.creature.id, 'deals-damage');
+        if (dealer) {
+          const { id } = dealer.creature;
+          this.endOn(child, id, 'deals-damage');
+          if (id !== target) this.endOn(child, id, 'affects');
+        }
         valueOf(child, await child.run(this.pipelines.hurt, (value) => value));
       }
       return run;
@@ -1062,6 +1093,8 @@ export class Combat<C extends CombatState = CombatState> {
    */
   magic(ctx: Context<C>, id: string): Promise<Result<C>> {
     return this.act(ctx, 'Magic', async (child) => {
+      const denied = deniedBy(findCombatant(child.value, id), 'magic');
+      if (denied !== null) this.prevent(child, denied);
       this.pay(child, id, 'action');
       this.edit(child, id, ({ budget }) => {
         budget.followUp = 'magic';
@@ -1966,6 +1999,7 @@ export class Combat<C extends CombatState = CombatState> {
       request.save ? chosen[request.save] : betterTest(strength, dexterity),
       condition ? [condition] : [],
     );
+    if (attacker !== target) this.endOn(ctx, attacker, 'affects');
     if (!save.result?.success) await fn(difficulty);
     return save;
   }
@@ -2418,6 +2452,10 @@ export class Combat<C extends CombatState = CombatState> {
             code: 'combat.not-melee',
             detail: { weapon: weapon.id },
           });
+        }
+        const held = deniedBy(attacker, 'shoot');
+        if (held !== null && (weapon.ranged || attack.thrown)) {
+          this.prevent(ctx, held);
         }
         this.checkRange(ctx, weapon, attack);
         this.checkHands(ctx, attacker, weapon, twoHands);

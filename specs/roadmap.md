@@ -14,22 +14,13 @@ Le but : couvrir toutes les règles de D&D 5e, de la création d'un personnage �
 
 | Lot | Sujet                                      | Packages           | Dépend de |
 | --- | ------------------------------------------ | ------------------ | --------- |
-| 10  | La magie : les sorts                       | `srd`              |           |
-| 11  | Les classes                                | `classes`, `srd`   | 10        |
-| 12  | Les monstres et les rencontres             | `monsters`, `srd`  | 10        |
-| 13  | Les objets magiques                        | `equipment`, `srd` | 10        |
+| 11  | Les classes                                | `classes`, `srd`   |           |
+| 12  | Les monstres et les rencontres             | `monsters`, `srd`  |           |
+| 13  | Les objets magiques                        | `equipment`, `srd` |           |
 | 14  | L'exploration et les interactions sociales | `adventure`        |           |
 | 15  | La campagne                                | `campaign`         | tous      |
 
 Les noms des nouveaux packages sont provisoires : le design de chaque lot les fixe. Un lot découpé en étapes livre chacune d'elles en entier, avec ses tests et sa documentation.
-
-## Lot 10 : la magie, les sorts
-
-Les sorts mineurs et les niveaux 1 à 6 sont là. Reste une étape : les niveaux 7 à 9.
-
-- Un sort courant se décrit en données ; seul un sort à part demande du code.
-- Un sort dont l'effet revient au meneur (Souhait) donne ses cibles, sa durée et son texte (`srd/spell-texts`), et laisse le jeu trancher. Le test du catalogue compte les sorts de chaque niveau, et liste ceux sans automatisme : l'étendre aux niveaux 7 à 9.
-- Ceux qui font apparaître ou changent une créature attendent les blocs du lot 12. Des niveaux 1 à 3 : Appel de familier, Appel de destrier, Monture fantôme, Animation des morts, Serviteur invisible et Disque flottant. Des niveaux 4 à 6 : Insecte géant, Animation d'objets, Convocation de dragon, Éveil, Création de mort-vivant et Allié planaire. Ils n'ont que leur texte. Métamorphose n'a pas encore ses formes.
 
 ## Lot 11 : les classes
 
@@ -51,7 +42,12 @@ Les sorts mineurs et les niveaux 1 à 6 sont là. Reste une étape : les niveaux
 - Ce qui baisse une caractéristique jusqu'à la fin d'un repos long. Le maximum de points de vie baisse déjà (`wither`, dans `combat`).
 - L'incantation des monstres, les groupes de monstres et leur initiative.
 - Le budget d'expérience d'une rencontre et sa difficulté.
-- Les invocations, les compagnons, les métamorphoses et la forme sauvage, avec les sorts et la capacité laissés en attente par les lots 10 et 11.
+- Les invocations, les compagnons, les métamorphoses et la forme sauvage, avec la capacité laissée en attente par le lot 11.
+- Les sorts qui font apparaître ou changent une créature, et n'ont pour l'instant que leur texte :
+  - niveaux 1 à 3 : Appel de familier, Appel de destrier, Monture fantôme, Animation des morts, Serviteur invisible et Disque flottant ;
+  - niveaux 4 à 6 : Insecte géant, Animation d'objets, Convocation de dragon, Éveil, Création de mort-vivant et Allié planaire ;
+  - niveaux 7 à 9 : Simulacre, et le zombie de Doigt de mort ;
+  - les formes de Métamorphose, de Formes animales, de Changement de forme et de Métamorphose suprême.
 
 **Étape 2, le catalogue** : tous les monstres du SRD, par facteur de puissance.
 
@@ -169,6 +165,14 @@ Le glossaire des règles (« Rules Glossary ») manque dans la copie locale du S
   - Croissance végétale ne fait qu'un terrain difficile, et Bourrasque ne compte pas le surcoût pour avancer contre elle ;
   - Glyphe de protection est une zone qui attend : le jeu dit quand elle se déclenche ;
   - sont laissés au jeu : la place de l'arme spirituelle et du nuage de l'Appel de la foudre, la fuite qu'imposent Peur et Murmures dissonants, la position connue par Pointe mentale, la perception passive de Discours captivant, le repos court de Prière de guérison.
+- **Les sorts des niveaux 7 à 9** (`srd/spells`) :
+  - Aversion/attirance vise un type de créature, a le lanceur pour source, et ne donne pas de répit après une sauvegarde réussie ;
+  - Arrêt du temps est une suite de tours, où le lanceur est désengagé ;
+  - qui vole échappe à Inversion de la gravité ;
+  - Boule de feu à retardement explose aussi quand on la dissipe ;
+  - la lumière du Mur prismatique part de son origine seulement ;
+  - une créature gigantesque réussit toujours contre la vague d'un Tsunami, après son apparition ;
+  - un second Souhait fait sous tension n'inflige pas de dégâts par lui-même.
 - **La magie sur la carte** (`space`, `magic`, `srd`) :
   - l'obscurité magique cache des deux côtés, comme une brume, et arrête aussi la lumière qui en part ;
   - une zone que l'on déplace entre dans l'espace de tous ceux qu'elle traverse, en ligne droite ;

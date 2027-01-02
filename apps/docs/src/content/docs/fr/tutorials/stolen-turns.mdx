@@ -1,0 +1,19 @@
+---
+title: Les tours volés
+description: Une cage de force, des tours que personne d'autre ne joue, et un lieu où aucune magie n'agit.
+---
+
+import Example from '../../../../components/Example.astro';
+
+En haut d'une tour, l'archimage Varro et son golem attendent Isha et Lysandre. Les sorts des niveaux 7 à 9 changent les règles mêmes du combat. Les dés sont pipés, pour que le combat soit toujours le même.
+
+<Example name="stolen-turns" />
+
+1. **La cage retient le golem.** Isha lance Cage de force, avec l'`option` `'cage'`. Le golem fait un pas dedans, et le suivant est refusé. Les sorts passent encore entre les barreaux ; avec `'box'`, rien ne passerait.
+2. **La boule de feu attend.** Lysandre laisse une perle sur le golem. Personne n'est blessé : elle n'explose que quand le sort finit.
+3. **Varro joue trois fois de suite.** Arrêt du temps lance 1d4 + 1 tours de plus, avant que quiconque d'autre ne joue. Ils finiraient si Varro faisait quelque chose à quelqu'un d'autre.
+4. **Puis aucune magie ne l'atteint.** Son Champ antimagie le suit. Le trait de feu d'Isha est bien lancé, et ne lui fait rien. Lui non plus ne peut rien y lancer : `combat.prevented`.
+5. **La perle explose.** Lysandre met fin à son propre sort avec `dismiss`. Un d6 de plus brûle pour chacun de ses tours qui a fini.
+6. **Un mot suffit.** Mot de pouvoir mortel ne demande aucune sauvegarde : à 100 points de vie ou moins, le golem meurt.
+
+Ensuite : les autres sorts qui plient les règles, dans le [guide de la magie](/fdw-dnd5/fr/guides/magic/#les-sorts-les-plus-puissants).

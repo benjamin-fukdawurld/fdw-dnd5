@@ -53,6 +53,8 @@ Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a auss
 | `wounds`                                        | Les points de vie perdus qu'aucun soin ne rend tant qu'il dure                                                            |
 | `sleepless`, `restless`                         | Des [repos](/fdw-dnd5/fr/guides/rests/#ce-qui-change-un-repos) plus courts, ou gâchés                                     |
 | `suppresses`                                    | Les noms des effets qui ne font rien tant qu'il dure                                                                      |
+| `quells`                                        | Aucune magie n'agit sur son porteur : les effets qui ont un `level` ne font rien tant qu'il dure                          |
+| `outlives`                                      | Il finit à la place d'une mort qui ne prend pas de points de vie                                                          |
 | `mute`                                          | Ne peut pas parler, ni lancer un sort qui a des paroles                                                                   |
 | `armorBase`, `armorMinimum`                     | Une classe d'armure sans armure, avant la dextérité, et la plus basse possible                                            |
 | `grows`                                         | De combien de tailles il grandit, ou rapetisse en dessous de 0                                                            |
@@ -61,7 +63,7 @@ Beaucoup d'effets n'ont besoin de rien d'autre. Celui qui change des jets a auss
 | `maximum`, `unhealing`                          | S'ajoute aux points de vie maximum ; rien ne le soigne                                                                    |
 | `resists`, `resistsAll`, `immune`, `vulnerable` | Les types de dégâts auxquels il résiste, tous, ceux qui ne lui font rien, ou ceux qui le blessent deux fois plus          |
 | `wards`, `wardsFrom`, `voids`                   | Les conditions qu'il ne peut pas subir, de quiconque ou de certaines créatures ; celles qui ne font rien pendant ce temps |
-| `denies`                                        | Ce qu'il ne peut pas faire : `action`, `bonusAction`, `reaction`, `opportunity`, `attack`, `cast`                         |
+| `denies`                                        | Ce qu'il ne peut pas faire : `action`, `bonusAction`, `reaction`, `opportunity`, `attack`, `shoot`, `cast`, `magic`       |
 | `oneAction`, `oneAttack`                        | Une action ou une action bonus, pas les deux ; une seule attaque                                                          |
 | `pinned`                                        | Il ne se relève pas                                                                                                       |
 | `fumbles`                                       | Les chances sur 100 qu'un sort avec des gestes échoue                                                                     |
@@ -82,7 +84,7 @@ Une définition avec `bySource: true` laisse à chaque source le sien, comme une
 
 `until` accepte aussi un moment du combat, comme « jusqu'à la fin de son prochain tour » : `{ id: 'orc', round: 3, phase: 'end' }`.
 
-Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine ; [`Combat.happen`](/fdw-dnd5/fr/guides/gear/#hors-dun-combat) fait aussi agir les effets à ce moment. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `acts` (toute autre action), `incapacitated`, `deals-damage`, `takes-damage` et `targeted` (un jet d'attaque contre lui) ; une incantation y ajoute `casts`, et `speaks` si le sort a des paroles.
+Hors d'un combat, `elapseEffects(effects, seconds)` fait passer le temps, et `endEffectsOn(effects, 'long-rest')` met fin à ce qu'un événement termine ; [`Combat.happen`](/fdw-dnd5/fr/guides/gear/#hors-dun-combat) fait aussi agir les effets à ce moment. Un repos long vaut aussi un repos court. Un combat annonce lui-même aux porteurs `attacks`, `acts` (toute autre action), `incapacitated`, `deals-damage`, `takes-damage` et `targeted` (un jet d'attaque contre lui) ; `affects` vient quand il fait quelque chose à quelqu'un d'autre ; une incantation y ajoute `casts`, `cast` une fois finie, et `speaks` si le sort a des paroles.
 
 ## Les ressources
 

@@ -769,3 +769,125 @@ describe('a maximum of hit points that goes down', () => {
     expect(takeDamage(one, 60, { survive: true }).dead).toBe(true);
   });
 });
+
+describe('what the mightiest spells ask for', () => {
+  it('kills without any damage, unless something goes in its place', async () => {
+    const { combat, turn, of } = await duel();
+    await turn((ctx) => {
+      combat.apply(ctx, 'orc', having({ outlives: true }));
+      expect(combat.kill(ctx, 'orc')).toBe(false);
+      expect(ctx.value.combatants['orc'].effects).toEqual([]);
+      expect(combat.kill(ctx, 'orc')).toBe(true);
+      // Only once.
+      expect(combat.kill(ctx, 'orc')).toBe(false);
+    });
+    expect(of('orc').dead).toBe(true);
+  });
+
+  it('gives another turn before the others', async () => {
+    const { combat, turn, state } = await duel();
+    await turn((ctx) => combat.playAgain(ctx));
+    expect(state().turn.current).toBe('mira');
+    await turn();
+    expect(state().turn.current).toBe('orc');
+  });
+
+  it('deals damage that nothing lowers', async () => {
+    const { combat, turn, hp } = await duel();
+    await turn(async (ctx) => {
+      combat.apply(ctx, 'orc', having({ resistsAll: true, immune: ['cold'] }));
+      const request = {
+        target: 'orc',
+        parts: [{ dice: '9', type: 'cold' as const }],
+      };
+      await combat.damage(ctx, request);
+      expect(ctx.value.combatants['orc'].hitPoints.current).toBe(30);
+      await combat.damage(ctx, { ...request, certain: true });
+    });
+    expect(hp('orc').current).toBe(21);
+  });
+
+  it('acts as the turn of who made it starts', async () => {
+    const { combat, turn } = await duel();
+    const seen: string[] = [];
+    combat.register({
+      id: 'doom',
+      onSourceTurnStart: (ctx, { source }, _combat, bearer) => {
+        seen.push(`${ctx.value.turn.current} ${source} ${bearer}`);
+      },
+    });
+    await turn((ctx) => {
+      combat.apply(ctx, 'orc', { id: 'doom', source: 'mira' });
+      combat.apply(ctx, 'mira', { id: 'doom', source: 'orc' });
+      combat.change(ctx, 'mira', (value) => value);
+    });
+    await turn();
+    await turn((ctx) => combat.change(ctx, 'orc', slay));
+    expect(seen).toEqual(['orc orc mira', 'mira mira orc']);
+    await turn();
+    expect(seen).toHaveLength(2);
+  });
+
+  it('keeps from shooting, or from magic', async () => {
+    const bow = { ...gear.weapons[0], id: 'bow', ranged: true };
+    const range = { normal: 80, long: 320 };
+    const armed = {
+      gear: createGear({
+        weapons: [...gear.weapons, { ...bow, range } as never],
+      }),
+      wielded: ['sword', 'bow'],
+    };
+    const { combat, turn } = await duel(
+      [],
+      [someone('mira', {}, armed), someone('orc')],
+    );
+    await turn(async (ctx) => {
+      combat.apply(ctx, 'mira', having({ denies: ['shoot', 'magic'] }));
+      const shot = { ...swing, weapon: 'bow', distance: 30 };
+      expect(codeOf(await combat.attack(ctx, shot))).toBe('combat.prevented');
+      expect(codeOf(await combat.magic(ctx, 'mira'))).toBe('combat.prevented');
+      expect(codeOf(await combat.attack(ctx, swing))).toBe('success');
+    });
+  });
+
+  it('ends once its bearer does something to another one', async () => {
+    const { combat, turn } = await duel();
+    const parts = [{ dice: '1', type: 'cold' as const }];
+    await turn(async (ctx) => {
+      const put = () =>
+        combat.apply(ctx, 'mira', { id: 'still', endsOn: ['affects'] });
+      const isStill = () => hasEffect(ctx.value.combatants['mira'], 'still');
+      put();
+      await combat.damage(ctx, { target: 'mira', attacker: 'mira', parts });
+      expect(isStill()).toBe(true);
+      await combat.damage(ctx, { target: 'orc', attacker: 'mira', parts });
+      expect(isStill()).toBe(false);
+      put();
+      await combat.attack(ctx, swing);
+      expect(isStill()).toBe(false);
+      put();
+      await combat.shove(ctx, {
+        attacker: 'mira',
+        target: 'orc',
+        effect: 'prone',
+        distance: 5,
+      } as never);
+      expect(isStill()).toBe(false);
+    });
+  });
+
+  it('gives no hit points back with the magic that returns', async () => {
+    const { combat, turn, hp } = await duel();
+    await turn((ctx) => {
+      combat.apply(ctx, 'orc', {
+        ...{ id: 'aid', level: 2, modifiers: { maximum: 10 } },
+      });
+      combat.change(ctx, 'orc', (one) => takeDamage(one, 15));
+      const field = { id: 'field', modifiers: { quells: true } };
+      combat.apply(ctx, 'orc', field);
+      expect(ctx.value.combatants['orc'].hitPoints.max).toBe(30);
+      combat.change(ctx, 'orc', (one) => endEffect(one, 'field'));
+    });
+    expect(hp('orc')).toMatchObject({ max: 40, current: 25 });
+  });
+});

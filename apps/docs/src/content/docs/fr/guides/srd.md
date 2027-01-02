@@ -24,7 +24,7 @@ Chaque domaine a son point d'entrée : un jeu ne charge que ce qu'il utilise.
 | `@fdw-dnd5/srd/gear`        | Ce que fait le [matériel](/fdw-dnd5/fr/guides/gear/) : potions, fioles, filets, cordes, pièges, et les `LIGHTS`                            |
 | `@fdw-dnd5/srd/poisons`     | `POISONS`, les 15 poisons avec le prix d'une dose, et `POISON_NAMES`                                                                       |
 | `@fdw-dnd5/srd/contagions`  | `CONTAGIONS`, les 3 maladies magiques, et `CONTAGION_NAMES`                                                                                |
-| `@fdw-dnd5/srd/spells`      | `SPELLS`, les [sorts](/fdw-dnd5/fr/guides/magic/#les-sorts) jusqu'au niveau 6, et `SPELL_NAMES`                                            |
+| `@fdw-dnd5/srd/spells`      | `SPELLS`, les 339 [sorts](/fdw-dnd5/fr/guides/magic/#les-sorts), `SPELL_NAMES`, et `wish`, `teleportAway`, `hasten`                        |
 | `@fdw-dnd5/srd/spell-texts` | `SPELL_TEXTS`, le texte des sorts que votre jeu joue ou termine, en anglais                                                                |
 | `@fdw-dnd5/srd/spills`      | `SPILLS`, les chausse-trapes, les billes et l'huile [sur une carte](/fdw-dnd5/fr/guides/gear/#sur-une-carte)                               |
 | `@fdw-dnd5/srd/mounts`      | `MOUNTS`, `LAND_VEHICLES`, `SHIPS`, et `MOUNT_NAMES`                                                                                       |
@@ -50,8 +50,7 @@ Les identifiants sont en anglais, dans le type `WeaponId` ou `ArmorId`. Les noms
 N'y sont pas encore :
 
 - les prix d'une auberge et d'un service ;
-- les capacités des classes, sauf les dons, le style de combat et le nom de leur magie ;
-- les sorts des niveaux 7 à 9.
+- les capacités des classes, sauf les dons, le style de combat et le nom de leur magie.
 
 ## La licence
 

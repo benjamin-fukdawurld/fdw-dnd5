@@ -1,4 +1,9 @@
-import { modifiersOf, sumModifiers, type Bearer } from '@fdw-dnd5/effects';
+import {
+  isQuelled,
+  modifiersOf,
+  sumModifiers,
+  type Bearer,
+} from '@fdw-dnd5/effects';
 import { checkCount } from './combatant.js';
 import { addCondition, applyEffect, removeCondition } from './conditions.js';
 import type { Combatant, DeathSaves } from './types.js';
@@ -142,7 +147,11 @@ export function withMaximum(old: Combatant, changed: Combatant): Combatant {
   const gained =
     sumModifiers(changed.effects, 'maximum') -
     sumModifiers(old.effects, 'maximum');
-  const given = raised(changed) - raised(old);
+  // What an antimagic gives back was already there.
+  const given =
+    isQuelled(old.effects) === isQuelled(changed.effects)
+      ? raised(changed) - raised(old)
+      : 0;
   if (gained === 0 && given === 0) return changed;
   const { hitPoints } = changed;
   const max = Math.max(1, hitPoints.max + gained);

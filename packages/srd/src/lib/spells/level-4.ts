@@ -272,7 +272,8 @@ export const LEVEL_4 = {
     range: 'touch',
     components: { verbal: true, somatic: true },
     duration: hours(8),
-    effect: {},
+    // Also against what would kill without any damage.
+    effect: { modifiers: { outlives: true } },
     definition: {
       onDamageTaken: {
         order: after(damageOrder.resolve),

@@ -15,6 +15,7 @@ import ride from './ride.js';
 import sewers from './sewers.js';
 import skirmish from './skirmish.js';
 import spells from './spells.js';
+import stolenTurns from './stolen-turns.js';
 import thicket from './thicket.js';
 import vault from './vault.js';
 
@@ -268,6 +269,34 @@ describe('the live examples', () => {
       'necromancer in 13,4',
       'necromancer 35, ghoul 24',
       'The cloud, columns 2 to 9',
+    ]);
+  });
+
+  it('stolen-turns: stops time, and a field lets no magic in', async () => {
+    expect(await output(stolenTurns)).toEqual([
+      '-- isha',
+      'isha, forcecage: affects nobody',
+      '-- lysandre',
+      'lysandre, delayed-blast-fireball: affects nobody',
+      '-- varro',
+      'varro, time-stop: affects varro',
+      '-- varro',
+      '-- varro',
+      'varro, antimagic-field: affects nobody',
+      '-- golem',
+      'golem, to 8,3: done',
+      'golem, to 7,3: combat.blocked',
+      '-- isha',
+      'isha, fire-bolt: affects nobody',
+      'varro: 90',
+      '-- lysandre',
+      'golem: 92',
+      '-- varro',
+      'varro, fire-bolt: combat.prevented',
+      '-- golem',
+      '-- isha',
+      'isha, power-word-kill: affects golem',
+      'golem: dead',
     ]);
   });
 

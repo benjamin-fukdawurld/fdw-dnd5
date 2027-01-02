@@ -1,6 +1,6 @@
 # `@fdw-dnd5/effects`
 
-Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 y ajoute `heldBy`, `mute` et trois événements (étape 1), puis `level` (étape 3) ; le lot 10, étape 1, les modificateurs et le `leaves` que demandent les sorts, et l'étape 2 (le 31 décembre 2026) ceux des niveaux 4 à 6.
+Statut : implémenté le 29 décembre 2026 (lot 4), complété le 30 décembre 2026 par ce que changent les traits et les dons (lot 7), puis par ce que demandent le matériel et les maladies (lot 8, étape 2) et les repos (étape 3). Le lot 9 y ajoute `heldBy`, `mute` et trois événements (étape 1), puis `level` (étape 3) ; le lot 10, étape 1, les modificateurs et le `leaves` que demandent les sorts, l'étape 2 (le 31 décembre 2026) ceux des niveaux 4 à 6, et l'étape 3 (le 1er janvier 2027) ceux des niveaux 7 à 9.
 
 Le socle de tout ce qui dure : les effets actifs, les conditions, les durées, les ressources, et les décisions que les règles demandent au jeu. [`combat`](combat.md) les fait agir.
 
@@ -42,6 +42,7 @@ interface ActiveEffect {
 }
 
 (createEffect, addEffect, removeEffect, applyingEffects, activeEffects);
+(isMagical, isQuelled);
 (sumModifiers, modifiersOf);
 (expireEffects, elapseEffects, endEffectsOn, effectsInTurns, effectsInTime);
 (conditionsOf, hasCondition, isIncapacitated);
@@ -87,3 +88,5 @@ function effectMiddleware(
 - **`data.used` revient à `false` à chaque tour**, pour ce qui sert une fois par tour : aucune horloge à tenir dans une définition.
 - **`unhindered` lit d'où vient une condition** : Liberté de mouvement n'arrête que ce que la magie fait. Un effet qui a un `level` est un sort ; une empoignade n'en a pas.
 - **`away: 'alone'`** sépare qui est dans un labyrinthe de qui est dans le plan éthéré : le premier ne rencontre personne.
+- **`quells` passe par `activeEffects`**, comme `suppresses` : un effet magique ne fait rien tant que l'antimagie dure, et son temps continue. L'effet du champ lui-même compte encore.
+- **`affects` et `cast` sont deux événements de plus** : faire quelque chose à quelqu'un d'autre, et avoir fini une incantation. Arrêt du temps finit avec le premier.

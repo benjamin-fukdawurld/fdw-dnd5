@@ -1,6 +1,6 @@
 # `@fdw-dnd5/magic`
 
-Statut : implémenté le 30 décembre 2026 (lot 9), en trois étapes : l'incantation, les emplacements et la concentration ; la magie sur la carte ; les réactions, la dissipation, les incantations longues et les sorts préparés d'avance. Complété le même jour (lot 10, étape 1) par ce que demandent les sorts des niveaux 0 à 3, puis le 31 décembre 2026 (étape 2) par ceux des niveaux 4 à 6. Le choix des sorts à la création est dans [`character`](character.md).
+Statut : implémenté le 30 décembre 2026 (lot 9), en trois étapes : l'incantation, les emplacements et la concentration ; la magie sur la carte ; les réactions, la dissipation, les incantations longues et les sorts préparés d'avance. Complété le même jour (lot 10, étape 1) par ce que demandent les sorts des niveaux 0 à 3, puis le 31 décembre 2026 (étape 2) par ceux des niveaux 4 à 6, et le 1er janvier 2027 (étape 3) par ceux des niveaux 7 à 9. Le choix des sorts à la création est dans [`character`](character.md).
 
 Le package lance des sorts dans un [combat](combat.md), ou en dehors avec `Combat.outside`. Les règles viennent du PDF officiel du SRD 5.2.1.
 
@@ -25,7 +25,9 @@ class Magic<C extends CombatState> {
   undo(ctx, id, spell, { target?, situation? }?): Promise<Result<CombatTest | null>>;
   map: MagicMap<C> | null; // posé par MapMagic
   plan(ctx, id, spell, request?): CastingPlan; // sans rien lancer
-  affect(ctx, plan, targets, { unavoidable }?): Promise<Result<SpellOutcome[]>>;
+  produce(ctx, id, spell, request?): Promise<Result<Casting>>; // sans rien payer
+  planProduced(state, id, spell, request?): CastingPlan;
+  affect(ctx, plan, targets, { unavoidable, deeds, favored }?): Promise<Result<SpellOutcome[]>>;
 }
 
 class MapMagic<C extends SpaceState> {
@@ -37,6 +39,9 @@ class MapMagic<C extends SpaceState> {
   again(ctx, id, spell, request?);
   move(ctx, id, spell, to);
   dismiss(ctx, id, spell);
+  produce(ctx, id, spell, request?);
+  trigger(ctx, key); // ce qui attend : un symbole, un glyphe
+  peel(ctx, key); // la couche suivante d'un mur prismatique
 }
 
 castOrder; // check, act, react, expend, resolve
@@ -117,3 +122,14 @@ Les niveaux 4 à 6 (lot 10, étape 2) :
 - **`single` lit qui porte déjà l'effet** : un esprit élémentaire qui tient quelqu'un n'attrape personne d'autre.
 - **`since` retient le tour où l'effet est venu.** Un effet posé au début d'un tour n'agit pas une seconde fois dans le même début de tour.
 - **Un accident de téléportation ne déplace personne** (`mishap`) : la place prise se découvre en y allant, et le sort est dépensé.
+
+Les niveaux 7 à 9 (lot 10, étape 3) :
+
+- **`produce` n'est pas une incantation** : pas d'action, pas d'emplacement, pas de composante, pas de contresort. C'est ce que demandent Souhait, puis les objets magiques du lot 13 et les pièges du lot 14.
+- **`facing` décide cible par cible**, avec le lanceur de dés : Parole divine lit les points de vie, Rayons prismatiques tire un rayon. Il rend des `SpellDeeds`, donc tout ce qu'un sort sait déjà faire.
+- **`favors` est un second sort dans le premier**, pour ceux que la demande nomme (`favored`) : Invocation de céleste soigne les uns et brûle les autres.
+- **`as` donne à un effet son propre nom**, quand un sort en laisse plusieurs. Cet effet n'est pas au catalogue des sorts : `undispellable` ne le protège pas.
+- **Les tours d'une zone sont des données** (`rounds`) : Tempête vengeresse et Tsunami n'ont pas de code. Le dernier round continue.
+- **Ce qui attend est une zone qui n'agit pas** (`waits`), jusqu'à `trigger`. Le glyphe du niveau 3 y passe aussi.
+- **Chaque action de la carte règle ce que ses zones laissent** (`act`) : une boule de feu à retardement explose dans l'action qui y a mis fin, même quand c'est une concentration remplacée.
+- **`undispellable` peut être un niveau** : seule une dissipation de niveau 9 ouvre une prison.

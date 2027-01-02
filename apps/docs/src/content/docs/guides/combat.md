@@ -62,40 +62,42 @@ The start of a turn gives back the actions, the reaction and the movement, then 
 
 They all take the context of a middleware on the state.
 
-| Method                                                                      | Effect                                                                                  |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `attack(ctx, request)`                                                      | Checks, rolls, then applies the damage                                                  |
-| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Uses movement: see [below](#move)                                                       |
-| `standUp(ctx, id)`                                                          | Costs half of the speed                                                                 |
-| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | See [below](#jump-and-fall)                                                             |
-| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | See [below](#ride)                                                                      |
-| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | What happens to a creature against its will, and to who rides it                        |
-| `dash(ctx, id)`, `dodge(ctx, id)`                                           | The actions of the same name                                                            |
-| `disengage(ctx, id)`                                                        | Provokes no opportunity attack this turn                                                |
-| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Hides, or finds who is hidden                                                           |
-| `magic(ctx, id)`                                                            | The Magic action; [`@fdw-dnd5/magic`](/fdw-dnd5/guides/magic/) takes it to cast a spell |
-| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | The check of the action; your game decides what follows                                 |
-| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Gives advantage; stabilizes, or wakes up who was knocked out                            |
-| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Waits for something, then acts                                                          |
-| `strike(ctx, test)`                                                         | An attack roll of your own, which the target may react to                               |
-| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Handles an object: once for free, then with the action                                  |
-| `changeShield(ctx, id, shield)`                                             | Puts on a shield, or puts down its own with `null`                                      |
-| `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                                         |
-| `leaveReach(ctx, id, threats)`                                              | Offers the opportunity attacks                                                          |
-| `spend(ctx, id, cost)`                                                      | Uses an action for what your game does itself                                           |
-| `spendAttack(ctx, id)`                                                      | Uses one of the attacks of the Attack action                                            |
-| `test(ctx, test)`                                                           | A saving throw or a check, made with `combatTest`                                       |
-| `save(ctx, id, { ability, difficulty })`                                    | A saving throw                                                                          |
-| `damage(ctx, request)`, `heal(ctx, request)`                                | Rolls, then applies                                                                     |
-| `blast(ctx, { attacker, targets, save, parts })`                            | Rolls the damage once, with a saving throw for each target                              |
-| `resize(ctx, id, effect)`                                                   | Puts an effect that changes the size, if the map has the room                           |
-| `change(ctx, id, fn)`                                                       | Applies one of the functions below to a combatant                                       |
-| `apply(ctx, id, effect)`                                                    | Puts an effect on a combatant                                                           |
-| `endOn(ctx, id, event)`                                                     | Ends the effects that an event ends                                                     |
-| `happen(ctx, id, event)`                                                    | Tells of an event, as a rest: the effects act or end, the resources come back           |
-| `use(ctx, id, resource, amount)`                                            | Uses up a resource                                                                      |
-| `recover(ctx, id, event)`                                                   | Gives back the resources that an event does                                             |
-| `react(ctx, id, source, target)`                                            | Offers a reaction, against `target` or not; whether it was used                         |
+| Method                                                                      | Effect                                                                                                |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `attack(ctx, request)`                                                      | Checks, rolls, then applies the damage                                                                |
+| `move(ctx, id, feet, { movement, difficult, dragging })`                    | Uses movement: see [below](#move)                                                                     |
+| `standUp(ctx, id)`                                                          | Costs half of the speed                                                                               |
+| `kill(ctx, id)`                                                             | Kills at once, whatever its hit points, unless an effect `outlives` it: then that effect ends instead |
+| `playAgain(ctx)`                                                            | Who plays takes another turn right after this one                                                     |
+| `jump(ctx, id, { kind, feet, running })`, `fall(ctx, id, feet)`             | See [below](#jump-and-fall)                                                                           |
+| `mount(ctx, id, mount)`, `dismount(ctx, id)`                                | See [below](#ride)                                                                                    |
+| `knockProne(ctx, id, source)`, `push(ctx, id, by, feet)`, `unseat(ctx, id)` | What happens to a creature against its will, and to who rides it                                      |
+| `dash(ctx, id)`, `dodge(ctx, id)`                                           | The actions of the same name                                                                          |
+| `disengage(ctx, id)`                                                        | Provokes no opportunity attack this turn                                                              |
+| `hide(ctx, id)`, `search(ctx, id, { skill, target })`                       | Hides, or finds who is hidden                                                                         |
+| `magic(ctx, id)`                                                            | The Magic action; [`@fdw-dnd5/magic`](/fdw-dnd5/guides/magic/) takes it to cast a spell               |
+| `study(ctx, id, { skill })`, `influence(ctx, id, { skill, target })`        | The check of the action; your game decides what follows                                               |
+| `help(ctx, id, aid)`, `firstAid(ctx, id, target)`                           | Gives advantage; stabilizes, or wakes up who was knocked out                                          |
+| `ready(ctx, id, { trigger, response })`, `trigger(ctx, id)`                 | Waits for something, then acts                                                                        |
+| `strike(ctx, test)`                                                         | An attack roll of your own, which the target may react to                                             |
+| `interact(ctx, id)`, `utilize(ctx, id)`                                     | Handles an object: once for free, then with the action                                                |
+| `changeShield(ctx, id, shield)`                                             | Puts on a shield, or puts down its own with `null`                                                    |
+| `grapple`, `shove`, `escape`, `release`                                     | See [below](#grapple-and-shove)                                                                       |
+| `leaveReach(ctx, id, threats)`                                              | Offers the opportunity attacks                                                                        |
+| `spend(ctx, id, cost)`                                                      | Uses an action for what your game does itself                                                         |
+| `spendAttack(ctx, id)`                                                      | Uses one of the attacks of the Attack action                                                          |
+| `test(ctx, test)`                                                           | A saving throw or a check, made with `combatTest`                                                     |
+| `save(ctx, id, { ability, difficulty })`                                    | A saving throw                                                                                        |
+| `damage(ctx, request)`, `heal(ctx, request)`                                | Rolls, then applies                                                                                   |
+| `blast(ctx, { attacker, targets, save, parts })`                            | Rolls the damage once, with a saving throw for each target                                            |
+| `resize(ctx, id, effect)`                                                   | Puts an effect that changes the size, if the map has the room                                         |
+| `change(ctx, id, fn)`                                                       | Applies one of the functions below to a combatant                                                     |
+| `apply(ctx, id, effect)`                                                    | Puts an effect on a combatant                                                                         |
+| `endOn(ctx, id, event)`                                                     | Ends the effects that an event ends                                                                   |
+| `happen(ctx, id, event)`                                                    | Tells of an event, as a rest: the effects act or end, the resources come back                         |
+| `use(ctx, id, resource, amount)`                                            | Uses up a resource                                                                                    |
+| `recover(ctx, id, event)`                                                   | Gives back the resources that an event does                                                           |
+| `react(ctx, id, source, target)`                                            | Offers a reaction, against `target` or not; whether it was used                                       |
 
 Most of them take a `cost`, for a feature that makes the action a bonus action, and those that roll take a `situation`.
 
@@ -327,7 +329,10 @@ combat.register(uncannyDodge);
 | `onAttacked`               | An attack is rolled against the bearer, by weapon or spell; it may change `pending.test`                     | The state   |
 | `onAimed`                  | The bearer is about to be the target of an attack or of a harmful spell; `pending.aim.lost` keeps it from it | The state   |
 | `onTurnStart`, `onTurnEnd` | The turn of the bearer                                                                                       | The state   |
+| `onSourceTurnStart`        | The turn of who made it starts                                                                               | The state   |
 | `onEvent`                  | `combat.happen` tells the bearer of an event, by name                                                        | The state   |
+
+`onSourceTurnStart` is a plain function, `(ctx, effect, combat, bearer)`.
 
 `order` moves a moment elsewhere in its pipeline.
 

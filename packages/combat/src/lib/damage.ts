@@ -56,6 +56,7 @@ export function createDamage(
     strike = null,
     halved = [],
     spell,
+    certain,
     parts,
   }: Omit<DamageRequest, 'target' | 'knockOut'>,
   dealer: Combatant | null = null,
@@ -80,6 +81,7 @@ export function createDamage(
     fixed,
     strike,
     ...(spell && { spell }),
+    ...(certain && { certain }),
     parts: parts.map(({ dice, type, bonuses = [], rolls = [] }) => ({
       dice: read(dice),
       type,
@@ -124,6 +126,7 @@ export function resolveDamage({
   defenses,
   resistsAll,
   pierced,
+  certain = false,
 }: Readonly<Damage>): DamageResult {
   const rolled = new Map<DamageType, { shared: number; whole: number }>();
   for (const { dice, type, bonuses, rolls, whole } of parts) {
@@ -139,6 +142,7 @@ export function resolveDamage({
   let reduction = Math.max(0, sumBonuses(reductions));
   const types = [...rolled].map(([type, { shared, whole }]) => {
     const total = Math.max(0, shared) + whole;
+    if (certain) return { type, rolled: total, taken: total };
     let taken =
       halved.reduce((left) => Math.floor(left / 2), Math.max(0, shared)) +
       whole;

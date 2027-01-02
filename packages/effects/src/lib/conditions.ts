@@ -1,5 +1,5 @@
-import { activeEffects } from './suppression.js';
-import type { ActiveCondition, ActiveEffect, Bearer } from './types.js';
+import { activeEffects, isMagical } from './suppression.js';
+import type { ActiveCondition, Bearer } from './types.js';
 
 /** The conditions, except exhaustion, which has levels. */
 export const CONDITIONS = [
@@ -31,14 +31,6 @@ const INCAPACITATING: readonly Condition[] = [
 
 /** Those that magic does not give to who is `unhindered`. */
 const HINDERING: readonly Condition[] = ['paralyzed', 'restrained'];
-
-/** Whether an effect comes from a spell. */
-export function isMagical({
-  level,
-  heldBy,
-}: Pick<ActiveEffect, 'level' | 'heldBy'>): boolean {
-  return level !== undefined || heldBy !== undefined;
-}
 
 /**
  * Every condition of a creature, once for each effect that gives it, but those
